@@ -561,8 +561,18 @@ public class TabsListViewModelTests
         Assert.Equal(secondTab.Object, tabsListViewModel.Tabs.Last());
     }
 
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for condition.");
+            await Task.Delay(10);
+        }
+    }
+
     [Fact]
-    public void TestSelectTabsCommands()
+    public async Task TestSelectTabsCommands()
     {
         var tabs = new List<Mock<ITabViewModel>>();
         _autoMocker
@@ -595,7 +605,7 @@ public class TabsListViewModelTests
 
         for (var i = 0; i < 10; i++)
         {
-            Assert.True(tabsListViewModel.SelectTabToTheRightCommand.CanExecute(null));
+            await WaitUntilAsync(() => tabsListViewModel.SelectTabToTheRightCommand.CanExecute(null));
             tabsListViewModel.SelectTabToTheRightCommand.Execute(null);
 
             var index = Math.Min(tabs.Count - 1, i + 1);
@@ -604,7 +614,7 @@ public class TabsListViewModelTests
 
         for (var i = 0; i < 10; i++)
         {
-            Assert.True(tabsListViewModel.SelectTabToTheLeftCommand.CanExecute(null));
+            await WaitUntilAsync(() => tabsListViewModel.SelectTabToTheLeftCommand.CanExecute(null));
             tabsListViewModel.SelectTabToTheLeftCommand.Execute(null);
 
             var index = Math.Max(tabs.Count - i - 2, 0);

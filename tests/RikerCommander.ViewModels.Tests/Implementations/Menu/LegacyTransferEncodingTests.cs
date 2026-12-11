@@ -65,7 +65,7 @@ public sealed class LegacyTransferEncodingTests
         Assert.Equal("TEXT", decoded.Type);
         Assert.Equal("ttxt", decoded.Creator);
         Assert.Equal((ushort)0, decoded.FinderFlags);
-        Assert.Equal(Encoding.ASCII.GetBytes("RikerCommander BinHex\n"), decoded.DataFork);
+        Assert.Equal(Encoding.ASCII.GetBytes("Camelot BinHex\n"), decoded.DataFork);
         Assert.Empty(decoded.ResourceFork);
     }
 

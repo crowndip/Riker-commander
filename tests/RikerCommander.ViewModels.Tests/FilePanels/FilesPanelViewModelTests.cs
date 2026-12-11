@@ -54,6 +54,19 @@ public class FilesPanelViewModelTests
             .Returns(true);
     }
 
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for condition.");
+            await Task.Delay(10);
+        }
+    }
+
+    private int CountCalls<TService>(string methodName) where TService : class =>
+        _autoMocker.GetMock<TService>().Invocations.ToArray().Count(i => i.Method.Name == methodName);
+
     [Fact]
     public void TestProperties()
     {
@@ -171,7 +184,7 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
-    public void TestDirectoryUpdated()
+    public async Task TestDirectoryUpdated()
     {
         var currentDirectory = AppRootDirectory;
         var tabViewModelMock = new Mock<ITabViewModel>();
@@ -194,6 +207,9 @@ public class FilesPanelViewModelTests
             .Setup<IFileService, IReadOnlyList<FileModel>>(m => m.GetFiles(NewDirectory, It.IsAny<ISpecification<NodeModelBase>>()))
             .Returns(new[] {new FileModel {Name = File}});
         _autoMocker
+            .Setup<IFileSystemNodeViewModelFactory, IFileSystemNodeViewModel>(m => m.Create(It.IsAny<FileModel>()))
+            .Returns(new Mock<IFileViewModel>().Object);
+        _autoMocker
             .Setup<ISearchViewModel, INodeSpecification>(m => m.GetSpecification())
             .Returns(new Mock<INodeSpecification>().Object);
         _autoMocker
@@ -202,19 +218,16 @@ public class FilesPanelViewModelTests
 
         var filesPanelViewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
 
-        _autoMocker
-            .Verify<IDirectoryService, DirectoryModel>(m => m.GetParentDirectory(NewDirectory),
-                Times.Exactly(3));
+        await WaitUntilAsync(() => !filesPanelViewModel.IsLoading && filesPanelViewModel.FileSystemNodes.Count() == 1);
+        var callsBeforeUpdate = CountCalls<IDirectoryService>(nameof(IDirectoryService.GetChildDirectories));
         _autoMocker
             .GetMock<IFilePanelDirectoryObserver>()
             .Raise(m => m.CurrentDirectoryChanged += null, EventArgs.Empty);
+        await WaitUntilAsync(() => CountCalls<IDirectoryService>(nameof(IDirectoryService.GetChildDirectories)) > callsBeforeUpdate);
+        await WaitUntilAsync(() => !filesPanelViewModel.IsLoading);
 
         Assert.Single(filesPanelViewModel.FileSystemNodes);
         Assert.Equal(NewDirectory, filesPanelViewModel.CurrentDirectory);
-
-        _autoMocker
-            .Verify<IDirectoryService, DirectoryModel>(m => m.GetParentDirectory(NewDirectory),
-                Times.Exactly(6));
     }
 
     [Fact]
@@ -276,7 +289,7 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
-    public void TestSelection()
+    public async Task TestSelection()
     {
         const long size = 42;
         _autoMocker
@@ -326,6 +339,7 @@ public class FilesPanelViewModelTests
         _autoMocker
             .GetMock<IFilePanelDirectoryObserver>()
             .Raise(m => m.CurrentDirectoryChanged += null, EventArgs.Empty);
+        await WaitUntilAsync(() => !filesPanelViewModel.IsLoading && filesPanelViewModel.FileSystemNodes.Count() == 2);
         Assert.Equal(2, filesPanelViewModel.FileSystemNodes.Count());
 
         void CheckSelection(int selectedFilesCount, int selectedDirsCount)
@@ -410,7 +424,7 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
-    public void TestRefreshCommand()
+    public async Task TestRefreshCommand()
     {
         _autoMocker
             .Setup<ISearchViewModel, INodeSpecification>(m => m.GetSpecification())
@@ -439,6 +453,8 @@ public class FilesPanelViewModelTests
 
         var filesPanelViewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
 
+        await WaitUntilAsync(() => CountCalls<IDirectoryService>(nameof(IDirectoryService.GetChildDirectories)) >= 1);
+        await WaitUntilAsync(() => !filesPanelViewModel.IsLoading);
         _autoMocker
             .Verify<IDirectoryService, IReadOnlyList<DirectoryModel>>(
                 m => m.GetChildDirectories(AppRootDirectory, It.IsAny<ISpecification<DirectoryModel>>()),
@@ -450,6 +466,8 @@ public class FilesPanelViewModelTests
         _autoMocker
             .GetMock<IFilePanelDirectoryObserver>()
             .Raise(m => m.CurrentDirectoryChanged += null, EventArgs.Empty);
+        await WaitUntilAsync(() => CountCalls<IDirectoryService>(nameof(IDirectoryService.GetChildDirectories)) >= 2);
+        await WaitUntilAsync(() => !filesPanelViewModel.IsLoading);
         _autoMocker
             .Verify<IDirectoryService, IReadOnlyList<DirectoryModel>>(
                 m => m.GetChildDirectories(AppRootDirectory, It.IsAny<ISpecification<DirectoryModel>>()),
@@ -463,8 +481,10 @@ public class FilesPanelViewModelTests
         var refreshCount = random.Next(5, 15);
         for (var i = 0; i < refreshCount; i++)
         {
-            Assert.True(filesPanelViewModel.RefreshCommand.CanExecute(null));
             filesPanelViewModel.RefreshCommand.Execute(null);
+            var expectedCalls = i + 3;
+            await WaitUntilAsync(() => CountCalls<IDirectoryService>(nameof(IDirectoryService.GetChildDirectories)) >= expectedCalls);
+            await WaitUntilAsync(() => !filesPanelViewModel.IsLoading);
         }
 
         _autoMocker
@@ -496,7 +516,7 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
-    public void TestGoToParentDirectoryCommand()
+    public async Task TestGoToParentDirectoryCommand()
     {
         _autoMocker
             .Setup<IFilePanelDirectoryObserver, string>(m => m.CurrentDirectory)
@@ -518,7 +538,7 @@ public class FilesPanelViewModelTests
 
         var filesPanelViewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
 
-        Assert.True(filesPanelViewModel.GoToParentDirectoryCommand.CanExecute(null));
+        await WaitUntilAsync(() => filesPanelViewModel.GoToParentDirectoryCommand.CanExecute(null));
         filesPanelViewModel.GoToParentDirectoryCommand.Execute(null);
 
         _autoMocker

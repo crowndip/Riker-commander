@@ -31,6 +31,9 @@ public class OperationsStatesListViewModelTests
     public OperationsStatesListViewModelTests()
     {
         _autoMocker = new AutoMocker();
+        _autoMocker
+            .Setup<IOperationsStateService, IReadOnlyList<IOperation>>(m => m.ActiveOperations)
+            .Returns(Array.Empty<IOperation>());
     }
 
     [Theory]

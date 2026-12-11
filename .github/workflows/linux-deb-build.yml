@@ -1,0 +1,35 @@
+name: Linux Deb Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v4
+    - name: Setup .NET 10
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - name: Install dotnet-deb
+      run: dotnet tool install --tool-path src/RikerCommander dotnet-deb
+    - name: Build Debian Package
+      run: |
+        cd src/RikerCommander
+        ./dotnet-deb install
+        rm Directory.Build.props
+        ./dotnet-deb --configuration Release
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: riker-commander-deb
+        path: src/RikerCommander/bin/Release/net10.0/riker-commander*.deb
+        if-no-files-found: error

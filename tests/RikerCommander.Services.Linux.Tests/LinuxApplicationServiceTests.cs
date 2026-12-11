@@ -55,6 +55,12 @@ public class LinuxApplicationServiceTests
             .Returns<string, ISpecification<FileModel>>((p, _) => p == "/var/lib/snapd/desktop/applications" ? Array.Empty<FileModel>() : files)
             .Verifiable();
         _autoMocker
+            .Setup<IFileService, bool>(m => m.CheckIfExists(FullPath))
+            .Returns(true);
+        _autoMocker
+            .Setup<IFileService, bool>(m => m.CheckIfExists("/usr/share/applications/defaults.list"))
+            .Returns(true);
+        _autoMocker
             .Setup<IFileService, Stream>(m => m.OpenRead(FullPath))
             .Returns(fileStream);
         _autoMocker
@@ -143,6 +149,12 @@ public class LinuxApplicationServiceTests
             .Setup<IFileService, IReadOnlyList<FileModel>>(m => m.GetFiles(It.IsAny<string>(), It.IsAny<ISpecification<FileModel>>()))
             .Returns<string, ISpecification<FileModel>>((p, _) => p == "/var/lib/snapd/desktop/applications" ? Array.Empty<FileModel>() : files)
             .Verifiable();
+        _autoMocker
+            .Setup<IFileService, bool>(m => m.CheckIfExists(FullPath))
+            .Returns(true);
+        _autoMocker
+            .Setup<IFileService, bool>(m => m.CheckIfExists("/usr/share/applications/defaults.list"))
+            .Returns(true);
         _autoMocker
             .Setup<IFileService, Stream>(m => m.OpenRead(FullPath))
             .Returns(fileStream);

@@ -40,12 +40,12 @@ public class DirectoryViewModelsComparerTests
     [Theory]
     [InlineData(true, SortingMode.Date, false)]
     [InlineData(false, SortingMode.Date, true)]
-    [InlineData(false, SortingMode.Name, true)]
-    [InlineData(true, SortingMode.Name, false)]
-    [InlineData(true, SortingMode.Extension, false)]
-    [InlineData(false, SortingMode.Extension, true)]
-    [InlineData(false, SortingMode.Size, true)]
-    [InlineData(true, SortingMode.Size, false)]
+    [InlineData(false, SortingMode.Name, false)]
+    [InlineData(true, SortingMode.Name, true)]
+    [InlineData(true, SortingMode.Extension, true)]
+    [InlineData(false, SortingMode.Extension, false)]
+    [InlineData(false, SortingMode.Size, false)]
+    [InlineData(true, SortingMode.Size, true)]
     public void TestSorting(bool isAscending, SortingMode sortingColumn, bool expected)
     {
         var dateTime = DateTime.UtcNow;

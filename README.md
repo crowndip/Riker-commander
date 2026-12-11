@@ -1,3 +1,5 @@
+#Far from complete ...
+
 # Riker Commander
 
 **Riker Commander** is a cross-platform, dual-panel file manager for Windows, Linux, and macOS. Its menu structure, keyboard-first workflows, selection tools, archive operations, directory comparison, and panel behavior intentionally follow the familiar Total Commander model while retaining a portable C#/.NET implementation.

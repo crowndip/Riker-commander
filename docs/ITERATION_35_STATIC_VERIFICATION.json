@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "xml_files_parsed": 126,
+  "json_files_parsed": 8,
+  "csharp_files_utf8": 809,
+  "modified_csharp_lexical_checks": 8,
+  "xaml_classes_checked": 57,
+  "solution_projects_present": 33,
+  "project_references_present": 65,
+  "ftp_regression_test_methods": 3,
+  "screenshot_actions": {
+    "implemented": 78,
+    "partial": 5,
+    "missing": 0,
+    "total": 83
+  },
+  "dotnet_restore_build_test": "not run: dotnet executable unavailable"
+}

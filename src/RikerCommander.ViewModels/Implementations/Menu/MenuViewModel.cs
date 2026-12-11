@@ -1,0 +1,2680 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using RikerCommander.Avalonia.Interfaces;
+using RikerCommander.Avalonia.Models;
+using RikerCommander.Services.Abstractions;
+using RikerCommander.Services.Abstractions.Archive;
+using RikerCommander.Services.Abstractions.Models.Enums;
+using RikerCommander.Services.Abstractions.Operations;
+using RikerCommander.ViewModels.Configuration;
+using RikerCommander.ViewModels.Implementations.Dialogs;
+using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
+using RikerCommander.ViewModels.Implementations.Dialogs.Results;
+using RikerCommander.ViewModels.Implementations.MainWindow;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Nodes;
+using RikerCommander.ViewModels.Interfaces.MainWindow.Operations;
+using RikerCommander.ViewModels.Interfaces.Menu;
+using RikerCommander.ViewModels.Services.Implementations;
+using RikerCommander.ViewModels.Services.Interfaces;
+using ReactiveUI.Binding.Reactive;
+using ReactiveUI.Reactive;
+
+namespace RikerCommander.ViewModels.Implementations.Menu;
+
+public class MenuViewModel : ViewModelBase, IMenuViewModel
+{
+    private const string DefaultRepositoryUrl = "https://github.com/IngvarX/Camelot";
+    private const string ButtonBarTemplate =
+        "# RikerCommander button bar. One label|command entry per line.\n" +
+        "# Commands run in the active directory with CAM_DIR exported.\n" +
+        "# Buttons are loaded when RikerCommander next starts.\n" +
+        "# Example: List directory|echo $CAM_DIR\n";
+    private const string MainMenuTemplate =
+        "# RikerCommander main-menu visibility overrides. One command-id|visible entry per line.\n" +
+        "# Stable command identifiers are defined in MenuCommandIds.cs.\n" +
+        "# Visibility overrides are loaded when RikerCommander next starts.\n" +
+        "# Example: CompareContents|true\n";
+    private const string HotkeysTemplate =
+        "# RikerCommander hotkeys. One Avalonia gesture|command-id entry per line.\n" +
+        "# Applied when RikerCommander next starts; custom gestures override built-in gestures.\n" +
+        "# Example: Ctrl+Alt+C|CompareContents\n";
+    private const string AssociationsTemplate =
+        "# RikerCommander internal associations. One wildcard|executable entry per line.\n" +
+        "# The selected file is passed as one safely quoted argument.\n" +
+        "# Example: *.log|notepad.exe\n";
+    private const string PluginsTemplate = QuickViewProviderRegistry.Header;
+
+    private readonly IDialogService _dialogService;
+    private readonly IFilesOperationsMediator _filesOperationsMediator;
+    private readonly ITopOperationsViewModel _topOperationsViewModel;
+    private readonly IClipboardService _clipboardService;
+    private readonly ISystemDialogService _systemDialogService;
+    private readonly IResourceOpeningService _resourceOpeningService;
+    private readonly IFavouriteDirectoriesService _favouriteDirectoriesService;
+    private readonly IArchiveService _archiveService;
+    private readonly IWindowPositionService _windowPositionService;
+    private readonly IPathService _pathService;
+    private readonly IOperationsService _operationsService;
+    private readonly Microsoft.Extensions.Logging.ILogger _logger;
+    private readonly string _repositoryUrl;
+    private Uri _activeFtpUri;
+    private NetworkCredential _activeFtpCredential;
+    private string _activeFtpHostKeyFingerprint;
+    private bool _showFtpHiddenFiles;
+
+    public ICommand ExitCommand { get; }
+    public ICommand AboutCommand { get; }
+    public ICommand OpenSettingsCommand { get; }
+    public ICommand MenuCommand { get; }
+
+    // Kept for unit tests and design-time construction.
+    public MenuViewModel(IApplicationCloser applicationCloser, IDialogService dialogService)
+        : this(applicationCloser, dialogService, null, null, null, null, null, null, null, null)
+    {
+    }
+
+    public MenuViewModel(
+        IApplicationCloser applicationCloser,
+        IDialogService dialogService,
+        IFilesOperationsMediator filesOperationsMediator,
+        ITopOperationsViewModel topOperationsViewModel,
+        IClipboardService clipboardService,
+        ISystemDialogService systemDialogService,
+        IResourceOpeningService resourceOpeningService,
+        AboutDialogConfiguration aboutDialogConfiguration,
+        IFavouriteDirectoriesService favouriteDirectoriesService,
+        IArchiveService archiveService,
+        IWindowPositionService windowPositionService = null,
+        IPathService pathService = null,
+        Microsoft.Extensions.Logging.ILogger logger = null,
+        IOperationsService operationsService = null)
+    {
+        _operationsService = operationsService;
+        _windowPositionService = windowPositionService;
+        _pathService = pathService;
+        _logger = logger;
+        _dialogService = dialogService;
+        _filesOperationsMediator = filesOperationsMediator;
+        _topOperationsViewModel = topOperationsViewModel;
+        _clipboardService = clipboardService;
+        _systemDialogService = systemDialogService;
+        _resourceOpeningService = resourceOpeningService;
+        _favouriteDirectoriesService = favouriteDirectoriesService;
+        _archiveService = archiveService;
+        _repositoryUrl = aboutDialogConfiguration?.RepositoryUrl ?? DefaultRepositoryUrl;
+
+        ExitCommand = ReactiveCommand.Create(applicationCloser.CloseApp);
+        AboutCommand = ReactiveCommand.CreateFromTask(ShowAboutDialogAsync);
+        OpenSettingsCommand = ReactiveCommand.CreateFromTask(ShowSettingsDialogAsync);
+        MenuCommand = ReactiveCommand.CreateFromTask<string>(ExecuteMenuCommandAsync);
+    }
+
+    private IFilesPanelViewModel ActivePanel => _filesOperationsMediator?.ActiveFilesPanelViewModel;
+    private IFilesPanelViewModel InactivePanel => _filesOperationsMediator?.InactiveFilesPanelViewModel;
+
+    private async Task ExecuteMenuCommandAsync(string commandId)
+    {
+        if (await TryExecuteRemoteCommandAsync(commandId))
+        {
+            return;
+        }
+
+        switch (commandId)
+        {
+            case MenuCommandIds.ShowProperties:
+                Execute(GetCurrentNode()?.ShowPropertiesCommand);
+                break;
+            case MenuCommandIds.CalculateOccupiedSpace:
+                await CalculateOccupiedSpaceAsync(false);
+                break;
+            case MenuCommandIds.ShowOccupiedSpace:
+                await CalculateOccupiedSpaceAsync(true);
+                break;
+            case MenuCommandIds.OpenWith:
+                await OpenWithInternalAssociationAsync();
+                break;
+            case MenuCommandIds.FindFiles:
+                await FileSearchWorkflow.RunAsync(_filesOperationsMediator, _dialogService);
+                break;
+            case MenuCommandIds.CustomFilter:
+                await SetCustomFilterAsync();
+                break;
+            case MenuCommandIds.SearchSeparateProcess:
+                await SearchInSeparateProcessAsync();
+                break;
+            case MenuCommandIds.MultiRename:
+                Execute(ActivePanel?.MultiRenameCommand);
+                break;
+            case MenuCommandIds.Pack:
+                Execute(_topOperationsViewModel?.PackCommand);
+                break;
+            case MenuCommandIds.Extract:
+                Execute(_topOperationsViewModel?.ExtractCommand);
+                break;
+            case MenuCommandIds.CreateChecksums:
+            case MenuCommandIds.VerifyChecksums:
+                Execute(ActivePanel?.ChecksumCommand);
+                break;
+            case MenuCommandIds.View:
+                Execute(ActivePanel?.ViewFileCommand);
+                break;
+            case MenuCommandIds.Edit:
+                Execute(ActivePanel?.OperationsViewModel.OpenInDefaultEditorCommand);
+                break;
+            case MenuCommandIds.Copy:
+                Execute(ActivePanel?.OperationsViewModel.CopyCommand);
+                break;
+            case MenuCommandIds.Move:
+                Execute(ActivePanel?.OperationsViewModel.MoveCommand);
+                break;
+            case MenuCommandIds.RenameDialog:
+                Execute(GetCurrentNode()?.RenameInDialogCommand);
+                break;
+            case MenuCommandIds.RenameInline:
+                StartInlineRename();
+                break;
+            case MenuCommandIds.NewDirectory:
+                Execute(ActivePanel?.OperationsViewModel.CreateNewDirectoryCommand);
+                break;
+            case MenuCommandIds.Delete:
+                Execute(ActivePanel?.OperationsViewModel.MoveToTrashCommand);
+                break;
+            case MenuCommandIds.CopyClipboard:
+                Execute(ActivePanel?.ClipboardOperationsViewModel.CopyToClipboardCommand);
+                break;
+            case MenuCommandIds.CutClipboard:
+                Execute(ActivePanel?.ClipboardOperationsViewModel.CutToClipboardCommand);
+                break;
+            case MenuCommandIds.PasteClipboard:
+                Execute(ActivePanel?.ClipboardOperationsViewModel.PasteFromClipboardCommand);
+                break;
+            case MenuCommandIds.SelectAll:
+                Execute(ActivePanel?.SelectAllCommand);
+                break;
+            case MenuCommandIds.UnselectAll:
+                Execute(ActivePanel?.UnselectAllCommand);
+                break;
+            case MenuCommandIds.InvertSelection:
+                Execute(ActivePanel?.InvertSelectionCommand);
+                break;
+            case MenuCommandIds.SelectByExtension:
+                Execute(ActivePanel?.SelectByExtensionCommand);
+                break;
+            case MenuCommandIds.SaveSelection:
+                Execute(ActivePanel?.SaveSelectionCommand);
+                break;
+            case MenuCommandIds.RestoreSelection:
+                Execute(ActivePanel?.RestoreSelectionCommand);
+                break;
+            case MenuCommandIds.SaveSelectionToFile:
+                await SaveSelectionToFileAsync();
+                break;
+            case MenuCommandIds.LoadSelectionFromFile:
+                await LoadSelectionFromFileAsync();
+                break;
+            case MenuCommandIds.CopySelectedNames:
+            case MenuCommandIds.CopyName:
+                await CopyNamesAsync(false, false);
+                break;
+            case MenuCommandIds.CopyFullPath:
+                await CopyNamesAsync(true, false);
+                break;
+            case MenuCommandIds.CopyNetworkPath:
+                await CopyNamesAsync(true, false, true);
+                break;
+            case MenuCommandIds.CopyNameColumns:
+                await CopyNamesAsync(false, true);
+                break;
+            case MenuCommandIds.CopyFullPathColumns:
+                await CopyNamesAsync(true, true);
+                break;
+            case MenuCommandIds.CopyNetworkPathColumns:
+                await CopyNamesAsync(true, true, true);
+                break;
+            case MenuCommandIds.SaveNameColumns:
+                await SaveNamesAsync();
+                break;
+            case MenuCommandIds.CopySourcePath:
+                await SetClipboardTextAsync(ActivePanel?.CurrentDirectory);
+                break;
+            case MenuCommandIds.CopyTargetPath:
+                await SetClipboardTextAsync(InactivePanel?.CurrentDirectory);
+                break;
+            case MenuCommandIds.OpenTerminal:
+                Execute(_topOperationsViewModel?.OpenTerminalCommand);
+                break;
+            case MenuCommandIds.BranchView:
+                Execute(ActivePanel?.ToggleBranchViewCommand);
+                break;
+            case MenuCommandIds.GoBack:
+                Execute(ActivePanel?.TabsListViewModel.SelectedTab.GoToPreviousDirectoryCommand);
+                break;
+            case MenuCommandIds.GoForward:
+                Execute(ActivePanel?.TabsListViewModel.SelectedTab.GoToNextDirectoryCommand);
+                break;
+            case MenuCommandIds.GoParent:
+                Execute(ActivePanel?.GoToParentDirectoryCommand);
+                break;
+            case MenuCommandIds.GoRoot:
+                Execute(ActivePanel?.GoToRootDirectoryCommand);
+                break;
+            case MenuCommandIds.SwapPanels:
+                SwapPanelDirectories();
+                break;
+            case MenuCommandIds.EqualizePanels:
+                EqualizePanels();
+                break;
+            case MenuCommandIds.ShowAllFiles:
+                Execute(ActivePanel?.ShowAllFilesCommand);
+                break;
+            case MenuCommandIds.ShowSelectedFilesOnly:
+                Execute(ActivePanel?.ShowSelectedFilesOnlyCommand);
+                break;
+            case MenuCommandIds.SortName:
+                Sort(SortingMode.Name);
+                break;
+            case MenuCommandIds.SortExtension:
+                Sort(SortingMode.Extension);
+                break;
+            case MenuCommandIds.SortSize:
+                Sort(SortingMode.Size);
+                break;
+            case MenuCommandIds.SortDate:
+                Sort(SortingMode.Date);
+                break;
+            case MenuCommandIds.ReverseSort:
+                Execute(ActivePanel?.ReverseSortOrderCommand);
+                break;
+            case MenuCommandIds.Refresh:
+                Execute(ActivePanel?.RefreshCommand);
+                break;
+            case MenuCommandIds.Settings:
+                await ShowSettingsDialogAsync();
+                break;
+            case MenuCommandIds.Help:
+                OpenUrl($"{_repositoryUrl.TrimEnd('/')}/blob/master/README.md");
+                break;
+            case MenuCommandIds.KeyboardShortcuts:
+                await ShowKeyboardShortcutsAsync();
+                break;
+            case MenuCommandIds.License:
+                OpenUrl($"{_repositoryUrl.TrimEnd('/')}/blob/master/LICENSE.md");
+                break;
+            case MenuCommandIds.NotYetImplemented:
+                await _dialogService.ShowDialogAsync(nameof(MissingFeaturesDialogViewModel));
+                break;
+            case MenuCommandIds.ChangeAttributes:
+                await ChangeAttributesAsync();
+                break;
+            case MenuCommandIds.AssociateWindows:
+                Execute(GetCurrentNode()?.OpenWithCommand);
+                break;
+            case MenuCommandIds.CompareContents:
+            case MenuCommandIds.CompareContentsInternal:
+                await CompareContentsAsync();
+                break;
+            case MenuCommandIds.TestArchives:
+                await TestArchivesAsync();
+                break;
+            case MenuCommandIds.ArchiveSettings:
+                await ShowSettingsDialogAsync();
+                break;
+            case MenuCommandIds.SplitFile:
+                await SplitFileAsync();
+                break;
+            case MenuCommandIds.CombineFiles:
+                await CombineFilesAsync();
+                break;
+            case MenuCommandIds.EncodeFile:
+                await EncodeFileAsync();
+                break;
+            case MenuCommandIds.DecodeFile:
+                await DecodeFileAsync();
+                break;
+            case MenuCommandIds.PrintDirectory:
+                await PrintDirectoryAsync(false);
+                break;
+            case MenuCommandIds.PrintDirectoryRecursive:
+                await PrintDirectoryAsync(true);
+                break;
+            case MenuCommandIds.PrintFile:
+                await PrintCurrentFileAsync();
+                break;
+            case MenuCommandIds.CopySamePanel:
+                await CopyWithinPanelAsync();
+                break;
+            case MenuCommandIds.SelectGroup:
+                await SelectGroupAsync(true);
+                break;
+            case MenuCommandIds.UnselectGroup:
+                await SelectGroupAsync(false);
+                break;
+            case MenuCommandIds.CompareDirectories:
+                await ComparePanelFilesAsync();
+                break;
+            case MenuCommandIds.MarkNewerDifferent:
+                await MarkNewerFilesAsync();
+                break;
+            case MenuCommandIds.OpenDesktopFolder:
+                OpenDesktopFolder();
+                break;
+            case MenuCommandIds.DirectoryTree:
+                _filesOperationsMediator?.ToggleSeparateTree();
+                break;
+            case MenuCommandIds.SystemInformation:
+                await ShowSystemInformationAsync();
+                break;
+            case MenuCommandIds.VolumeInformation:
+                await ShowVolumeInformationAsync();
+                break;
+            case MenuCommandIds.DirectoryHotlist:
+                await ShowDirectoryHotlistAsync();
+                break;
+            case MenuCommandIds.EditComments:
+                await EditCommentsAsync();
+                break;
+            case MenuCommandIds.NetworkConnections:
+                await OpenNetworkConnectionsAsync();
+                break;
+            case MenuCommandIds.SendEmail:
+                SendSelectedFilesByEmail();
+                break;
+            case MenuCommandIds.QuickView:
+                _filesOperationsMediator?.ToggleQuickView();
+                break;
+            case MenuCommandIds.ShowPrograms:
+                ShowProgramsOnly();
+                break;
+            case MenuCommandIds.ShowV5Preset:
+                ShowV5Preset();
+                break;
+            case MenuCommandIds.NewFolderTab:
+                OpenCurrentDirectoryInNewTab();
+                break;
+            case MenuCommandIds.BackgroundTransferManager:
+                _filesOperationsMediator?.ToggleTransferManager();
+                break;
+            case MenuCommandIds.SynchronizeDirectories:
+                await SynchronizeDirectoriesAsync();
+                break;
+            case MenuCommandIds.OpenSelfExtractingArchive:
+                await OpenSelfExtractingArchiveAsync();
+                break;
+            case MenuCommandIds.ConnectFtp:
+                await ConnectFtpAsync();
+                break;
+            case MenuCommandIds.NewFtpConnection:
+                await NewFtpConnectionAsync();
+                break;
+            case MenuCommandIds.MapNetworkDrive:
+                await MapNetworkDriveAsync();
+                break;
+            case MenuCommandIds.UnmapNetworkDrive:
+                await UnmapNetworkDriveAsync();
+                break;
+            case MenuCommandIds.ShareDirectory:
+                await ShareDirectoryAsync();
+                break;
+            case MenuCommandIds.UnshareDirectory:
+                await UnshareDirectoryAsync();
+                break;
+            case MenuCommandIds.ShowAdminShares:
+                await ShowAdministrativeSharesAsync();
+                break;
+            case MenuCommandIds.FtpDownloadFromList:
+                await DownloadFtpListAsync();
+                break;
+            case MenuCommandIds.PortConnection:
+                await OpenPortConnectionAsync();
+                break;
+            case MenuCommandIds.SortUnsorted:
+                Sort(SortingMode.None);
+                break;
+            case MenuCommandIds.RunUserCommand:
+                await RunUserCommandAsync();
+                break;
+            case MenuCommandIds.EditStartMenu:
+            case MenuCommandIds.ChangeStartMenu:
+                await EditStartMenuAsync();
+                break;
+            case MenuCommandIds.DisconnectFtp:
+                await DisconnectFtpAsync();
+                break;
+            case MenuCommandIds.ToggleFtpHiddenFiles:
+                await ToggleFtpHiddenFilesAsync();
+                break;
+            case MenuCommandIds.BriefView:
+                ActivePanel?.SetViewMode(PanelViewMode.Brief);
+                break;
+            case MenuCommandIds.FullView:
+                ActivePanel?.SetViewMode(PanelViewMode.Full);
+                break;
+            case MenuCommandIds.CommentsView:
+                ActivePanel?.SetViewMode(PanelViewMode.Comments);
+                break;
+            case MenuCommandIds.TreeView:
+                _filesOperationsMediator?.ToggleSeparateTree();
+                break;
+            case MenuCommandIds.SeparateTree:
+                _filesOperationsMediator?.ToggleSeparateTree();
+                break;
+            case MenuCommandIds.ThumbnailsView:
+                ActivePanel?.SetViewMode(PanelViewMode.Thumbnails);
+                break;
+            case MenuCommandIds.CustomColumns:
+                await ConfigureCustomColumnsAsync();
+                break;
+            case MenuCommandIds.CustomViewModes:
+                await ShowCustomViewModesAsync();
+                break;
+            case MenuCommandIds.VerticalArrangement:
+                _filesOperationsMediator?.TogglePanelOrientation();
+                break;
+            case MenuCommandIds.ConfigureButtonBar:
+                OpenConfigurationEditor("button-bar.txt", ButtonBarTemplate);
+                break;
+            case MenuCommandIds.ConfigureMainMenu:
+                OpenConfigurationEditor("main-menu.txt", MainMenuTemplate);
+                break;
+            case MenuCommandIds.EditSettingsFiles:
+                _resourceOpeningService?.Open(GetRikerCommanderConfigurationDirectory());
+                break;
+            case MenuCommandIds.SavePosition:
+                await SaveSessionStateAsync(true);
+                break;
+            case MenuCommandIds.SaveSettings:
+                await SaveSessionStateAsync(false);
+                break;
+            case MenuCommandIds.ConfigureHotkeys:
+                OpenConfigurationEditor("hotkeys.txt", HotkeysTemplate);
+                break;
+            case MenuCommandIds.ConfigureInternalAssociations:
+                await ShowInternalAssociationsAsync();
+                break;
+            case MenuCommandIds.ConfigurePlugins:
+                OpenConfigurationEditor("plugins.txt", PluginsTemplate);
+                break;
+        }
+    }
+
+    private async Task<bool> TryExecuteRemoteCommandAsync(string commandId)
+    {
+        var remote = _filesOperationsMediator?.RemotePanelViewModel;
+        if (remote is null)
+        {
+            return false;
+        }
+
+        var remoteIsActive = ReferenceEquals(_filesOperationsMediator.RemotePanelOwner, ActivePanel);
+        if (!remoteIsActive)
+        {
+            if (commandId == MenuCommandIds.CopyTargetPath)
+            {
+                await SetClipboardTextAsync(remote.CurrentLocation);
+                return true;
+            }
+            if (commandId is MenuCommandIds.Copy or MenuCommandIds.Move or MenuCommandIds.SwapPanels or
+                MenuCommandIds.EqualizePanels or MenuCommandIds.SynchronizeDirectories or
+                MenuCommandIds.CompareDirectories or MenuCommandIds.MarkNewerDifferent or
+                MenuCommandIds.CompareContents or MenuCommandIds.CompareContentsInternal)
+            {
+                throw new InvalidOperationException("This operation requires two local panes. Use the remote pane's upload/download controls for transfers.");
+            }
+            return false;
+        }
+
+        switch (commandId)
+        {
+            case MenuCommandIds.Copy:
+                if (InactivePanel?.HasArchivePanel == true)
+                {
+                    throw new InvalidOperationException("A remote download cannot target a read-only archive pane.");
+                }
+                Execute(remote.DownloadCommand);
+                return true;
+            case MenuCommandIds.NewDirectory:
+                Execute(remote.CreateDirectoryCommand);
+                return true;
+            case MenuCommandIds.Delete:
+                Execute(remote.DeleteCommand);
+                return true;
+            case MenuCommandIds.RenameInline:
+            case MenuCommandIds.RenameDialog:
+                Execute(remote.RenameCommand);
+                return true;
+            case MenuCommandIds.Refresh:
+                Execute(remote.RefreshCommand);
+                return true;
+            case MenuCommandIds.GoParent:
+                Execute(remote.ParentCommand);
+                return true;
+            case MenuCommandIds.CopySourcePath:
+                await SetClipboardTextAsync(remote.CurrentLocation);
+                return true;
+            case MenuCommandIds.CopyTargetPath:
+                await SetClipboardTextAsync(InactivePanel?.CurrentDirectory);
+                return true;
+            case MenuCommandIds.Help:
+            case MenuCommandIds.KeyboardShortcuts:
+            case MenuCommandIds.License:
+            case MenuCommandIds.NotYetImplemented:
+            case MenuCommandIds.Settings:
+            case MenuCommandIds.ArchiveSettings:
+            case MenuCommandIds.SystemInformation:
+            case MenuCommandIds.BackgroundTransferManager:
+            case MenuCommandIds.VerticalArrangement:
+            case MenuCommandIds.NetworkConnections:
+            case MenuCommandIds.ConnectFtp:
+            case MenuCommandIds.NewFtpConnection:
+            case MenuCommandIds.DisconnectFtp:
+            case MenuCommandIds.ToggleFtpHiddenFiles:
+            case MenuCommandIds.FtpDownloadFromList:
+            case MenuCommandIds.PortConnection:
+            case MenuCommandIds.ConfigureButtonBar:
+            case MenuCommandIds.ConfigureMainMenu:
+            case MenuCommandIds.EditSettingsFiles:
+            case MenuCommandIds.SavePosition:
+            case MenuCommandIds.SaveSettings:
+            case MenuCommandIds.ConfigureHotkeys:
+            case MenuCommandIds.ConfigureInternalAssociations:
+            case MenuCommandIds.ConfigurePlugins:
+                return false;
+            default:
+                throw new InvalidOperationException($"'{commandId}' is not supported in the remote pane. No local files were changed.");
+        }
+    }
+
+    private IFileSystemNodeViewModel GetCurrentNode() =>
+        ActivePanel?.FocusedNode ?? ActivePanel?.SelectedFileSystemNodes.FirstOrDefault();
+
+    private void StartInlineRename()
+    {
+        var node = GetCurrentNode();
+        if (node is not null)
+        {
+            node.IsEditing = true;
+        }
+    }
+
+    private void Sort(SortingMode sortingMode)
+    {
+        var command = ActivePanel?.SortFilesCommand;
+        if (command?.CanExecute(sortingMode) == true)
+        {
+            command.Execute(sortingMode);
+        }
+    }
+
+    private void SwapPanelDirectories()
+    {
+        if (ActivePanel is null || InactivePanel is null)
+        {
+            return;
+        }
+
+        var activeDirectory = ActivePanel.CurrentDirectory;
+        ActivePanel.CurrentDirectory = InactivePanel.CurrentDirectory;
+        InactivePanel.CurrentDirectory = activeDirectory;
+    }
+
+    private void EqualizePanels()
+    {
+        if (ActivePanel is not null && InactivePanel is not null)
+        {
+            InactivePanel.CurrentDirectory = ActivePanel.CurrentDirectory;
+        }
+    }
+
+    private async Task SearchInSeparateProcessAsync()
+    {
+        var executable = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+        {
+            await OpenReportAsync("search-process", "Unable to locate the current Riker Commander executable.");
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Directory.Exists(ActivePanel?.CurrentDirectory)
+                    ? ActivePanel.CurrentDirectory
+                    : AppContext.BaseDirectory
+            };
+            if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
+            {
+                var entryAssembly = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+                if (!string.IsNullOrWhiteSpace(entryAssembly))
+                {
+                    startInfo.ArgumentList.Add(entryAssembly);
+                }
+            }
+            startInfo.ArgumentList.Add("--new-instance");
+            startInfo.ArgumentList.Add("--incognito");
+            if (!string.IsNullOrWhiteSpace(ActivePanel?.CurrentDirectory))
+            {
+                startInfo.ArgumentList.Add("--path");
+                startInfo.ArgumentList.Add(ActivePanel.CurrentDirectory);
+            }
+            startInfo.ArgumentList.Add("--search");
+            Process.Start(startInfo);
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("search-process", $"Unable to start a separate RikerCommander search process.\n\n{exception.Message}");
+        }
+    }
+
+    private async Task CopyNamesAsync(bool includePath, bool includeColumns, bool networkPath = false)
+    {
+        var text = BuildNamesText(includePath, includeColumns, networkPath);
+        await SetClipboardTextAsync(text);
+    }
+
+    private async Task SaveNamesAsync()
+    {
+        if (_systemDialogService is null)
+        {
+            return;
+        }
+
+        var suggestedPath = Path.Combine(ActivePanel?.CurrentDirectory ?? string.Empty, "selection.txt");
+        var destination = await _systemDialogService.GetFileAsync(suggestedPath);
+        if (!string.IsNullOrWhiteSpace(destination))
+        {
+            await File.WriteAllTextAsync(destination, BuildNamesText(false, true));
+        }
+    }
+
+    private async Task SaveSelectionToFileAsync()
+    {
+        if (_systemDialogService is null || ActivePanel is null)
+        {
+            return;
+        }
+
+        var paths = ActivePanel.SelectedFileSystemNodes
+            .Where(node => node is not IDirectoryViewModel {IsParentDirectory: true})
+            .Select(node => node.FullPath)
+            .ToArray();
+        if (paths.Length == 0)
+        {
+            return;
+        }
+
+        var suggestedPath = Path.Combine(ActivePanel.CurrentDirectory ?? string.Empty, "selection.txt");
+        var destination = await _systemDialogService.GetFileAsync(suggestedPath);
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(destination, SelectionListCodec.Serialize(paths), new UTF8Encoding(false));
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("save-selection", $"Unable to save the selection to '{destination}'.\n\n{exception.Message}");
+        }
+    }
+
+    private async Task LoadSelectionFromFileAsync()
+    {
+        var panel = ActivePanel;
+        if (_systemDialogService is null || panel is null)
+        {
+            return;
+        }
+
+        var suggestedPath = Path.Combine(panel.CurrentDirectory ?? string.Empty, "selection.txt");
+        var source = await _systemDialogService.OpenFileAsync(suggestedPath);
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return;
+        }
+
+        try
+        {
+            var serialized = await File.ReadAllTextAsync(source);
+            var paths = SelectionListCodec.Parse(serialized, panel.CurrentDirectory);
+            panel.SetSelectedPaths(panel.FileSystemNodes
+                .Where(node => paths.Contains(Path.GetFullPath(node.FullPath)))
+                .Select(node => node.FullPath));
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("load-selection", $"Unable to load the selection from '{source}'.\n\n{exception.Message}");
+        }
+    }
+
+    private string BuildNamesText(bool includePath, bool includeColumns, bool networkPath = false)
+    {
+        var nodes = GetSelectedOrCurrentNodes();
+        var builder = new StringBuilder();
+        foreach (var node in nodes)
+        {
+            var displayName = networkPath
+                ? (_pathService ?? throw new InvalidOperationException("Network path resolution is unavailable."))
+                    .GetNetworkPath(node.FullPath)
+                : includePath ? node.FullPath : node.FullName;
+            if (includeColumns)
+            {
+                var size = node switch
+                {
+                    IFileViewModel file => file.Size.ToString(CultureInfo.InvariantCulture),
+                    IDirectoryViewModel directory => directory.CalculatedSize?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    _ => string.Empty
+                };
+                builder.Append(displayName);
+                if (ActivePanel?.ShowExtensionColumn == true)
+                {
+                    builder.Append('\t').Append(Path.GetExtension(node.FullName).TrimStart('.'));
+                }
+                if (ActivePanel?.ShowSizeColumn == true)
+                {
+                    builder.Append('\t').Append(size);
+                }
+                if (ActivePanel?.ShowDateColumn == true)
+                {
+                    builder.Append('\t').Append(node.LastModifiedDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
+                }
+                if (ActivePanel?.ShowCommentColumn == true)
+                {
+                    builder.Append('\t').Append(node.Comment ?? string.Empty);
+                }
+                foreach (var (visible, value) in new[]
+                         {
+                             (ActivePanel?.ShowCustomColumn1 == true, node.CustomColumn1),
+                             (ActivePanel?.ShowCustomColumn2 == true, node.CustomColumn2),
+                             (ActivePanel?.ShowCustomColumn3 == true, node.CustomColumn3),
+                             (ActivePanel?.ShowCustomColumn4 == true, node.CustomColumn4)
+                         })
+                {
+                    if (visible)
+                    {
+                        builder.Append('\t').Append(value ?? string.Empty);
+                    }
+                }
+            }
+            else
+            {
+                builder.Append(displayName);
+            }
+
+            builder.AppendLine();
+        }
+
+        return builder.ToString().TrimEnd('\r', '\n');
+    }
+
+    private Task SetClipboardTextAsync(string text) =>
+        _clipboardService is null || string.IsNullOrEmpty(text)
+            ? Task.CompletedTask
+            : _clipboardService.SetTextAsync(text);
+
+    private void OpenUrl(string url)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            _resourceOpeningService?.Open(url);
+        }
+    }
+
+    private IFileSystemNodeViewModel[] GetSelectedOrCurrentNodes()
+    {
+        if (ActivePanel?.SelectedFileSystemNodes?.Any() == true)
+        {
+            return ActivePanel.SelectedFileSystemNodes
+                .Where(node => node is not IDirectoryViewModel {IsParentDirectory: true})
+                .ToArray();
+        }
+
+        return GetCurrentNode() is { } node && node is not IDirectoryViewModel {IsParentDirectory: true}
+            ? new[] {node}
+            : Array.Empty<IFileSystemNodeViewModel>();
+    }
+
+    private string GetInactivePanelTransferSource()
+    {
+        var panel = InactivePanel;
+        if (panel is null)
+        {
+            return null;
+        }
+
+        var selected = panel.SelectedFileSystemNodes?
+            .FirstOrDefault(node => node is not IDirectoryViewModel {IsParentDirectory: true});
+        var node = selected ?? (panel.CurrentNode is not IDirectoryViewModel {IsParentDirectory: true}
+            ? panel.CurrentNode
+            : null);
+        return node?.FullPath;
+    }
+
+    private async Task<string> PromptAsync(string title, string prompt, string initialValue = "")
+    {
+        if (_dialogService is null)
+        {
+            return null;
+        }
+
+        var parameter = new TextInputNavigationParameter(title, prompt, initialValue);
+        var result = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+            nameof(TextInputDialogViewModel), parameter);
+        return result?.Text;
+    }
+
+    private async Task OpenWithInternalAssociationAsync()
+    {
+        var node = GetCurrentNode();
+        if (node is null || !File.Exists(node.FullPath))
+        {
+            return;
+        }
+
+        var path = EnsureTextConfiguration("internal-associations.txt", AssociationsTemplate);
+        string[] associationLines;
+        try
+        {
+            associationLines = await File.ReadAllLinesAsync(path);
+        }
+        catch
+        {
+            Execute(node.OpenWithCommand);
+            return;
+        }
+
+        var association = associationLines
+            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
+            .Select(line => line.Split('|', 2, StringSplitOptions.TrimEntries))
+            .FirstOrDefault(parts => parts.Length == 2 && FileNameMatches(parts[0], node.FullName));
+        if (association is null || string.IsNullOrWhiteSpace(association[1]))
+        {
+            // Preserve the familiar Open With workflow when no RikerCommander override exists.
+            Execute(node.OpenWithCommand);
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo(association[1])
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(node.FullPath) ?? AppContext.BaseDirectory
+            };
+            startInfo.ArgumentList.Add(node.FullPath);
+            Process.Start(startInfo);
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("internal-association",
+                $"Unable to open '{node.FullPath}' with '{association[1]}'.\n\n{exception.Message}\n\nConfiguration: {path}");
+        }
+    }
+
+    private static bool FileNameMatches(string wildcard, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(wildcard))
+        {
+            return false;
+        }
+
+        var pattern = wildcard.Trim() == "*.*" ? "*" : wildcard.Trim();
+        return Regex.IsMatch(fileName,
+            "^" + Regex.Escape(pattern).Replace(@"\*", ".*").Replace(@"\?", ".") + "$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private async Task ChangeAttributesAsync()
+    {
+        var nodes = GetSelectedOrCurrentNodes();
+        if (nodes.Length == 0)
+        {
+            return;
+        }
+
+        var current = File.GetAttributes(nodes[0].FullPath);
+        var initial = BuildAttributeText(current);
+        var value = await PromptAsync(
+            "Change attributes",
+            "Enter attributes to set: R=read-only, H=hidden, S=system, A=archive. Use N for normal.",
+            initial);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var requested = ParseAttributes(value);
+        var report = new StringBuilder();
+        foreach (var node in nodes)
+        {
+            try
+            {
+                var existing = File.GetAttributes(node.FullPath);
+                const FileAttributes managed = FileAttributes.ReadOnly | FileAttributes.Hidden |
+                                               FileAttributes.System | FileAttributes.Archive;
+                var preserved = existing & ~managed;
+                var updated = value.Contains("N", StringComparison.OrdinalIgnoreCase)
+                    ? preserved
+                    : preserved | requested;
+                if (updated == 0)
+                {
+                    updated = FileAttributes.Normal;
+                }
+                File.SetAttributes(node.FullPath, updated);
+                report.AppendLine($"OK\t{node.FullPath}\t{BuildAttributeText(updated)}");
+            }
+            catch (Exception exception)
+            {
+                report.AppendLine($"ERROR\t{node.FullPath}\t{exception.Message}");
+            }
+        }
+
+        Execute(ActivePanel?.RefreshCommand);
+        await OpenReportAsync("attribute-change", report.ToString());
+    }
+
+    private static string BuildAttributeText(FileAttributes attributes)
+    {
+        var builder = new StringBuilder();
+        if (attributes.HasFlag(FileAttributes.ReadOnly)) builder.Append('R');
+        if (attributes.HasFlag(FileAttributes.Hidden)) builder.Append('H');
+        if (attributes.HasFlag(FileAttributes.System)) builder.Append('S');
+        if (attributes.HasFlag(FileAttributes.Archive)) builder.Append('A');
+        return builder.Length == 0 ? "N" : builder.ToString();
+    }
+
+    private static FileAttributes ParseAttributes(string value)
+    {
+        var result = (FileAttributes)0;
+        if (value.Contains("R", StringComparison.OrdinalIgnoreCase)) result |= FileAttributes.ReadOnly;
+        if (value.Contains("H", StringComparison.OrdinalIgnoreCase)) result |= FileAttributes.Hidden;
+        if (value.Contains("S", StringComparison.OrdinalIgnoreCase)) result |= FileAttributes.System;
+        if (value.Contains("A", StringComparison.OrdinalIgnoreCase)) result |= FileAttributes.Archive;
+        return result == 0 ? FileAttributes.Normal : result;
+    }
+
+    private async Task CompareContentsAsync()
+    {
+        var files = GetComparisonFiles();
+        if (files.Count < 2)
+        {
+            await OpenReportAsync("compare-content",
+                "Select two files, or select one file with a same-named file in the opposite panel.");
+            return;
+        }
+
+        try
+        {
+            var parameter = new ContentCompareNavigationParameter(files[0], files[1]);
+            await _dialogService.ShowDialogAsync(nameof(ContentCompareDialogViewModel), parameter);
+            Execute(ActivePanel?.RefreshCommand);
+            Execute(InactivePanel?.RefreshCommand);
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("compare-content", $"Unable to compare the selected files.\n\n{exception.Message}");
+        }
+    }
+
+    private List<string> GetComparisonFiles()
+    {
+        var files = GetSelectedOrCurrentNodes()
+            .Select(node => node.FullPath)
+            .Where(File.Exists)
+            .Take(2)
+            .ToList();
+        if (files.Count == 1 && InactivePanel is not null)
+        {
+            var counterpart = Path.Combine(InactivePanel.CurrentDirectory, Path.GetFileName(files[0]));
+            if (File.Exists(counterpart) && !string.Equals(counterpart, files[0], StringComparison.Ordinal))
+            {
+                files.Add(counterpart);
+            }
+        }
+
+        return files;
+    }
+
+    private async Task TestArchivesAsync()
+    {
+        var archives = GetSelectedOrCurrentNodes()
+            .Select(node => node.FullPath)
+            .Where(File.Exists)
+            .ToArray();
+        var report = new StringBuilder("RikerCommander archive test\n");
+        foreach (var archivePath in archives)
+        {
+            try
+            {
+                if (_archiveService?.CheckIfNodeIsArchive(archivePath) != true)
+                {
+                    report.AppendLine($"SKIPPED\t{archivePath}\tnot a supported archive type");
+                    continue;
+                }
+
+                var result = await _archiveService.TestAsync(archivePath);
+                report.AppendLine(
+                    $"OK\t{archivePath}\t{result.EntryCount} entries\t{result.FileCount} files\t{result.ExpandedBytes} expanded bytes");
+            }
+            catch (Exception exception)
+            {
+                report.AppendLine($"ERROR\t{archivePath}\t{exception.Message}");
+            }
+        }
+
+        await OpenReportAsync("archive-test", report.ToString());
+    }
+
+    private async Task SplitFileAsync()
+    {
+        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (source is null)
+        {
+            return;
+        }
+
+        var input = await PromptAsync("Split file", "Part size in MiB:", "10");
+        if (!int.TryParse(input, out var sizeMiB) || sizeMiB <= 0 || sizeMiB > 2048)
+        {
+            return;
+        }
+
+        var partSize = sizeMiB * 1024L * 1024L;
+        var buffer = new byte[1024 * 1024];
+        var report = new StringBuilder();
+        await using var sourceStream = File.OpenRead(source);
+        var partNumber = 1;
+        while (sourceStream.Position < sourceStream.Length)
+        {
+            var partPath = $"{source}.{partNumber:000}";
+            await using var partStream = File.Create(partPath);
+            long remaining = partSize;
+            while (remaining > 0)
+            {
+                var read = await sourceStream.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                if (read == 0)
+                {
+                    break;
+                }
+
+                await partStream.WriteAsync(buffer, 0, read);
+                remaining -= read;
+            }
+
+            report.AppendLine($"{partPath}\t{partStream.Length} bytes");
+            partNumber++;
+        }
+
+        Execute(ActivePanel?.RefreshCommand);
+        await OpenReportAsync("split-file", report.ToString());
+    }
+
+    private async Task CombineFilesAsync()
+    {
+        var selected = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (selected is null)
+        {
+            return;
+        }
+
+        var match = Regex.Match(selected, @"^(.*)\.(\d{3})$");
+        if (!match.Success)
+        {
+            await OpenReportAsync("combine-files", "Select the first .001 split-file part.");
+            return;
+        }
+
+        var prefix = match.Groups[1].Value;
+        var destination = File.Exists(prefix) ? GetUniqueCopyPath(prefix, ".combined") : prefix;
+        var buffer = new byte[1024 * 1024];
+        var parts = 0;
+        await using (var output = File.Create(destination))
+        {
+            for (var number = 1; ; number++)
+            {
+                var partPath = $"{prefix}.{number:000}";
+                if (!File.Exists(partPath))
+                {
+                    break;
+                }
+
+                await using var part = File.OpenRead(partPath);
+                await part.CopyToAsync(output, buffer.Length);
+                parts++;
+            }
+        }
+
+        Execute(ActivePanel?.RefreshCommand);
+        await OpenReportAsync("combine-files", $"Combined {parts} parts into {destination}.");
+    }
+
+    private async Task EncodeFileAsync()
+    {
+        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (source is null)
+        {
+            return;
+        }
+
+        var requestedFormat = await PromptAsync(
+            "Encode file",
+            "Encoding format (MIME, UUE, or XXE):",
+            "MIME");
+        if (string.IsNullOrWhiteSpace(requestedFormat))
+        {
+            return;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(source);
+        var format = requestedFormat.Trim().ToUpperInvariant();
+        var (extension, encoded) = format switch
+        {
+            "MIME" or "BASE64" or "B64" => (".b64", LegacyTransferEncoding.EncodeMime(bytes, Path.GetFileName(source))),
+            "UUE" or "UU" or "UUENCODE" => (".uue", LegacyTransferEncoding.EncodeUu(bytes, Path.GetFileName(source))),
+            "XXE" or "XX" or "XXENCODE" => (".xxe", LegacyTransferEncoding.EncodeXx(bytes, Path.GetFileName(source))),
+            _ => (null, null)
+        };
+        if (encoded is null)
+        {
+            await OpenReportAsync("encode-file", "Choose MIME, UUE, or XXE.");
+            return;
+        }
+
+        var destination = GetUniqueCopyPath(source + extension);
+        await File.WriteAllTextAsync(destination, encoded, Encoding.ASCII);
+        Execute(ActivePanel?.RefreshCommand);
+        await OpenReportAsync("encode-file", $"{format} encoded file created: {destination}");
+    }
+
+    private async Task DecodeFileAsync()
+    {
+        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (source is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await File.ReadAllTextAsync(source, Encoding.ASCII);
+            var defaultFormat = source.EndsWith(".uue", StringComparison.OrdinalIgnoreCase)
+                                || source.EndsWith(".uu", StringComparison.OrdinalIgnoreCase)
+                ? "UUE"
+                : source.EndsWith(".xxe", StringComparison.OrdinalIgnoreCase)
+                    ? "XXE"
+                    : source.EndsWith(".hqx", StringComparison.OrdinalIgnoreCase) ? "BINHEX" : "MIME";
+            var requestedFormat = await PromptAsync(
+                "Decode file",
+                "Encoding format (MIME, UUE, XXE, or BinHex):",
+                defaultFormat);
+            if (string.IsNullOrWhiteSpace(requestedFormat))
+            {
+                return;
+            }
+
+            var format = requestedFormat.Trim().ToUpperInvariant();
+            byte[] bytes;
+            string embeddedName;
+            switch (format)
+            {
+                case "MIME":
+                case "BASE64":
+                case "B64":
+                    bytes = LegacyTransferEncoding.DecodeMime(text);
+                    embeddedName = LegacyTransferEncoding.GetMimeFileName(text);
+                    break;
+                case "UUE":
+                case "UU":
+                case "UUENCODE":
+                    bytes = LegacyTransferEncoding.DecodeUu(text);
+                    embeddedName = LegacyTransferEncoding.GetEmbeddedFileName(text);
+                    break;
+                case "XXE":
+                case "XX":
+                case "XXENCODE":
+                    bytes = LegacyTransferEncoding.DecodeXx(text);
+                    embeddedName = LegacyTransferEncoding.GetEmbeddedFileName(text);
+                    break;
+                case "BINHEX":
+                case "BINHEX4":
+                case "HQX":
+                    var decoded = LegacyTransferEncoding.DecodeBinHex(text);
+                    bytes = decoded.DataFork;
+                    embeddedName = decoded.FileName;
+                    break;
+                default:
+                    await OpenReportAsync("decode-file", "Choose MIME, UUE, XXE, or BinHex.");
+                    return;
+            }
+
+            var sourceDirectory = Path.GetDirectoryName(source) ?? string.Empty;
+            var candidate = !string.IsNullOrWhiteSpace(embeddedName)
+                ? Path.Combine(sourceDirectory, Path.GetFileName(embeddedName))
+                : source.EndsWith(".b64", StringComparison.OrdinalIgnoreCase)
+                    ? source[..^4]
+                    : source + ".decoded";
+            var destination = GetUniqueCopyPath(candidate);
+            await File.WriteAllBytesAsync(destination, bytes);
+            Execute(ActivePanel?.RefreshCommand);
+            await OpenReportAsync("decode-file", $"Decoded file created: {destination}");
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("decode-file", $"Unable to decode {source}: {exception.Message}");
+        }
+    }
+
+    private async Task PrintDirectoryAsync(bool recursive)
+    {
+        var directory = ActivePanel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var parameter = new PrintNavigationParameter(
+            PrintSourceKind.DirectoryListing, directory, recursive);
+        await _dialogService.ShowDialogAsync(nameof(PrintDialogViewModel), parameter);
+    }
+
+    private async Task PrintCurrentFileAsync()
+    {
+        var file = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (file is not null)
+        {
+            var parameter = new PrintNavigationParameter(PrintSourceKind.File, file);
+            await _dialogService.ShowDialogAsync(nameof(PrintDialogViewModel), parameter);
+        }
+    }
+
+    private Task CopyWithinPanelAsync() => FileTransferWorkflow.RunAsync(
+        GetSelectedOrCurrentNodes().Select(node => node.FullPath).ToArray(), false,
+        _filesOperationsMediator, _dialogService, _operationsService, samePanel: true);
+
+    private static string GetUniqueCopyPath(string path, string suffix = " - Copy")
+    {
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            return path;
+        }
+
+        var directory = Path.GetDirectoryName(path) ?? string.Empty;
+        var extension = File.Exists(path) ? Path.GetExtension(path) : string.Empty;
+        var name = File.Exists(path) ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
+        for (var index = 1; ; index++)
+        {
+            var number = index == 1 ? string.Empty : $" ({index})";
+            var candidate = Path.Combine(directory, $"{name}{suffix}{number}{extension}");
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private async Task SetCustomFilterAsync()
+    {
+        var panel = ActivePanel;
+        if (panel is null) return;
+        var mask = await PromptAsync("Custom filter", "Include masks separated by ; then optional | excludes (example: *.txt;*.log|temp*):", "*.*");
+        if (string.IsNullOrWhiteSpace(mask)) return;
+        _ = new FileNameFilter(mask);
+        panel.SearchViewModel.IsRegexSearchEnabled = false;
+        panel.SearchViewModel.IsRecursiveSearchEnabled = false;
+        panel.SearchViewModel.SearchText = mask;
+        panel.SearchViewModel.IsSearchEnabled = true;
+    }
+
+    private async Task SelectGroupAsync(bool select)
+    {
+        var panel = ActivePanel;
+        if (panel is null)
+        {
+            return;
+        }
+
+        var parameter = new TextInputNavigationParameter(select ? "Select group" : "Unselect group",
+            "Include masks separated by ; then optional | excludes (example: *.txt;*.log|temp*):", "*.*", showSelectionOptions: true);
+        var options = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+            nameof(TextInputDialogViewModel), parameter);
+        if (string.IsNullOrWhiteSpace(options?.Text))
+        {
+            return;
+        }
+
+        var filter = new FileNameFilter(options.Text, options.CaseSensitive);
+        var matches = panel.FileSystemNodes
+            .Where(node => node is not IDirectoryViewModel {IsParentDirectory: true})
+            .Where(node => options.IncludeDirectories || node is not IDirectoryViewModel)
+            .Where(node => filter.IsMatch(node.FullName))
+            .ToArray();
+        var selected = panel.SelectedFileSystemNodes.Select(node => node.FullPath);
+        var paths = matches.Select(node => node.FullPath);
+        panel.SetSelectedPaths(select
+            ? selected.Union(paths, StringComparer.Ordinal)
+            : selected.Except(paths, StringComparer.Ordinal));
+    }
+
+    private async Task ComparePanelFilesAsync()
+    {
+        var sourcePanel = ActivePanel;
+        var targetPanel = InactivePanel;
+        if (sourcePanel is null || targetPanel is null)
+        {
+            throw new InvalidOperationException("Two file panes are required to compare directories.");
+        }
+        if (sourcePanel.HasArchivePanel || targetPanel.HasArchivePanel ||
+            _filesOperationsMediator.RemotePanelViewModel is not null)
+        {
+            throw new InvalidOperationException("Return both panes to local file listings before comparing directories.");
+        }
+
+        var options = await _dialogService.ShowDialogAsync<CompareDirectoriesDialogResult>(
+            nameof(CompareDirectoriesDialogViewModel));
+        if (options is null)
+        {
+            return;
+        }
+
+        var sourceFiles = sourcePanel.FileSystemNodes.OfType<IFileViewModel>().ToArray();
+        var targetFiles = targetPanel.FileSystemNodes.OfType<IFileViewModel>().ToArray();
+        var sourceDifferences = FindDifferentFiles(sourceFiles, targetFiles, options);
+        var targetDifferences = FindDifferentFiles(targetFiles, sourceFiles, options);
+        sourcePanel.SetSelectedPaths(sourceDifferences);
+        targetPanel.SetSelectedPaths(targetDifferences);
+    }
+
+    private static string[] FindDifferentFiles(
+        IFileViewModel[] source, IFileViewModel[] target, CompareDirectoriesDialogResult options)
+    {
+        var comparer = options.CaseSensitiveNames ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var targetByName = target.ToLookup(file => file.FullName, comparer);
+        return source.Where(file => !targetByName[file.FullName].Any(opposite =>
+                !options.CompareFileSizes || file.Size == opposite.Size))
+            .Select(file => file.FullPath)
+            .ToArray();
+    }
+
+    private async Task MarkNewerFilesAsync()
+    {
+        var source = ActivePanel;
+        var target = InactivePanel;
+        if (source is null || target is null || source.HasArchivePanel || target.HasArchivePanel)
+        {
+            throw new InvalidOperationException("Two local file listings are required to mark newer files.");
+        }
+
+        var targetByName = target.FileSystemNodes.OfType<IFileViewModel>()
+            .ToLookup(file => file.FullName, StringComparer.OrdinalIgnoreCase);
+        var paths = source.FileSystemNodes.OfType<IFileViewModel>()
+            .Where(file => !targetByName[file.FullName].Any(opposite =>
+                opposite.LastModifiedDateTime > file.LastModifiedDateTime ||
+                opposite.LastModifiedDateTime == file.LastModifiedDateTime && opposite.Size == file.Size))
+            .Select(file => file.FullPath)
+            .ToArray();
+        await source.ShowOnlyPathsAsync(paths);
+        source.SetSelectedPaths(paths);
+    }
+
+    private async Task CalculateOccupiedSpaceAsync(bool currentDirectoryContents)
+    {
+        var paths = currentDirectoryContents
+            ? ActivePanel?.FileSystemNodes
+                .Select(node => node.FullPath)
+                .Where(path => File.Exists(path) || Directory.Exists(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray()
+            : GetSelectedOrCurrentNodes()
+                .Select(node => node.FullPath)
+                .Where(path => File.Exists(path) || Directory.Exists(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+        if (paths is null || paths.Length == 0)
+        {
+            var currentDirectory = ActivePanel?.CurrentDirectory;
+            paths = !string.IsNullOrWhiteSpace(currentDirectory) && Directory.Exists(currentDirectory)
+                ? new[] {currentDirectory}
+                : Array.Empty<string>();
+        }
+        if (paths.Length == 0)
+        {
+            return;
+        }
+
+        var results = await Task.Run(() => paths.Select(path => FileSystemAnalysis.CalculateSize(path)).ToArray());
+        if (ActivePanel is not null)
+        {
+            var calculatedSizes = results.ToDictionary(result => Path.GetFullPath(result.Path),
+                result => result.Bytes, StringComparer.OrdinalIgnoreCase);
+            foreach (var directory in ActivePanel.FileSystemNodes.OfType<IDirectoryViewModel>())
+            {
+                if (calculatedSizes.TryGetValue(Path.GetFullPath(directory.FullPath), out var calculatedSize))
+                {
+                    directory.SetCalculatedSize(calculatedSize);
+                }
+            }
+        }
+        var report = new StringBuilder()
+            .AppendLine(currentDirectoryContents
+                ? "RikerCommander occupied space for current panel entries"
+                : "RikerCommander occupied space for selected entries")
+            .AppendLine();
+
+        long totalBytes = 0;
+        var totalFiles = 0;
+        var totalDirectories = 0;
+        var totalSkipped = 0;
+        foreach (var result in results)
+        {
+            totalBytes = totalBytes > long.MaxValue - result.Bytes ? long.MaxValue : totalBytes + result.Bytes;
+            totalFiles += result.FileCount;
+            totalDirectories += result.DirectoryCount;
+            totalSkipped += result.SkippedEntries;
+            report.Append(result.Path)
+                .Append("\t")
+                .Append(FormatBytes(result.Bytes))
+                .Append(" (").Append(result.Bytes).Append(" bytes)")
+                .Append("\tfiles: ").Append(result.FileCount)
+                .Append("\tdirectories: ").Append(result.DirectoryCount)
+                .Append("\tskipped: ").Append(result.SkippedEntries);
+            if (result.IsTruncated)
+            {
+                report.Append("\tTRUNCATED at ").Append(FileSystemAnalysis.DefaultMaximumEntries).Append(" entries");
+            }
+            report.AppendLine();
+        }
+
+        report.AppendLine()
+            .Append("TOTAL\t").Append(FormatBytes(totalBytes)).Append(" (").Append(totalBytes).Append(" bytes)")
+            .Append("\tfiles: ").Append(totalFiles)
+            .Append("\tdirectories: ").Append(totalDirectories)
+            .Append("\tskipped: ").Append(totalSkipped)
+            .AppendLine()
+            .AppendLine("Symbolic links/reparse points are not traversed; inaccessible entries are counted as skipped.");
+
+        await OpenReportAsync(currentDirectoryContents ? "occupied-space-panel" : "occupied-space-selection", report.ToString());
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = {"B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"};
+        var value = (double)Math.Max(0, bytes);
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return unit == 0 ? $"{bytes} {units[unit]}" : $"{value:0.##} {units[unit]}";
+    }
+
+    private async Task ShowDirectoryTreeAsync()
+    {
+        var root = ActivePanel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        {
+            return;
+        }
+
+        DirectoryTreeScanResult tree;
+        try
+        {
+            tree = await Task.Run(() => FileSystemAnalysis.BuildDirectoryTree(root));
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("directory-tree", $"Unable to scan {root}: {exception.Message}");
+            return;
+        }
+
+        var report = new StringBuilder()
+            .AppendLine("RikerCommander directory tree")
+            .AppendLine("Enter the number shown in the first column to navigate to a directory.")
+            .AppendLine();
+        foreach (var entry in tree.Entries)
+        {
+            report.Append(entry.Index.ToString().PadLeft(6))
+                .Append("  ")
+                .Append(' ', entry.Depth * 2)
+                .AppendLine(entry.Name);
+        }
+        report.AppendLine()
+            .Append("Directories: ").Append(tree.Entries.Count)
+            .Append("; skipped: ").Append(tree.SkippedDirectories)
+            .Append("; truncated: ").AppendLine(tree.IsTruncated ? "yes" : "no");
+        await OpenReportAsync("directory-tree", report.ToString());
+
+        var choice = await PromptAsync(
+            "Directory tree",
+            $"Directory number to open (0-{Math.Max(0, tree.Entries.Count - 1)}), or leave empty to keep the current directory:",
+            "0");
+        if (int.TryParse(choice, out var selectedIndex) && selectedIndex >= 0 && selectedIndex < tree.Entries.Count)
+        {
+            ActivePanel!.CurrentDirectory = tree.Entries[selectedIndex].Path;
+        }
+    }
+
+    private Task ShowKeyboardShortcutsAsync()
+    {
+        var customPath = Path.Combine(GetRikerCommanderConfigurationDirectory(), "hotkeys.txt");
+        var report = new StringBuilder()
+            .AppendLine("RikerCommander / Total Commander-style keyboard shortcuts")
+            .AppendLine()
+            .AppendLine("F1\tHelp")
+            .AppendLine("F3\tView selected file")
+            .AppendLine("F4\tEdit selected file")
+            .AppendLine("F5\tCopy")
+            .AppendLine("F6\tMove / rename")
+            .AppendLine("F7\tCreate directory")
+            .AppendLine("F8\tDelete to trash")
+            .AppendLine("Alt+Enter\tProperties")
+            .AppendLine("Shift+Alt+Enter\tShow occupied space for panel entries")
+            .AppendLine("Alt+F5\tPack")
+            .AppendLine("Alt+F7\tFind files")
+            .AppendLine("Alt+F9\tExtract")
+            .AppendLine("Alt+F10\tDirectory tree and navigation")
+            .AppendLine("Ctrl+L\tCalculate occupied space")
+            .AppendLine("Ctrl+M\tMulti-rename")
+            .AppendLine("Ctrl+Q\tQuick View")
+            .AppendLine("Ctrl+R\tRefresh")
+            .AppendLine("Ctrl+U\tSwap panels")
+            .AppendLine("Ctrl+B\tBranch view")
+            .AppendLine("Ctrl+F\tConnect FTP/SFTP profile")
+             .AppendLine("Ctrl+N\tCreate/edit FTP/SFTP profile")
+             .AppendLine("Ctrl+Shift+F\tDisconnect FTP/SFTP/PORT session")
+            .AppendLine("Ctrl+F1 / Ctrl+F2\tBrief / full view")
+            .AppendLine("Ctrl+F8\tDirectory tree")
+            .AppendLine("Ctrl+Shift+F1\tThumbnails")
+            .AppendLine("Ctrl+Shift+F2\tComments")
+            .AppendLine("Ctrl+PageDown\tOpen ZIP-compatible self-extracting archive")
+            .AppendLine("Alt+D\tFocus the current-directory selector")
+            .AppendLine()
+            .AppendLine("Custom shortcuts (gesture|command-id) are loaded at startup from:")
+            .AppendLine(customPath);
+        return OpenReportAsync("keyboard-shortcuts", report.ToString());
+    }
+
+    private Task ShowSystemInformationAsync()
+    {
+        var report = new StringBuilder()
+            .AppendLine($"OS: {RuntimeInformation.OSDescription}")
+            .AppendLine($"Architecture: {RuntimeInformation.OSArchitecture}")
+            .AppendLine($"Process architecture: {RuntimeInformation.ProcessArchitecture}")
+            .AppendLine($"Framework: {RuntimeInformation.FrameworkDescription}")
+            .AppendLine($"Machine: {Environment.MachineName}")
+            .AppendLine($"User: {Environment.UserName}")
+            .AppendLine($"Processors: {Environment.ProcessorCount}")
+            .AppendLine($"64-bit OS: {Environment.Is64BitOperatingSystem}")
+            .AppendLine($"Current directory: {ActivePanel?.CurrentDirectory}");
+        return OpenReportAsync("system-information", report.ToString());
+    }
+
+    private async Task ShowVolumeInformationAsync()
+    {
+        var directory = ActivePanel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            var root = Path.GetPathRoot(directory);
+            var drive = new DriveInfo(root!);
+            if (!drive.IsReady)
+            {
+                await OpenReportAsync("volume-information", $"Volume {drive.Name} is not ready.");
+                return;
+            }
+
+            var requestedLabel = await PromptAsync(
+                "Volume label",
+                $"Enter the label for {drive.Name}. Leave unchanged to display volume information:",
+                drive.VolumeLabel);
+            if (requestedLabel is null)
+            {
+                return;
+            }
+
+            if (!string.Equals(requestedLabel, drive.VolumeLabel, StringComparison.Ordinal))
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    drive.VolumeLabel = requestedLabel;
+                }
+                drive = new DriveInfo(root!);
+            }
+
+            var report = new StringBuilder()
+                .AppendLine($"Name: {drive.Name}")
+                .AppendLine($"Label: {drive.VolumeLabel}")
+                .AppendLine($"Format: {drive.DriveFormat}")
+                .AppendLine($"Type: {drive.DriveType}")
+                .AppendLine($"Ready: {drive.IsReady}");
+            if (drive.IsReady)
+            {
+                report.AppendLine($"Total bytes: {drive.TotalSize}")
+                    .AppendLine($"Available bytes: {drive.AvailableFreeSpace}");
+            }
+
+            await OpenReportAsync("volume-information", report.ToString());
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("volume-information", exception.Message);
+        }
+    }
+
+    private async Task EditCommentsAsync()
+    {
+        var directory = ActivePanel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var comments = Path.Combine(directory, "descript.ion");
+        if (!File.Exists(comments))
+        {
+            await File.WriteAllTextAsync(comments,
+                "# Total Commander compatible file comments. Format: filename comment" + Environment.NewLine);
+        }
+
+        _resourceOpeningService?.Open(comments);
+        Execute(ActivePanel?.RefreshCommand);
+    }
+
+    private Task OpenNetworkConnectionsAsync() =>
+        _dialogService.ShowDialogAsync(nameof(NetworkConnectionsDialogViewModel));
+
+    private void OpenDesktopFolder()
+    {
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (string.IsNullOrWhiteSpace(desktop))
+        {
+            desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Desktop");
+        }
+
+        if (ActivePanel is not null && Directory.Exists(desktop))
+        {
+            ActivePanel.CurrentDirectory = desktop;
+        }
+    }
+
+    private void OpenCurrentDirectoryInNewTab()
+    {
+        if (ActivePanel is not null && !string.IsNullOrWhiteSpace(ActivePanel.CurrentDirectory))
+        {
+            ActivePanel.TabsListViewModel.CreateNewTab(ActivePanel.CurrentDirectory);
+        }
+    }
+
+    private void SendSelectedFilesByEmail()
+    {
+        var files = GetSelectedOrCurrentNodes().Select(node => node.FullPath).ToArray();
+        var subject = WebUtility.UrlEncode("Files from RikerCommander");
+        var body = WebUtility.UrlEncode("Selected files:" + Environment.NewLine + string.Join(Environment.NewLine, files));
+        _resourceOpeningService?.Open($"mailto:?subject={subject}&body={body}");
+    }
+
+    private void ShowProgramsOnly()
+    {
+        if (ActivePanel is null)
+        {
+            return;
+        }
+
+        var visiblePaths = ActivePanel.FileSystemNodes
+            .Where(node => node is IDirectoryViewModel || IsExecutableProgram(node.FullPath))
+            .Select(node => node.FullPath)
+            .ToArray();
+        ActivePanel.ShowOnlyPaths(visiblePaths);
+    }
+
+    private static bool IsExecutableProgram(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            var extension = Path.GetExtension(path);
+            return new[] {".exe", ".com", ".bat", ".cmd", ".msi", ".ps1"}
+                .Contains(extension, StringComparer.OrdinalIgnoreCase);
+        }
+
+        try
+        {
+            const UnixFileMode executableBits = UnixFileMode.UserExecute |
+                                                UnixFileMode.GroupExecute |
+                                                UnixFileMode.OtherExecute;
+            return (File.GetUnixFileMode(path) & executableBits) != 0;
+        }
+        catch (Exception)
+        {
+            return string.Equals(Path.GetExtension(path), ".sh", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void ShowV5Preset()
+    {
+        if (ActivePanel is null)
+        {
+            return;
+        }
+
+        ActivePanel.SearchViewModel.IsRecursiveSearchEnabled = false;
+        ActivePanel.SearchViewModel.IsRegexSearchEnabled = true;
+        ActivePanel.SearchViewModel.IsSearchCaseSensitive = false;
+        ActivePanel.SearchViewModel.SearchText = "^.*v5.*$";
+        ActivePanel.SearchViewModel.IsSearchEnabled = true;
+    }
+
+    private async Task ShowDirectoryHotlistAsync()
+    {
+        if (ActivePanel is null || _favouriteDirectoriesService is null)
+        {
+            return;
+        }
+
+        var directories = _favouriteDirectoriesService.FavouriteDirectories.ToArray();
+        var prompt = new StringBuilder()
+            .AppendLine("Enter a directory number, + to add the current directory, or - to remove it:")
+            .AppendLine();
+        for (var index = 0; index < directories.Length; index++)
+        {
+            prompt.Append(index + 1).Append(". ").AppendLine(directories[index]);
+        }
+        if (directories.Length == 0)
+        {
+            prompt.AppendLine("(No favourite directories are configured.)");
+        }
+
+        var choice = await PromptAsync("Directory hotlist", prompt.ToString(), string.Empty);
+        if (string.IsNullOrWhiteSpace(choice))
+        {
+            return;
+        }
+
+        choice = choice.Trim();
+        if (choice == "+")
+        {
+            if (!string.IsNullOrWhiteSpace(ActivePanel.CurrentDirectory) && Directory.Exists(ActivePanel.CurrentDirectory))
+            {
+                _favouriteDirectoriesService.AddDirectory(ActivePanel.CurrentDirectory);
+            }
+            return;
+        }
+
+        if (choice == "-")
+        {
+            if (!string.IsNullOrWhiteSpace(ActivePanel.CurrentDirectory))
+            {
+                _favouriteDirectoriesService.RemoveDirectory(ActivePanel.CurrentDirectory);
+            }
+            return;
+        }
+
+        if (!int.TryParse(choice, out var selected) || selected < 1 || selected > directories.Length)
+        {
+            await OpenReportAsync("directory-hotlist", $"Invalid hotlist selection: {choice}");
+            return;
+        }
+
+        var directory = directories[selected - 1];
+        if (!Directory.Exists(directory))
+        {
+            await OpenReportAsync("directory-hotlist", $"The favourite directory is not accessible: {directory}");
+            return;
+        }
+
+        ActivePanel.CurrentDirectory = directory;
+    }
+
+    private async Task SynchronizeDirectoriesAsync()
+    {
+        var left = ActivePanel?.CurrentDirectory;
+        var right = InactivePanel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right) ||
+            !Directory.Exists(left) || !Directory.Exists(right) ||
+            string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase))
+        {
+            await OpenReportAsync("directory-sync", "Open two different, accessible directories in the file panels first.");
+            return;
+        }
+
+        try
+        {
+            var parameter = new DirectorySynchronizationNavigationParameter(left, right);
+            await _dialogService.ShowDialogAsync(nameof(DirectorySynchronizationDialogViewModel), parameter);
+            Execute(ActivePanel?.RefreshCommand);
+            Execute(InactivePanel?.RefreshCommand);
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("directory-sync", $"Unable to synchronize these directories.\n\n{exception.Message}");
+        }
+    }
+
+    private async Task OpenSelfExtractingArchiveAsync()
+    {
+        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        if (source is null)
+        {
+            return;
+        }
+
+        var destination = Path.Combine(Path.GetTempPath(), "RikerCommander", "Sfx",
+            $"{Path.GetFileNameWithoutExtension(source)}-{DateTime.Now:yyyyMMdd-HHmmssfff}");
+        try
+        {
+            Directory.CreateDirectory(destination);
+            var root = Path.GetFullPath(destination);
+            var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            const long maximumBytes = 2L * 1024 * 1024 * 1024;
+            long totalBytes = 0;
+            using var archive = ZipFile.OpenRead(source);
+            if (archive.Entries.Count > 10000)
+                throw new InvalidDataException("Archive contains too many entries.");
+            foreach (var entry in archive.Entries)
+            {
+                if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000 ||
+                    Path.IsPathRooted(entry.FullName) || entry.FullName.Contains(':'))
+                    throw new InvalidDataException($"Unsafe archive entry: {entry.FullName}");
+                var target = Path.GetFullPath(Path.Combine(root,
+                    entry.FullName.Replace('\\', Path.DirectorySeparatorChar)));
+                if (!target.StartsWith(prefix, comparison))
+                    throw new InvalidDataException($"Archive entry escapes destination: {entry.FullName}");
+                if (entry.Length > maximumBytes - totalBytes)
+                    throw new InvalidDataException("Archive exceeds extraction size limit.");
+                totalBytes += entry.Length;
+                var current = root;
+                var parent = Path.GetDirectoryName(target)!;
+                foreach (var part in Path.GetRelativePath(root, parent).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (part == ".") continue;
+                    current = Path.Combine(current, part);
+                    if (File.Exists(current) || (Directory.Exists(current) &&
+                        (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0))
+                        throw new InvalidDataException($"Unsafe directory: {current}");
+                    Directory.CreateDirectory(current);
+                }
+                if (string.IsNullOrEmpty(entry.Name))
+                {
+                    if (File.Exists(target) || (Directory.Exists(target) &&
+                        (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0))
+                        throw new InvalidDataException($"Unsafe directory: {target}");
+                    Directory.CreateDirectory(target);
+                }
+                else
+                {
+                    if (File.Exists(target) || Directory.Exists(target))
+                        throw new InvalidDataException($"Duplicate archive target: {entry.FullName}");
+                    entry.ExtractToFile(target, false);
+                }
+            }
+
+            ActivePanel!.CurrentDirectory = destination;
+            await OpenReportAsync("sfx-open", $"Opened the ZIP-compatible self-extracting archive in a temporary read-only working directory:\n{destination}\n\nChanges there do not modify the original archive.");
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                if (Directory.Exists(destination)) Directory.Delete(destination, true);
+            }
+            catch
+            {
+                // Best-effort cleanup only.
+            }
+            await OpenReportAsync("sfx-open", $"Unable to open {source} as a ZIP-compatible self-extracting archive: {exception.Message}");
+        }
+    }
+
+    private async Task NewFtpConnectionAsync()
+    {
+        var path = EnsureTextConfiguration("ftp-connections.txt",
+            "# Riker Commander FTP profiles. One name|URI|user[|SFTP SHA256 host key] entry per line. Passwords are never stored here.\n");
+        await _dialogService.ShowDialogAsync<FtpConnectionsDialogResult, FtpConnectionsNavigationParameter>(
+            nameof(FtpConnectionsDialogViewModel), new FtpConnectionsNavigationParameter(path, false));
+    }
+
+    private async Task ConnectFtpAsync()
+    {
+        var path = EnsureTextConfiguration("ftp-connections.txt",
+            "# Riker Commander FTP profiles. One name|URI|user[|SFTP SHA256 host key] entry per line. Passwords are never stored here.\n");
+        var connection = await _dialogService
+            .ShowDialogAsync<FtpConnectionsDialogResult, FtpConnectionsNavigationParameter>(
+                nameof(FtpConnectionsDialogViewModel), new FtpConnectionsNavigationParameter(path, true));
+        if (connection is null)
+        {
+            return;
+        }
+        var uri = connection.Uri;
+
+        var credentials = await _dialogService.ShowDialogAsync<FtpCredentialsDialogResult, FtpCredentialsNavigationParameter>(
+            nameof(FtpCredentialsDialogViewModel),
+            new FtpCredentialsNavigationParameter(uri.GetLeftPart(UriPartial.Authority),
+                string.IsNullOrWhiteSpace(connection.UserName)
+                    ? uri.Scheme == "sftp" ? Environment.UserName : "anonymous"
+                    : connection.UserName));
+        if (credentials is null)
+        {
+            return;
+        }
+
+        var credential = new NetworkCredential(credentials.UserName, credentials.Password);
+        FtpRemotePanelViewModel remotePanel = null;
+        try
+        {
+            var panelOwner = ActivePanel;
+            if (panelOwner is null)
+            {
+                throw new InvalidOperationException("No file panel is available for the remote session.");
+            }
+
+            remotePanel = new FtpRemotePanelViewModel(
+                uri,
+                credential,
+                connection.HostKeyFingerprint,
+                () => InactivePanel?.CurrentDirectory,
+                GetInactivePanelTransferSource,
+                PromptAsync,
+                () => Execute(InactivePanel?.RefreshCommand),
+                panelOwner.Activate,
+                _showFtpHiddenFiles,
+                showHidden =>
+                {
+                    _showFtpHiddenFiles = showHidden;
+                    _ = SaveFtpStateAsync(_activeFtpCredential?.UserName);
+                },
+                currentUri =>
+                {
+                    _activeFtpUri = currentUri;
+                    _ = SaveFtpStateAsync(_activeFtpCredential?.UserName);
+                },
+                () => _ = DisconnectFtpAsync());
+            await remotePanel.InitializeAsync();
+            _activeFtpUri = uri;
+            _activeFtpCredential = credential;
+            _activeFtpHostKeyFingerprint = connection.HostKeyFingerprint;
+            await SaveFtpStateAsync(credentials.UserName);
+            _filesOperationsMediator.ShowRemotePanel(remotePanel, panelOwner);
+            remotePanel = null;
+        }
+        catch (Exception exception)
+        {
+            remotePanel?.Dispose();
+            await OpenReportAsync("ftp-connect", $"Unable to connect to {uri}: {exception.Message}");
+        }
+    }
+
+    private async Task DisconnectFtpAsync()
+    {
+        var disconnected = _activeFtpUri?.AbsoluteUri;
+        _activeFtpUri = null;
+        _activeFtpCredential = null;
+        _activeFtpHostKeyFingerprint = null;
+        _filesOperationsMediator?.CloseRemotePanel();
+        await SaveFtpStateAsync();
+        if (disconnected is null)
+        {
+            await OpenReportAsync("ftp-disconnect", "No FTP/FTPS/SFTP or PORT peer session is active in Riker Commander.");
+        }
+    }
+
+    private async Task ToggleFtpHiddenFilesAsync()
+    {
+        _showFtpHiddenFiles = !_showFtpHiddenFiles;
+        var remotePanel = _filesOperationsMediator?.RemotePanelViewModel;
+        if (remotePanel is not null)
+        {
+            remotePanel.SetShowHiddenFiles(_showFtpHiddenFiles);
+            return;
+        }
+
+        await SaveFtpStateAsync(_activeFtpCredential?.UserName);
+    }
+
+    private async Task DownloadFtpListAsync()
+    {
+        if (_systemDialogService is null || ActivePanel is null)
+        {
+            return;
+        }
+
+        var source = await _systemDialogService.OpenFileAsync(Path.Combine(ActivePanel.CurrentDirectory, "download-list.txt"));
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return;
+        }
+
+        var report = new StringBuilder()
+            .AppendLine($"Download list: {source}")
+            .AppendLine($"Destination: {ActivePanel.CurrentDirectory}")
+            .AppendLine();
+        var success = 0;
+        var failed = 0;
+        var lineNumber = 0;
+        foreach (var rawLine in await File.ReadAllLinesAsync(source))
+        {
+            lineNumber++;
+            var value = rawLine.Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(value) || value.StartsWith('#'))
+            {
+                continue;
+            }
+
+            Uri uri;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) && _activeFtpUri is not null)
+            {
+                Uri.TryCreate(_activeFtpUri, value, out uri);
+            }
+            if (uri is null || !string.IsNullOrEmpty(uri.UserInfo) ||
+                 (uri.Scheme != "ftp" && uri.Scheme != "ftps" && uri.Scheme != "sftp" &&
+                 uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                report.AppendLine($"ERROR\tline {lineNumber}\tUnsupported or relative URI without an active FTP connection: {value}");
+                failed++;
+                continue;
+            }
+
+            var fileName = Uri.UnescapeDataString(Path.GetFileName(uri.AbsolutePath));
+            if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or "..")
+            {
+                fileName = $"download-{lineNumber:D4}";
+            }
+            var destination = GetUniqueDestinationPath(ActivePanel.CurrentDirectory, fileName);
+            var temporary = destination + $".rikercommander-{Guid.NewGuid():N}.tmp";
+            try
+            {
+                var credential = FtpDownloadSecurity.IsSameAuthority(uri, _activeFtpUri)
+                    ? _activeFtpCredential
+                    : null;
+                var hostKeyFingerprint = FtpDownloadSecurity.IsSameAuthority(uri, _activeFtpUri)
+                    ? _activeFtpHostKeyFingerprint
+                    : null;
+                await DownloadRemoteFileAsync(uri, temporary, credential, hostKeyFingerprint);
+                File.Move(temporary, destination);
+                report.AppendLine($"OK\t{uri}\t{destination}");
+                success++;
+            }
+            catch (Exception exception)
+            {
+                if (File.Exists(temporary))
+                {
+                    File.Delete(temporary);
+                }
+                report.AppendLine($"ERROR\t{uri}\t{exception.Message}");
+                failed++;
+            }
+        }
+
+        report.AppendLine().AppendLine($"Downloaded: {success}; failed: {failed}");
+        Execute(ActivePanel.RefreshCommand);
+        await OpenReportAsync("ftp-download-list", report.ToString());
+    }
+
+    private static async Task DownloadRemoteFileAsync(Uri uri, string destination, NetworkCredential credential,
+        string hostKeyFingerprint)
+    {
+        if (uri.Scheme is "http" or "https")
+        {
+            using var client = new HttpClient {Timeout = TimeSpan.FromMinutes(2)};
+            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            await using var input = await response.Content.ReadAsStreamAsync();
+            await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+            await input.CopyToAsync(output);
+            return;
+        }
+
+        await FtpRemoteClient.DownloadFileAsync(uri, destination, credential, hostKeyFingerprint);
+    }
+
+    private static string GetUniqueDestinationPath(string directory, string fileName)
+    {
+        var safeName = Path.GetFileName(fileName);
+        var candidate = Path.Combine(directory, safeName);
+        if (!File.Exists(candidate) && !Directory.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(safeName);
+        var extension = Path.GetExtension(safeName);
+        for (var index = 1; index < 10_000; index++)
+        {
+            candidate = Path.Combine(directory, $"{stem} ({index}){extension}");
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+        throw new IOException($"Unable to allocate a destination name for '{safeName}'.");
+    }
+
+    private async Task<string> SaveFtpStateAsync(string userName = null)
+    {
+        var statePath = EnsureTextConfiguration("ftp-state.txt",
+            "# Riker Commander FTP state. Passwords are never persisted.\n");
+        await File.WriteAllLinesAsync(statePath, new[]
+        {
+            $"active={_activeFtpUri?.AbsoluteUri ?? string.Empty}",
+            $"user={userName ?? string.Empty}",
+            $"show-hidden={_showFtpHiddenFiles.ToString().ToLowerInvariant()}"
+        });
+        return statePath;
+    }
+
+    private async Task ShowAdministrativeSharesAsync()
+    {
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            await OpenReportAsync("admin-shares", "Administrative shares are a Windows feature. This command is available only on Windows.");
+            return;
+        }
+
+        var result = await RunProcessAsync("net.exe", new[] {"share"});
+        await OpenReportAsync("admin-shares", "Windows local shares (administrative shares include names ending in $):\n\n" + result);
+    }
+
+    private async Task OpenPortConnectionAsync()
+    {
+        var connection = await _dialogService
+            .ShowDialogAsync<PortConnectionDialogResult, PortConnectionNavigationParameter>(
+                nameof(PortConnectionDialogViewModel),
+                new PortConnectionNavigationParameter(ActivePanel?.CurrentDirectory));
+        if (connection is null)
+        {
+            return;
+        }
+
+        var credential = new NetworkCredential("port-session", connection.AccessCode);
+        FtpRemotePanelViewModel remotePanel = null;
+        try
+        {
+            var panelOwner = ActivePanel;
+            if (panelOwner is null)
+            {
+                throw new InvalidOperationException("No file panel is available for the PORT session.");
+            }
+
+            remotePanel = new FtpRemotePanelViewModel(
+                connection.Uri,
+                credential,
+                string.Empty,
+                () => InactivePanel?.CurrentDirectory,
+                GetInactivePanelTransferSource,
+                PromptAsync,
+                () => Execute(InactivePanel?.RefreshCommand),
+                panelOwner.Activate,
+                _showFtpHiddenFiles,
+                showHidden =>
+                {
+                    _showFtpHiddenFiles = showHidden;
+                    _ = SaveFtpStateAsync();
+                },
+                currentUri =>
+                {
+                    _activeFtpUri = currentUri;
+                    _ = SaveFtpStateAsync();
+                },
+                () => _ = DisconnectFtpAsync());
+            await remotePanel.InitializeAsync();
+            _activeFtpUri = connection.Uri;
+            _activeFtpCredential = credential;
+            _activeFtpHostKeyFingerprint = string.Empty;
+            await SaveFtpStateAsync();
+            _filesOperationsMediator.ShowRemotePanel(remotePanel, panelOwner);
+            remotePanel = null;
+        }
+        catch (Exception exception)
+        {
+            remotePanel?.Dispose();
+            credential.Password = string.Empty;
+            await OpenReportAsync("port-connection",
+                $"Unable to connect to {connection.Uri.Host}:{connection.Uri.Port}: {exception.Message}");
+        }
+    }
+
+    private async Task MapNetworkDriveAsync()
+    {
+        var value = await PromptAsync("Map network drive", @"Enter drive|UNC path, for example Z:|\\server\share:", @"Z:|\\server\share");
+        var parts = value?.Split('|', 2, StringSplitOptions.TrimEntries);
+        if (parts is null || parts.Length != 2)
+        {
+            return;
+        }
+        await RunWindowsNetCommandAsync("map-network-drive", "use", parts[0], parts[1], "/persistent:yes");
+    }
+
+    private async Task UnmapNetworkDriveAsync()
+    {
+        var drive = await PromptAsync("Disconnect network drive", "Drive letter, for example Z:", "Z:");
+        if (!string.IsNullOrWhiteSpace(drive))
+        {
+            await RunWindowsNetCommandAsync("unmap-network-drive", "use", drive.Trim(), "/delete", "/y");
+        }
+    }
+
+    private async Task ShareDirectoryAsync()
+    {
+        var share = await PromptAsync("Share current directory", "Share name:", Path.GetFileName(ActivePanel?.CurrentDirectory?.TrimEnd(Path.DirectorySeparatorChar)) ?? "RikerCommanderShare");
+        if (!string.IsNullOrWhiteSpace(share) && !string.IsNullOrWhiteSpace(ActivePanel?.CurrentDirectory))
+        {
+            await RunWindowsNetCommandAsync("share-directory", "share", $"{share.Trim()}={ActivePanel.CurrentDirectory}");
+        }
+    }
+
+    private async Task UnshareDirectoryAsync()
+    {
+        var share = await PromptAsync("Stop sharing directory", "Share name:", string.Empty);
+        if (!string.IsNullOrWhiteSpace(share))
+        {
+            await RunWindowsNetCommandAsync("unshare-directory", "share", share.Trim(), "/delete", "/y");
+        }
+    }
+
+    private async Task RunWindowsNetCommandAsync(string reportName, params string[] arguments)
+    {
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            await OpenReportAsync(reportName, "This operation is available only on Windows. Use the platform mount/share administration tools on this operating system.");
+            return;
+        }
+
+        var result = await RunProcessAsync("net.exe", arguments);
+        await OpenReportAsync(reportName, result);
+        Execute(ActivePanel?.RefreshCommand);
+        Execute(InactivePanel?.RefreshCommand);
+    }
+
+    private async Task RunUserCommandAsync()
+    {
+        var path = EnsureTextConfiguration("user-commands.txt",
+            "# RikerCommander user commands. One name|command entry per line.\n# Example:\n# terminal-here|echo Current directory is available as %CAM_DIR%/$CAM_DIR\n");
+        var name = await PromptAsync("User command", "Enter a command name from user-commands.txt:", string.Empty);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var entry = (await File.ReadAllLinesAsync(path))
+            .Select(line => line.Split('|', 2, StringSplitOptions.TrimEntries))
+            .FirstOrDefault(parts => parts.Length == 2 && string.Equals(parts[0], name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            await OpenReportAsync("user-command", $"Command '{name}' was not found. Edit the Start menu file first:\n{path}");
+            return;
+        }
+
+        var result = await RunShellCommandAsync(entry[1], ActivePanel?.CurrentDirectory);
+        await OpenReportAsync("user-command", $"Command: {entry[0]}\n\n{result}");
+        Execute(ActivePanel?.RefreshCommand);
+    }
+
+    private Task EditStartMenuAsync()
+    {
+        var path = EnsureTextConfiguration("user-commands.txt",
+            "# RikerCommander user commands. One name|command entry per line.\n# Example:\n# terminal-here|echo Current directory is available as %CAM_DIR%/$CAM_DIR\n");
+        _resourceOpeningService?.Open(path);
+        return Task.CompletedTask;
+    }
+
+    private async Task ConfigureCustomColumnsAsync()
+    {
+        var pluginPath = EnsureTextConfiguration("plugins.txt", PluginsTemplate);
+        var providers = CustomColumnProviderRegistry.Load(pluginPath);
+        var providerTokens = providers
+            .Select(provider => provider.ColumnToken)
+            .ToArray();
+        var allowed = "extension,size,date,comment" +
+                      (providerTokens.Length == 0 ? string.Empty : "," + string.Join(',', providerTokens));
+        var path = EnsureTextConfiguration("panel-columns.txt",
+            "# Comma-separated columns for the active panel. Built-ins: extension,size,date,comment.\n" +
+            "# Provider columns use content:<name> entries from plugins.txt; at most four are displayed.\n" +
+            "extension,size,date\n");
+        var saved = (await File.ReadAllLinesAsync(path))
+            .FirstOrDefault(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#')) ??
+                    "extension,size,date";
+        var value = await PromptAsync("Custom columns",
+            $"Enter comma-separated columns ({allowed}):", saved);
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        var columns = ParseColumns(value, providers).ToArray();
+        if (columns.Length == 0)
+        {
+            await OpenReportAsync("custom-columns", $"No supported columns were entered. Allowed values: {allowed}.");
+            return;
+        }
+
+        await File.WriteAllTextAsync(path,
+            "# Comma-separated columns for the active panel. Built-ins: extension,size,date,comment.\n" +
+            "# Provider columns use content:<name> entries from plugins.txt; at most four are displayed.\n" +
+            string.Join(',', columns) + "\n", Encoding.UTF8);
+        ActivePanel?.SetViewMode(PanelViewMode.Custom, columns);
+    }
+
+    private async Task ShowCustomViewModesAsync()
+    {
+        var path = EnsureTextConfiguration("view-modes.txt",
+            CustomViewModeConfiguration.Header +
+            "compact|extension,size|\n" +
+            "review|date,comment|\n");
+        var parameter = new CustomViewModesNavigationParameter(path, ActivePanel?.CurrentDirectory);
+        var result = await _dialogService.ShowDialogAsync<CustomViewModesDialogResult, CustomViewModesNavigationParameter>(
+            nameof(CustomViewModesDialogViewModel), parameter);
+        if (result is not null)
+        {
+            ActivePanel?.SetViewMode(PanelViewMode.Custom, result.Columns);
+        }
+    }
+
+    private Task ShowInternalAssociationsAsync()
+    {
+        var path = EnsureTextConfiguration("internal-associations.txt", AssociationsTemplate);
+        var parameter = new InternalAssociationsNavigationParameter(path);
+        return _dialogService.ShowDialogAsync(nameof(InternalAssociationsDialogViewModel), parameter);
+    }
+
+    private static IEnumerable<string> ParseColumns(
+        string value,
+        IEnumerable<CustomColumnProviderDefinition> providers)
+    {
+        var builtIns = new HashSet<string>(new[] {"extension", "size", "date", "comment"},
+            StringComparer.OrdinalIgnoreCase);
+        var providerByToken = (providers ?? Array.Empty<CustomColumnProviderDefinition>())
+            .ToDictionary(provider => provider.ColumnToken, StringComparer.OrdinalIgnoreCase);
+        var providerCount = 0;
+        foreach (var column in (value ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (builtIns.Contains(column))
+            {
+                yield return column.ToLowerInvariant();
+                continue;
+            }
+
+            if (providerCount < CustomColumnProviderRegistry.MaximumVisibleColumns &&
+                providerByToken.TryGetValue(column, out var provider))
+            {
+                yield return provider.ColumnToken;
+                providerCount++;
+            }
+        }
+    }
+
+    private void OpenConfigurationEditor(string fileName, string template)
+    {
+        var path = EnsureTextConfiguration(fileName, template);
+        _resourceOpeningService?.Open(path);
+    }
+
+    private async Task SaveSessionStateAsync(bool positionOnly)
+    {
+        var path = Path.Combine(GetRikerCommanderConfigurationDirectory(),
+            positionOnly ? "panel-position.txt" : "session-state.txt");
+        var lines = new List<string>
+        {
+            "# RikerCommander session state. Written atomically by the Configuration menu.",
+            $"saved-utc={DateTime.UtcNow:O}",
+            $"active-directory={ActivePanel?.CurrentDirectory ?? string.Empty}",
+            $"target-directory={InactivePanel?.CurrentDirectory ?? string.Empty}"
+        };
+        var geometry = _windowPositionService?.Capture();
+        if (geometry is not null)
+        {
+            lines.AddRange(WindowGeometrySerializer.ToLines(geometry));
+        }
+        if (!positionOnly)
+        {
+            lines.Add($"active-view={ActivePanel?.ViewMode.ToString() ?? PanelViewMode.Full.ToString()}");
+            lines.Add($"target-view={InactivePanel?.ViewMode.ToString() ?? PanelViewMode.Full.ToString()}");
+            lines.Add($"ftp-hidden={_showFtpHiddenFiles.ToString().ToLowerInvariant()}");
+        }
+
+        var temporary = path + ".tmp";
+        await File.WriteAllLinesAsync(temporary, lines, Encoding.UTF8);
+        File.Move(temporary, path, true);
+        var reportName = positionOnly ? "save-position" : "save-settings";
+        var stateDescription = positionOnly ? "panel position" : "session settings";
+        await OpenReportAsync(reportName, $"Saved RikerCommander {stateDescription} to:\n{path}");
+    }
+
+    /// <summary>
+    /// Restores the state written by Save position/Save settings.  MainWindow
+    /// invokes this after both panels have been registered with the mediator.
+    /// Invalid or unavailable directories are ignored independently.
+    /// </summary>
+    public async Task RestoreSessionStateAsync()
+    {
+        var configurationDirectory = GetRikerCommanderConfigurationDirectory();
+        RestoreWindowGeometry(configurationDirectory);
+        var path = Path.Combine(configurationDirectory, "session-state.txt");
+        if (!File.Exists(path))
+        {
+            path = Path.Combine(configurationDirectory, "panel-position.txt");
+        }
+        if (!File.Exists(path) || ActivePanel is null || InactivePanel is null)
+        {
+            return;
+        }
+
+        string[] stateLines;
+        try
+        {
+            stateLines = await File.ReadAllLinesAsync(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception,
+                "Could not read saved session state '{Path}'", path);
+            return;
+        }
+
+        var values = stateLines
+            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
+            .Select(line => line.Split('=', 2, StringSplitOptions.TrimEntries))
+            .Where(parts => parts.Length == 2)
+            .GroupBy(parts => parts[0], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Last()[1], StringComparer.OrdinalIgnoreCase);
+
+        if (values.TryGetValue("active-directory", out var activeDirectory) && Directory.Exists(activeDirectory))
+        {
+            ActivePanel.CurrentDirectory = activeDirectory;
+        }
+        if (values.TryGetValue("target-directory", out var targetDirectory) && Directory.Exists(targetDirectory))
+        {
+            InactivePanel.CurrentDirectory = targetDirectory;
+        }
+        if (values.TryGetValue("active-view", out var activeView) &&
+            Enum.TryParse<PanelViewMode>(activeView, true, out var activeMode))
+        {
+            ActivePanel.SetViewMode(activeMode);
+        }
+        if (values.TryGetValue("target-view", out var targetView) &&
+            Enum.TryParse<PanelViewMode>(targetView, true, out var targetMode))
+        {
+            InactivePanel.SetViewMode(targetMode);
+        }
+        if (values.TryGetValue("ftp-hidden", out var ftpHidden) && bool.TryParse(ftpHidden, out var showHidden))
+        {
+            _showFtpHiddenFiles = showHidden;
+        }
+    }
+
+    private void RestoreWindowGeometry(string configurationDirectory)
+    {
+        if (_windowPositionService is null)
+        {
+            return;
+        }
+
+        // The most recently written state file with valid geometry wins.
+        foreach (var file in new[] {"session-state.txt", "panel-position.txt"}
+                     .Select(name => Path.Combine(configurationDirectory, name))
+                     .Where(File.Exists)
+                     .OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            try
+            {
+                var values = File.ReadAllLines(file)
+                    .Where(line => !line.TrimStart().StartsWith('#'))
+                    .Select(line => line.Split('=', 2, StringSplitOptions.TrimEntries))
+                    .Where(parts => parts.Length == 2)
+                    .GroupBy(parts => parts[0], StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.Last()[1], StringComparer.OrdinalIgnoreCase);
+                if (WindowGeometrySerializer.TryParse(values, out var geometry))
+                {
+                    _windowPositionService.Restore(geometry);
+                    return;
+                }
+
+                if (values.ContainsKey(WindowGeometrySerializer.XKey) ||
+                    values.ContainsKey(WindowGeometrySerializer.WidthKey))
+                {
+                    Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger,
+                        "Ignoring invalid saved window geometry in '{Path}'", file);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception,
+                    "Could not read saved window geometry from '{Path}'", file);
+            }
+        }
+    }
+
+    public async Task ExecuteConfiguredShellCommandAsync(string command, string label = null)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return;
+        }
+
+        var result = await RunShellCommandAsync(command, ActivePanel?.CurrentDirectory);
+        await OpenReportAsync("button-bar-command",
+            $"Command: {label ?? command}\n\n{result}");
+        Execute(ActivePanel?.RefreshCommand);
+    }
+
+    private static string EnsureTextConfiguration(string fileName, string initialContent)
+    {
+        var path = Path.Combine(GetRikerCommanderConfigurationDirectory(), fileName);
+        if (!File.Exists(path))
+        {
+            File.WriteAllText(path, initialContent, Encoding.UTF8);
+        }
+        return path;
+    }
+
+    public static string GetRikerCommanderConfigurationDirectory()
+    {
+        string root;
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            root = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                var home = Environment.GetEnvironmentVariable("HOME");
+                root = string.IsNullOrWhiteSpace(home)
+                    ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+                    : Path.Combine(home, ".config");
+            }
+        }
+        else
+        {
+            root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        }
+
+        var directory = Path.Combine(string.IsNullOrWhiteSpace(root) ? AppContext.BaseDirectory : root, "RikerCommander");
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    private static Task<string> RunShellCommandAsync(string command, string workingDirectory)
+    {
+        var shell = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "cmd.exe" : "/bin/sh";
+        var arguments = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? new[] {"/d", "/s", "/c", command}
+            : new[] {"-lc", command};
+        return RunProcessAsync(shell, arguments, workingDirectory);
+    }
+
+    private static async Task<string> RunProcessAsync(string fileName, IEnumerable<string> arguments, string workingDirectory = null)
+    {
+        var startInfo = new ProcessStartInfo(fileName)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            WorkingDirectory = Directory.Exists(workingDirectory) ? workingDirectory : AppContext.BaseDirectory
+        };
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+        startInfo.Environment["CAM_DIR"] = Directory.Exists(workingDirectory) ? workingDirectory : string.Empty;
+
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null) return $"Unable to start {fileName}.";
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            var exitTask = process.WaitForExitAsync();
+            if (await Task.WhenAny(exitTask, Task.Delay(TimeSpan.FromMinutes(2))) != exitTask)
+            {
+                process.Kill(true);
+                await process.WaitForExitAsync();
+                return $"{fileName} timed out after two minutes and was stopped.";
+            }
+            var output = await outputTask;
+            var error = await errorTask;
+            return $"Exit code: {process.ExitCode}\n{output}{(string.IsNullOrWhiteSpace(error) ? string.Empty : "\nERROR:\n" + error)}";
+        }
+        catch (Exception exception)
+        {
+            return $"Unable to run {fileName}: {exception.Message}";
+        }
+    }
+
+    private async Task OpenReportAsync(string prefix, string content)
+    {
+        var safePrefix = Regex.Replace(prefix, @"[^a-zA-Z0-9_-]", "-");
+        var path = Path.Combine(Path.GetTempPath(), $"rikercommander-{safePrefix}-{DateTime.Now:yyyyMMdd-HHmmssfff}.txt");
+        await File.WriteAllTextAsync(path, content ?? string.Empty, Encoding.UTF8);
+        _resourceOpeningService?.Open(path);
+    }
+
+    private static void Execute(ICommand command)
+    {
+        if (command?.CanExecute(null) == true)
+        {
+            command.Execute(null);
+        }
+    }
+
+    private Task ShowAboutDialogAsync() => _dialogService.ShowDialogAsync(nameof(AboutDialogViewModel));
+    private Task ShowSettingsDialogAsync() => _dialogService.ShowDialogAsync(nameof(SettingsDialogViewModel));
+}

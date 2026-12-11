@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="560"
+        x:Class="RikerCommander.Views.Dialogs.InternalAssociationsDialog"
+        Width="900" Height="560" MinWidth="680" MinHeight="420"
+        Title="Internal associations">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14">
+        <TextBlock Text="Rules are evaluated from top to bottom. The first matching wildcard opens the file with the configured application."
+                   TextWrapping="Wrap" Margin="0,0,0,10" />
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="2*" Header="File mask" Binding="{Binding Pattern}" />
+                <DataGridTextColumn Width="5*" Header="Application / executable" Binding="{Binding Executable}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+            <Button Content="Add" Command="{Binding AddCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Remove" Command="{Binding RemoveCommand}" />
+            <Button Grid.Column="2" Margin="18,0,0,0" Content="Move up" Command="{Binding MoveUpCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Move down" Command="{Binding MoveDownCommand}" />
+            <Button Grid.Column="4" Margin="18,0,0,0" Content="Browse…" Command="{Binding BrowseCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto">
+            <TextBlock VerticalAlignment="Center" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Grid.Column="2" Classes="dialogButton" Content="Save" IsDefault="True"
+                    Command="{Binding SaveCommand}" />
+        </Grid>
+    </Grid>
+</Window>

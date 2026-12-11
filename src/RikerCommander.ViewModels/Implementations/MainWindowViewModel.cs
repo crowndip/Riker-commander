@@ -1,0 +1,245 @@
+using System;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Windows.Input;
+using RikerCommander.Services.Abstractions;
+using RikerCommander.ViewModels.Implementations.MainWindow;
+using RikerCommander.ViewModels.Implementations.Dialogs;
+using RikerCommander.ViewModels.Implementations.Menu;
+using MenuController = RikerCommander.ViewModels.Implementations.Menu.MenuViewModel;
+using RikerCommander.ViewModels.Interfaces;
+using RikerCommander.ViewModels.Interfaces.MainWindow.Directories;
+using RikerCommander.ViewModels.Interfaces.MainWindow.Drives;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Tabs;
+using RikerCommander.ViewModels.Interfaces.MainWindow.Operations;
+using RikerCommander.ViewModels.Interfaces.MainWindow.OperationsStates;
+using RikerCommander.ViewModels.Interfaces.Menu;
+using RikerCommander.ViewModels.Services.Interfaces;
+using ReactiveUI.Reactive;
+
+namespace RikerCommander.ViewModels.Implementations;
+
+public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
+{
+    private readonly IFilesOperationsMediator _filesOperationsMediator;
+
+    public ITabsListViewModel ActiveTabsListViewModel =>
+        _filesOperationsMediator.ActiveFilesPanelViewModel.TabsListViewModel;
+
+    public IDirectorySelectorViewModel ActiveDirectorySelectorViewModel =>
+        _filesOperationsMediator.ActiveFilesPanelViewModel.DirectorySelectorViewModel;
+
+    public IFilesPanelViewModel ActiveFilesPanelViewModel =>
+        _filesOperationsMediator.ActiveFilesPanelViewModel;
+
+    public IOperationsViewModel OperationsViewModel { get; }
+
+    public IFilesPanelViewModel LeftFilesPanelViewModel { get; }
+
+    public IFilesPanelViewModel RightFilesPanelViewModel { get; }
+
+    public IMenuViewModel MenuViewModel { get; }
+
+    public IOperationsStateViewModel OperationsStateViewModel { get; }
+
+    public ITopOperationsViewModel TopOperationsViewModel { get; }
+
+    public IDrivesListViewModel DrivesListViewModel { get; }
+
+    public IFavouriteDirectoriesListViewModel FavouriteDirectoriesListViewModel { get; }
+
+    public QuickViewViewModel QuickViewViewModel { get; }
+
+    public FtpRemotePanelViewModel RemotePanelViewModel => _filesOperationsMediator.RemotePanelViewModel;
+
+    public bool ShowLeftQuickView => QuickViewViewModel.IsVisible &&
+                                     ReferenceEquals(_filesOperationsMediator.InactiveFilesPanelViewModel,
+                                         LeftFilesPanelViewModel);
+
+    public bool ShowRightQuickView => QuickViewViewModel.IsVisible &&
+                                      ReferenceEquals(_filesOperationsMediator.InactiveFilesPanelViewModel,
+                                          RightFilesPanelViewModel);
+
+    public bool ShowLeftRemotePanel => RemotePanelViewModel is not null &&
+                                       ReferenceEquals(_filesOperationsMediator.RemotePanelOwner,
+                                           LeftFilesPanelViewModel);
+
+    public bool ShowRightRemotePanel => RemotePanelViewModel is not null &&
+                                        ReferenceEquals(_filesOperationsMediator.RemotePanelOwner,
+                                            RightFilesPanelViewModel);
+
+    public bool ShowLeftFilesPanel => !ShowLeftQuickView && !ShowLeftRemotePanel;
+
+    public bool ShowRightFilesPanel => !ShowRightQuickView && !ShowRightRemotePanel;
+
+    public bool ArePanelsVertical => _filesOperationsMediator.ArePanelsVertical;
+
+    public bool IsSeparateTreeVisible => _filesOperationsMediator.IsSeparateTreeVisible;
+
+    public bool IsTransferManagerVisible => _filesOperationsMediator.IsTransferManagerVisible;
+
+    public ObservableCollection<DirectoryTreeNodeViewModel> DirectoryTreeRoots { get; } = new();
+
+    public ICommand SearchCommand { get; }
+
+    public ICommand SwitchPanelCommand { get; }
+
+    public ICommand FocusDirectorySelectorCommand { get; }
+
+    public MainWindowViewModel(
+        IFilesOperationsMediator filesOperationsMediator,
+        IOperationsViewModel operationsViewModel,
+        IFilesPanelViewModel leftFilesPanelViewModel,
+        IFilesPanelViewModel rightFilesPanelViewModel,
+        IMenuViewModel menuViewModel,
+        IOperationsStateViewModel operationsStateViewModel,
+        ITopOperationsViewModel topOperationsViewModel,
+        IDrivesListViewModel drivesListViewModel,
+        IFavouriteDirectoriesListViewModel favouriteDirectoriesListViewModel,
+        IFileViewerService fileViewerService)
+    {
+        _filesOperationsMediator = filesOperationsMediator;
+
+        OperationsViewModel = operationsViewModel;
+        LeftFilesPanelViewModel = leftFilesPanelViewModel;
+        RightFilesPanelViewModel = rightFilesPanelViewModel;
+        MenuViewModel = menuViewModel;
+        OperationsStateViewModel = operationsStateViewModel;
+        TopOperationsViewModel = topOperationsViewModel;
+        DrivesListViewModel = drivesListViewModel;
+        FavouriteDirectoriesListViewModel = favouriteDirectoriesListViewModel;
+        QuickViewViewModel = new QuickViewViewModel(filesOperationsMediator, fileViewerService);
+
+        SearchCommand = ReactiveCommand.Create(Search);
+        SwitchPanelCommand = ReactiveCommand.Create(SwitchPanel);
+        FocusDirectorySelectorCommand = ReactiveCommand.Create(FocusDirectorySelector);
+
+        filesOperationsMediator.Register(leftFilesPanelViewModel, rightFilesPanelViewModel);
+        filesOperationsMediator.ActiveFilesPanelChanged += FilesOperationsMediatorOnActiveFilesPanelChanged;
+        filesOperationsMediator.PanelLayoutChanged += FilesOperationsMediatorOnPanelLayoutChanged;
+        filesOperationsMediator.RemotePanelChanged += FilesOperationsMediatorOnRemotePanelChanged;
+        leftFilesPanelViewModel.CurrentDirectoryChanged += FilesPanelOnCurrentDirectoryChanged;
+        rightFilesPanelViewModel.CurrentDirectoryChanged += FilesPanelOnCurrentDirectoryChanged;
+        QuickViewViewModel.PropertyChanged += QuickViewViewModelOnPropertyChanged;
+        ApplyAutomaticViewMode(leftFilesPanelViewModel);
+        ApplyAutomaticViewMode(rightFilesPanelViewModel);
+        RefreshDirectoryTree();
+    }
+
+    private void Search() => _filesOperationsMediator.ToggleSearchPanelVisibility();
+
+    private void SwitchPanel() => _filesOperationsMediator.InactiveFilesPanelViewModel.Activate();
+
+    private void FocusDirectorySelector() => ActiveDirectorySelectorViewModel.Activate();
+
+    private void FilesOperationsMediatorOnActiveFilesPanelChanged(object sender, EventArgs e)
+    {
+        this.RaisePropertyChanged(nameof(ActiveTabsListViewModel));
+        this.RaisePropertyChanged(nameof(ActiveDirectorySelectorViewModel));
+        this.RaisePropertyChanged(nameof(ActiveFilesPanelViewModel));
+        RefreshDirectoryTree();
+        RaiseQuickViewLayoutProperties();
+    }
+
+    private void QuickViewViewModelOnPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
+    {
+        if (eventArgs.PropertyName == nameof(QuickViewViewModel.IsVisible))
+        {
+            RaiseQuickViewLayoutProperties();
+        }
+    }
+
+    private void FilesOperationsMediatorOnPanelLayoutChanged(object sender, EventArgs eventArgs)
+    {
+        this.RaisePropertyChanged(nameof(ArePanelsVertical));
+        this.RaisePropertyChanged(nameof(IsSeparateTreeVisible));
+        this.RaisePropertyChanged(nameof(IsTransferManagerVisible));
+    }
+
+    private void FilesOperationsMediatorOnRemotePanelChanged(object sender, EventArgs eventArgs)
+    {
+        this.RaisePropertyChanged(nameof(RemotePanelViewModel));
+        this.RaisePropertyChanged(nameof(ShowLeftRemotePanel));
+        this.RaisePropertyChanged(nameof(ShowRightRemotePanel));
+        RaiseQuickViewLayoutProperties();
+    }
+
+    private void FilesPanelOnCurrentDirectoryChanged(object sender, EventArgs eventArgs)
+    {
+        if (sender is IFilesPanelViewModel panel)
+        {
+            ApplyAutomaticViewMode(panel);
+        }
+
+        if (ReferenceEquals(sender, ActiveFilesPanelViewModel))
+        {
+            RefreshDirectoryTree();
+        }
+    }
+
+    private static void ApplyAutomaticViewMode(IFilesPanelViewModel panel)
+    {
+        if (panel is null || string.IsNullOrWhiteSpace(panel.CurrentDirectory))
+        {
+            return;
+        }
+
+        try
+        {
+            var path = Path.Combine(MenuController.GetRikerCommanderConfigurationDirectory(), "view-modes.txt");
+            var mode = CustomViewModeConfiguration.FindAutomaticMode(
+                CustomViewModeConfiguration.Load(path), panel.CurrentDirectory);
+            if (mode is not null)
+            {
+                panel.SetViewMode(PanelViewMode.Custom, mode.Columns);
+            }
+        }
+        catch (IOException)
+        {
+            // A concurrently saved view-mode file will be considered on the next navigation.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Configuration access must never prevent panel navigation.
+        }
+    }
+
+    private void RefreshDirectoryTree()
+    {
+        var directory = ActiveFilesPanelViewModel?.CurrentDirectory;
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            DirectoryTreeRoots.Clear();
+            return;
+        }
+
+        var root = Path.GetPathRoot(Path.GetFullPath(directory));
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        {
+            root = directory;
+        }
+
+        var fullRoot = Path.GetFullPath(root);
+        if (DirectoryTreeRoots.Count == 1 &&
+            string.Equals(DirectoryTreeRoots[0].FullPath, fullRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            DirectoryTreeRoots[0].ExpandTo(directory);
+            return;
+        }
+
+        DirectoryTreeRoots.Clear();
+        var rootNode = new DirectoryTreeNodeViewModel(fullRoot, _filesOperationsMediator);
+        DirectoryTreeRoots.Add(rootNode);
+        rootNode.ExpandTo(directory);
+    }
+
+    private void RaiseQuickViewLayoutProperties()
+    {
+        this.RaisePropertyChanged(nameof(ShowLeftQuickView));
+        this.RaisePropertyChanged(nameof(ShowRightQuickView));
+        this.RaisePropertyChanged(nameof(ShowLeftFilesPanel));
+        this.RaisePropertyChanged(nameof(ShowRightFilesPanel));
+    }
+}

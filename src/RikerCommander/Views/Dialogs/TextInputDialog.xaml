@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="210"
+        x:Class="RikerCommander.Views.Dialogs.TextInputDialog"
+        Width="520" Height="{Binding DialogHeight}"
+        Title="{Binding Title}">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto" Margin="16">
+        <TextBlock Classes="dialogTextBlock" Text="{Binding Prompt}" TextWrapping="Wrap" />
+        <TextBox Grid.Row="1" x:Name="ValueTextBox" Margin="0,10,0,10"
+                 Text="{Binding Text}" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" IsVisible="{Binding ShowSelectionOptions}" Margin="0,0,0,10">
+            <CheckBox Content="Include directories" IsChecked="{Binding IncludeDirectories}" />
+            <CheckBox Content="Case-sensitive names" IsChecked="{Binding CaseSensitive}" Margin="16,0,0,0" />
+        </StackPanel>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button Classes="dialogButton transparentDialogButton" Content="{x:Static p:Resources.Cancel}"
+                    Command="{Binding CloseCommand}" IsCancel="True" />
+            <Button Classes="dialogButton" Content="OK"
+                    Command="{Binding ConfirmCommand}" IsDefault="True" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>RikerCommander.FileSystemWatcherWrapper.Tests</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\src\RikerCommander.Services.FileSystemWatcher\RikerCommander.Services.FileSystemWatcher.csproj" />
+    </ItemGroup>
+
+</Project>

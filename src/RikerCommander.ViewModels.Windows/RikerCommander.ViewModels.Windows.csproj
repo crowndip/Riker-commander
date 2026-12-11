@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>disable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.Services.Windows\RikerCommander.Services.Windows.csproj" />
+      <ProjectReference Include="..\RikerCommander.ViewModels\RikerCommander.ViewModels.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="System.Drawing.Common" />
+    </ItemGroup>
+
+</Project>

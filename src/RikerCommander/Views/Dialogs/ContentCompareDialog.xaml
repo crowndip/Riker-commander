@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="760"
+        x:Class="RikerCommander.Views.Dialogs.ContentCompareDialog"
+        Width="1200" Height="760" MinWidth="800" MinHeight="480"
+        Title="Compare by content">
+    <Design.DataContext>
+        <dialogs:ContentCompareDialogViewModel />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14">
+        <Grid ColumnDefinitions="*,Auto,*" Margin="0,0,0,10">
+            <TextBlock Text="{Binding LeftPath}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Margin="12,0" FontWeight="Bold" Text="↔" />
+            <TextBlock Grid.Column="2" Text="{Binding RightPath}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                  IsReadOnly="{Binding IsReadOnly}" AutoGenerateColumns="False" GridLinesVisibility="All">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="70" IsReadOnly="True" Header="#" Binding="{Binding Number}" />
+                <DataGridTextColumn Width="3*" Header="Left" Binding="{Binding LeftText}" />
+                <DataGridTextColumn Width="3*" Header="Right" Binding="{Binding RightText}" />
+                <DataGridTextColumn Width="110" IsReadOnly="True" Header="Status" Binding="{Binding Status}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+            <Button Content="Previous difference" Command="{Binding PreviousDifferenceCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Next difference" Command="{Binding NextDifferenceCommand}" />
+            <Button Grid.Column="2" Margin="18,0,0,0" Content="Left → Right" Command="{Binding CopyLeftToRightCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Right → Left" Command="{Binding CopyRightToLeftCommand}" />
+            <Button Grid.Column="5" Margin="8,0,0,0" Content="Save left" Command="{Binding SaveLeftCommand}" />
+            <Button Grid.Column="6" Margin="8,0,0,0" Content="Save right" Command="{Binding SaveRightCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="*,Auto">
+            <TextBlock VerticalAlignment="Center" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Close}" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

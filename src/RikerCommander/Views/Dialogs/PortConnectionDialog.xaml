@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="760" d:DesignHeight="600"
+        x:Class="RikerCommander.Views.Dialogs.PortConnectionDialog"
+        Width="760" Height="600" MinWidth="660" MinHeight="520"
+        Title="PORT Connection To Other PC">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <StackPanel>
+            <TextBlock FontSize="18" FontWeight="Bold" Text="Direct connection between two PCs" />
+            <TextBlock Margin="0,5,0,12" TextWrapping="Wrap"
+                       Text="Use Server on the computer that exposes a directory and Client on the computer that browses it. The historical parallel-cable workflow is preserved over an authenticated TCP connection for current systems." />
+        </StackPanel>
+
+        <TabControl Grid.Row="1">
+            <TabItem Header="Server">
+                <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                    <TextBlock FontWeight="Bold" Text="Share a directory from this computer" />
+                    <Grid Grid.Row="1" Margin="0,12,0,0" ColumnDefinitions="150,*">
+                        <TextBlock VerticalAlignment="Center" Text="Shared directory" />
+                        <TextBox Grid.Column="1" Text="{Binding ShareDirectory}" />
+                    </Grid>
+                    <Grid Grid.Row="2" Margin="0,8,0,0" ColumnDefinitions="150,120,*">
+                        <TextBlock VerticalAlignment="Center" Text="TCP port" />
+                        <TextBox Grid.Column="1" Text="{Binding ListenPort}" />
+                    </Grid>
+                    <Grid Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="150,*,Auto">
+                        <TextBlock VerticalAlignment="Center" Text="One-time access code" />
+                        <TextBox Grid.Column="1" Text="{Binding ServerAccessCode}" IsReadOnly="True" />
+                        <Button Grid.Column="2" Margin="8,0,0,0" Content="Generate"
+                                Command="{Binding GenerateAccessCodeCommand}" />
+                    </Grid>
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Start / restart server" Command="{Binding StartServerCommand}" />
+                        <Button Margin="8,0,0,0" Content="Stop server" Command="{Binding StopServerCommand}" />
+                    </StackPanel>
+                    <Border Grid.Row="5" Margin="0,12,0,0" Padding="10" BorderThickness="1"
+                            BorderBrush="{DynamicResource ThemeBorderLowBrush}">
+                        <TextBlock Text="{Binding ServerStatus}" TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Client">
+                <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                    <TextBlock FontWeight="Bold" Text="Connect to the server computer" />
+                    <Grid Grid.Row="1" Margin="0,12,0,0" ColumnDefinitions="150,*">
+                        <TextBlock VerticalAlignment="Center" Text="Computer name / IP" />
+                        <TextBox Grid.Column="1" Text="{Binding RemoteHost}" />
+                    </Grid>
+                    <Grid Grid.Row="2" Margin="0,8,0,0" ColumnDefinitions="150,120,*">
+                        <TextBlock VerticalAlignment="Center" Text="TCP port" />
+                        <TextBox Grid.Column="1" Text="{Binding RemotePort}" />
+                    </Grid>
+                    <Grid Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="150,*">
+                        <TextBlock VerticalAlignment="Center" Text="Access code" />
+                        <TextBox Grid.Column="1" PasswordChar="*" Text="{Binding ClientAccessCode}" />
+                    </Grid>
+                    <Button Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Left"
+                            Content="Connect as client" Command="{Binding ConnectCommand}" />
+                    <Border Grid.Row="5" Margin="0,12,0,0" Padding="10" BorderThickness="1"
+                            BorderBrush="{DynamicResource ThemeBorderLowBrush}">
+                        <TextBlock Text="{Binding ClientStatus}" TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Grid Grid.Row="2" Margin="0,12,0,0" ColumnDefinitions="Auto,*,Auto">
+            <ProgressBar Width="120" Height="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="Access codes are session-only and never saved. The direct-peer stream is not encrypted; use only on a trusted local network." />
+            <Button Grid.Column="2" Classes="dialogButton" Content="{x:Static p:Resources.Close}"
+                    IsDefault="True" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RikerCommander.Views.Dialogs.Settings.EditorSettingsView">
+    <StackPanel Margin="10" Spacing="10">
+        <TextBlock Classes="settingsTabTextBlock" Text="Text editor executable (F4 / Edit)" />
+        <TextBox Classes="settingsTextBox" Text="{Binding EditorExecutable}"
+                 PlaceholderText="Executable path or command name" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Enter only the executable path or command name, without quotes or arguments. Each selected file is passed separately as one argument; folders are ignored." />
+        <TextBlock TextWrapping="Wrap"
+                   Text="Leave blank to use Notepad on Windows. On other platforms an editor must be configured. This setting does not change normal Open or file associations." />
+    </StackPanel>
+</UserControl>

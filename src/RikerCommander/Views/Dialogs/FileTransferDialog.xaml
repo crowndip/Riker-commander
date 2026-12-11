@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        x:Class="RikerCommander.Views.Dialogs.FileTransferDialog"
+        Width="600" Height="440" MinWidth="460" MinHeight="420"
+        Title="{Binding Title}">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="16">
+        <TextBlock Text="{Binding Summary}" FontWeight="Bold" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Margin="0,12,0,4" Text="Destination directory (relative paths start in the source pane):" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <TextBox x:Name="DestinationDirectoryTextBox" Text="{Binding DestinationDirectory}" />
+            <Button Grid.Column="1" Margin="6,0,0,0" Content="Browse..." Command="{Binding BrowseCommand}" />
+        </Grid>
+        <StackPanel Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Destination name or mask (a new name, or wildcards: * keeps the name/extension part, ? keeps one character; e.g. *.bak or new_*.*):" />
+            <TextBox x:Name="DestinationNameTextBox" Margin="0,4,0,0" Text="{Binding DestinationName}" />
+        </StackPanel>
+        <StackPanel Grid.Row="4" Margin="0,10,0,0">
+            <TextBlock Text="When a destination file already exists:" />
+            <ComboBox x:Name="ConflictPolicyComboBox" Margin="0,4,0,0" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding ConflictPolicies}" SelectedItem="{Binding SelectedConflictPolicy}" />
+        </StackPanel>
+        <TextBlock Grid.Row="5" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Text="Transfers use the durable background queue and survive restarts. The conflict choice applies to every existing file of this transfer; with Ask nothing is overwritten without a decision. File dates and attributes are preserved." />
+        <TextBlock Grid.Row="6" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="Crimson"
+                   Text="{Binding ValidationError}" />
+        <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Classes="dialogButton transparentDialogButton" IsCancel="True"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Classes="dialogButton" IsDefault="True" Content="{Binding Title}" Command="{Binding ConfirmCommand}" />
+        </StackPanel>
+    </Grid>
+</Window>

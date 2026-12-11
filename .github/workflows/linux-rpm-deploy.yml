@@ -1,0 +1,39 @@
+name: Deploy Linux Rpm Package
+
+on:
+  push:
+    tags:
+    - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup .NET 10
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - name: Install dotnet-rpm
+      run: |
+        dotnet tool install --tool-path src/RikerCommander dotnet-rpm
+    - name: Build Rpm Package
+      run: |
+        cd src/RikerCommander
+        ./dotnet-rpm install
+        rm Directory.Build.props
+        ./dotnet-rpm --configuration Release
+    - name: Archive Artifact
+      run: |
+        cd src/RikerCommander/bin/Release/net10.0
+        tar -czvf RikerCommanderLinuxRpm.tar.gz riker-commander*.rpm
+    - name: Upload Release Asset
+      id: upload-release-asset 
+      uses: svenstaro/upload-release-action@v2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        repo_token: ${{ secrets.GITHUB_TOKEN }}
+        tag: ${{ github.ref }}
+        file: ./src/RikerCommander/bin/Release/net10.0/RikerCommanderLinuxRpm.tar.gz
+        asset_name: RikerCommanderLinuxRpm.tar.gz

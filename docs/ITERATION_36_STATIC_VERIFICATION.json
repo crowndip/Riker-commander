@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "xml_files_parsed": 128,
+  "json_files_parsed": 9,
+  "yaml_files_parsed": 7,
+  "csharp_files_utf8": 817,
+  "modified_csharp_lexical_checks": 12,
+  "xaml_classes_checked": 59,
+  "solution_projects_present": 33,
+  "project_references_present": 65,
+  "ftp_regression_test_methods": 6,
+  "screenshot_actions": {
+    "implemented": 79,
+    "partial": 4,
+    "missing": 0,
+    "total": 83
+  },
+  "menu_leaves": {
+    "command_bound": 138,
+    "total": 138,
+    "disabled_or_noop": 0
+  },
+  "dotnet_restore_build_test": "not run: dotnet, MSBuild and C# compiler unavailable; SDK download blocked by sandbox policy",
+  "xml_errors": []
+}

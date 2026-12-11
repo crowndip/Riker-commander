@@ -1,0 +1,79 @@
+using System.Text;
+using System.IO;
+using RikerCommander.ViewModels.Implementations.Menu;
+using Xunit;
+
+namespace RikerCommander.ViewModels.Tests.Implementations.Menu;
+
+public sealed class LegacyTransferEncodingTests
+{
+    private static readonly byte[] Payload = Encoding.UTF8.GetBytes(
+        "RikerCommander / Total Commander compatibility\nBinary: \0\u0001\u00ff");
+
+    [Fact]
+    public void MimeRoundTripPreservesBytesAndFileName()
+    {
+        var encoded = LegacyTransferEncoding.EncodeMime(Payload, "sample file.bin");
+
+        Assert.Equal(Payload, LegacyTransferEncoding.DecodeMime(encoded));
+        Assert.Equal("sample file.bin", LegacyTransferEncoding.GetMimeFileName(encoded));
+        Assert.Contains("Content-Transfer-Encoding: base64", encoded);
+    }
+
+    [Fact]
+    public void UuencodeRoundTripPreservesBytesAndFileName()
+    {
+        var encoded = LegacyTransferEncoding.EncodeUu(Payload, "sample file.bin");
+
+        Assert.Equal(Payload, LegacyTransferEncoding.DecodeUu(encoded));
+        Assert.Equal("sample file.bin", LegacyTransferEncoding.GetEmbeddedFileName(encoded));
+        Assert.StartsWith("begin 644 sample file.bin", encoded);
+        Assert.EndsWith($"`{System.Environment.NewLine}end{System.Environment.NewLine}", encoded);
+    }
+
+    [Fact]
+    public void XxencodeRoundTripPreservesBytesAndFileName()
+    {
+        var encoded = LegacyTransferEncoding.EncodeXx(Payload, "sample file.bin");
+
+        Assert.Equal(Payload, LegacyTransferEncoding.DecodeXx(encoded));
+        Assert.Equal("sample file.bin", LegacyTransferEncoding.GetEmbeddedFileName(encoded));
+        Assert.StartsWith("begin 644 sample file.bin", encoded);
+        Assert.EndsWith($"+{System.Environment.NewLine}end{System.Environment.NewLine}", encoded);
+    }
+
+    [Fact]
+    public void EmptyPayloadRoundTripsAcrossAllFormats()
+    {
+        Assert.Empty(LegacyTransferEncoding.DecodeMime(
+            LegacyTransferEncoding.EncodeMime(System.Array.Empty<byte>(), "empty.bin")));
+        Assert.Empty(LegacyTransferEncoding.DecodeUu(
+            LegacyTransferEncoding.EncodeUu(System.Array.Empty<byte>(), "empty.bin")));
+        Assert.Empty(LegacyTransferEncoding.DecodeXx(
+            LegacyTransferEncoding.EncodeXx(System.Array.Empty<byte>(), "empty.bin")));
+    }
+
+    [Fact]
+    public void BinHexKnownVectorRestoresDataForkAndMetadata()
+    {
+        const string encoded = "(This file must be converted with BinHex 4.0)\n\n" +
+                               ":#R0KEA\"XC5jLD@i!9%9B9(4dH(3!N!82!*!%qia$B@ePE'pd)%*TENKPH!S1-`!!:";
+
+        var decoded = LegacyTransferEncoding.DecodeBinHex(encoded);
+
+        Assert.Equal("sample.bin", decoded.FileName);
+        Assert.Equal("TEXT", decoded.Type);
+        Assert.Equal("ttxt", decoded.Creator);
+        Assert.Equal((ushort)0, decoded.FinderFlags);
+        Assert.Equal(Encoding.ASCII.GetBytes("RikerCommander BinHex\n"), decoded.DataFork);
+        Assert.Empty(decoded.ResourceFork);
+    }
+
+    [Fact]
+    public void BinHexRejectsCorruptedCrc()
+    {
+        const string corrupted = ":#R0KEA\"XC5jLD@i!9%9B9(4dH(3!N!82!*!%qia$B@ePE'pd)%*TENKPH!S1-a!!:";
+
+        Assert.Throws<InvalidDataException>(() => LegacyTransferEncoding.DecodeBinHex(corrupted));
+    }
+}

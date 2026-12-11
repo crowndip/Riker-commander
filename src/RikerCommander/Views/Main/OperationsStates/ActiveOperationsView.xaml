@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:p="clr-namespace:RikerCommander.Properties"
+             xmlns:enums="clr-namespace:RikerCommander.Services.Abstractions.Models.Enums;assembly=RikerCommander.Services.Abstractions"
+             xmlns:operationsStates="clr-namespace:RikerCommander.ViewModels.Implementations.MainWindow.OperationsStates;assembly=RikerCommander.ViewModels"
+             xmlns:converters="clr-namespace:RikerCommander.Converters"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="RikerCommander.Views.Main.OperationsStates.ActiveOperationsView">
+
+    <Design.DataContext>
+        <operationsStates:OperationsStatesListViewModel />
+    </Design.DataContext>
+
+    <UserControl.Resources>
+        <converters:EnumToBooleanConverter x:Key="EnumToBooleanConverter" />
+    </UserControl.Resources>
+
+    <ItemsControl ItemsSource="{Binding ActiveOperations}">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type operationsStates:OperationStateViewModel}">
+                <Grid>
+                    <StackPanel>
+                        <Grid IsVisible="{Binding OperationType, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static enums:OperationType.Copy}}">
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.CopyingFileFromTo}">
+                                        <Binding Path="SourceFile" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding !IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.CopyingFilesFromAndDirectoriesTo}">
+                                        <Binding Path="SourceFilesCount" />
+                                        <Binding Path="SourceDirectoriesCount" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+
+                        <Grid IsVisible="{Binding OperationType, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static enums:OperationType.Move}}">
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.MovingFileFromTo}">
+                                        <Binding Path="SourceFile" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding !IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.MovingFromFilesAndDirectoriesTo}">
+                                        <Binding Path="SourceFilesCount" />
+                                        <Binding Path="SourceDirectoriesCount" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+
+                        <Grid IsVisible="{Binding OperationType, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static enums:OperationType.Delete}}">
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.RemovingFileFromTo}">
+                                        <Binding Path="SourceFile" />
+                                        <Binding Path="SourceDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding !IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.RemovingFilesAndDirectoriesFrom}">
+                                        <Binding Path="SourceFilesCount" />
+                                        <Binding Path="SourceDirectoriesCount" />
+                                        <Binding Path="SourceDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+
+                        <Grid IsVisible="{Binding OperationType, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static enums:OperationType.Pack}}">
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.PackingFileTo}">
+                                        <Binding Path="SourceFile" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock" IsVisible="{Binding !IsProcessingSingleFile}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.PackingFilesAndDirectoriesTo}">
+                                        <Binding Path="SourceFilesCount" />
+                                        <Binding Path="SourceDirectoriesCount" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+
+                        <Grid IsVisible="{Binding OperationType, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static enums:OperationType.Extract}}">
+                            <TextBlock Classes="activeOperationTextBlock operationStatusTextBlock">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{x:Static p:Resources.ExtractingArchiveTo}">
+                                        <Binding Path="SourceFile" />
+                                        <Binding Path="TargetDirectory" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </Grid>
+
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                            <StackPanel Orientation="Horizontal" IsVisible="{Binding IsQueueManaged}">
+                                <TextBlock Margin="0,0,6,0" FontWeight="Bold" Text="{Binding QueueStatus}" />
+                                <TextBlock Text="— restart-persistent transfer" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Padding="8,2" IsVisible="{Binding IsQueueManaged}"
+                                    Content="{Binding PauseResumeText}" Command="{Binding PauseResumeCommand}" />
+                            <Button Grid.Column="2" Padding="8,2" IsVisible="{Binding IsQueueManaged}"
+                                    Content="↑" IsEnabled="{Binding CanMoveUp}" Command="{Binding MoveUpCommand}"
+                                    ToolTip.Tip="Move earlier in the queue" />
+                            <Button Grid.Column="3" Padding="8,2" IsVisible="{Binding IsQueueManaged}"
+                                    Content="↓" IsEnabled="{Binding CanMoveDown}" Command="{Binding MoveDownCommand}"
+                                    ToolTip.Tip="Move later in the queue" />
+                            <ProgressBar Grid.Row="1" Grid.ColumnSpan="4" Classes="operationProgressBar"
+                                         Minimum="0" Maximum="100" Height="4" Value="{Binding Progress}" />
+                            <Button Grid.Row="1" Grid.Column="4" Command="{Binding CancelCommand}"
+                                    ToolTip.Tip="Cancel and remove from the queue">
+                                <Image Width="15" Height="15">
+                                    <Image.Source>
+                                        <DrawingImage>
+                                            <DrawingImage.Drawing>
+                                                <GeometryDrawing Brush="{DynamicResource AlternativeThemeForegroundBrush}"
+                                                                 Geometry="M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8zm121.6 313.1c4.7 4.7 4.7 12.3 0 17L338 377.6c-4.7 4.7-12.3 4.7-17 0L256 312l-65.1 65.6c-4.7 4.7-12.3 4.7-17 0L134.4 338c-4.7-4.7-4.7-12.3 0-17l65.6-65-65.6-65.1c-4.7-4.7-4.7-12.3 0-17l39.6-39.6c4.7-4.7 12.3-4.7 17 0l65 65.7 65.1-65.6c4.7-4.7 12.3-4.7 17 0l39.6 39.6c4.7 4.7 4.7 12.3 0 17L312 256l65.6 65.1z" />
+                                            </DrawingImage.Drawing>
+                                        </DrawingImage>
+                                    </Image.Source>
+                                </Image>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+
+                </Grid>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+</UserControl>

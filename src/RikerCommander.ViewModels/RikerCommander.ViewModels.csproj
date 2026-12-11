@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <PackageReference Include="ReactiveUI.Avalonia.Reactive" />
+      <PackageReference Include="ReactiveUI.SourceGenerators" PrivateAssets="all" />
+      <PackageReference Include="ReactiveUI.Validation.Reactive" />
+      <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+      <PackageReference Include="SSH.NET" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.Avalonia\RikerCommander.Avalonia.csproj" />
+      <ProjectReference Include="..\RikerCommander.Collections\RikerCommander.Collections.csproj" />
+      <ProjectReference Include="..\RikerCommander.Extensions\RikerCommander.Extensions.csproj" />
+      <ProjectReference Include="..\RikerCommander.Services.Abstractions\RikerCommander.Services.Abstractions.csproj" />
+      <ProjectReference Include="..\RikerCommander.Services.Environment\RikerCommander.Services.Environment.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Remove="FodyWeavers.xml" />
+    </ItemGroup>
+
+</Project>

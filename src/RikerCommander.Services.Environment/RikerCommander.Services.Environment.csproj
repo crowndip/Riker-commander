@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.Extensions\RikerCommander.Extensions.csproj" />
+    </ItemGroup>
+
+</Project>

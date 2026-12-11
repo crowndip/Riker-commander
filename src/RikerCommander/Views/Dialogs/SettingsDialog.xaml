@@ -1,0 +1,157 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
+        xmlns:settings="clr-namespace:RikerCommander.Views.Dialogs.Settings"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        Width="800" Height="500"
+        x:Class="RikerCommander.Views.Dialogs.SettingsDialog"
+        Title="{x:Static p:Resources.SettingsTitle}">
+
+    <Design.DataContext>
+        <dialogs:SettingsDialogViewModel />
+    </Design.DataContext>
+
+    <Border Padding="10">
+        <Grid RowDefinitions="*,Auto">
+            <TabControl TabStripPlacement="Left" SelectedIndex="{Binding SelectedIndex}">
+                <TabItem Name="General" VerticalContentAlignment="Center">
+                    <TabItem.Header>
+                        <Border Classes="settingsTabHeaderBorder">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Width="20" Height="20" Margin="5,0,5,0">
+                                    <Image.Source>
+                                        <DrawingImage>
+                                            <DrawingImage.Drawing>
+                                                <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}"
+                                                                 Geometry="M487.4 315.7l-42.6-24.6c4.3-23.2 4.3-47 0-70.2l42.6-24.6c4.9-2.8 7.1-8.6 5.5-14-11.1-35.6-30-67.8-54.7-94.6-3.8-4.1-10-5.1-14.8-2.3L380.8 110c-17.9-15.4-38.5-27.3-60.8-35.1V25.8c0-5.6-3.9-10.5-9.4-11.7-36.7-8.2-74.3-7.8-109.2 0-5.5 1.2-9.4 6.1-9.4 11.7V75c-22.2 7.9-42.8 19.8-60.8 35.1L88.7 85.5c-4.9-2.8-11-1.9-14.8 2.3-24.7 26.7-43.6 58.9-54.7 94.6-1.7 5.4.6 11.2 5.5 14L67.3 221c-4.3 23.2-4.3 47 0 70.2l-42.6 24.6c-4.9 2.8-7.1 8.6-5.5 14 11.1 35.6 30 67.8 54.7 94.6 3.8 4.1 10 5.1 14.8 2.3l42.6-24.6c17.9 15.4 38.5 27.3 60.8 35.1v49.2c0 5.6 3.9 10.5 9.4 11.7 36.7 8.2 74.3 7.8 109.2 0 5.5-1.2 9.4-6.1 9.4-11.7v-49.2c22.2-7.9 42.8-19.8 60.8-35.1l42.6 24.6c4.9 2.8 11 1.9 14.8-2.3 24.7-26.7 43.6-58.9 54.7-94.6 1.5-5.5-.7-11.3-5.6-14.1zM256 336c-44.1 0-80-35.9-80-80s35.9-80 80-80 80 35.9 80 80-35.9 80-80 80z"/>
+                                            </DrawingImage.Drawing>
+                                        </DrawingImage>
+                                    </Image.Source>
+                                </Image>
+                                <TextBlock Classes="settingsTabTextBlock" Text="{x:Static p:Resources.General}" />
+                            </StackPanel>
+                        </Border>
+                    </TabItem.Header>
+                    <TabItem.Content>
+                        <Border Classes="settingsContentBorder">
+                            <settings:GeneralSettingsView DataContext="{Binding GeneralSettingsViewModel}" />
+                        </Border>
+                    </TabItem.Content>
+                </TabItem>
+                <TabItem Name="Appearance" VerticalContentAlignment="Center">
+                    <TabItem.Header>
+                        <Border Classes="settingsTabHeaderBorder">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Width="20" Height="20" Margin="10,3,5,0">
+                                    <Image.Source>
+                                        <DrawingImage>
+                                            <DrawingImage.Drawing>
+                                                <DrawingGroup ClipGeometry="M0,0 V24 H24 V0 H0 Z">
+                                                    <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}" Geometry="F1 M24,24z M0,0z M13.4,2.096A10.08,10.08,0,0,0,4.463,5.427A10.054,10.054,0,0,0,2.096,13.4C2.626,17.294,5.554,20.607,9.381,21.646A9.982,9.982,0,0,0,11.999,22L12.141,21.999A3.001,3.001,0,0,0,14.657,20.573A2.989,2.989,0,0,0,14.81,17.694L14.611,17.278A1.919,1.919,0,0,1,14.705,15.366A2.004,2.004,0,0,1,17.281,14.611L17.693,14.808C18.105,15.006,18.543,15.107,18.994,15.107A3.022,3.022,0,0,0,22,12.14A9.935,9.935,0,0,0,21.647,9.38C20.607,5.554,17.294,2.626,13.4,2.096z M18.558,13.005L18.146,12.808C16.318,11.93 14.076,12.61 13.011,14.302 12.273,15.478 12.198,16.878 12.807,18.144L13.006,18.56A0.983,0.983,0,0,1,12.955,19.521A0.992,0.992,0,0,1,12.111,20L11.999,20A8.061,8.061,0,0,1,9.904,19.717C6.841,18.886 4.501,16.238 4.078,13.131 3.757,10.776 4.43,8.508 5.971,6.742A8.002,8.002,0,0,1,13.131,4.078C16.238,4.501 18.886,6.842 19.717,9.904 19.915,10.634 20.01,11.378 19.999,12.111 19.987,12.918 19.154,13.294 18.558,13.005z" />
+                                                    <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}">
+                                                        <GeometryDrawing.Geometry>
+                                                            <EllipseGeometry RadiusX="1.5" RadiusY="1.5" Center="7.5,14.5" />
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                    <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}">
+                                                        <GeometryDrawing.Geometry>
+                                                            <EllipseGeometry RadiusX="1.5" RadiusY="1.5" Center="7.5,10.5" />
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                    <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}">
+                                                        <GeometryDrawing.Geometry>
+                                                            <EllipseGeometry RadiusX="1.5" RadiusY="1.5" Center="10.5,7.5" />
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                    <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}">
+                                                        <GeometryDrawing.Geometry>
+                                                            <EllipseGeometry RadiusX="1.5" RadiusY="1.5" Center="14.5,7.5" />
+                                                        </GeometryDrawing.Geometry>
+                                                    </GeometryDrawing>
+                                                </DrawingGroup>
+                                            </DrawingImage.Drawing>
+                                        </DrawingImage>
+                                    </Image.Source>
+                                </Image>
+
+                                <TextBlock Classes="settingsTabTextBlock" Text="{x:Static p:Resources.Appearance}" />
+                            </StackPanel>
+                        </Border>
+                    </TabItem.Header>
+
+                    <TabItem.Content>
+                        <Border Classes="settingsContentBorder">
+                            <settings:AppearanceSettingsView DataContext="{Binding AppearanceSettingsViewModel}" />
+                        </Border>
+                    </TabItem.Content>
+                </TabItem>
+                <TabItem Name="Terminal" VerticalContentAlignment="Center">
+                    <TabItem.Header>
+                        <Border Classes="settingsTabHeaderBorder">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Width="20" Height="20" Margin="10,3,5,0">
+                                    <Image.Source>
+                                        <DrawingImage>
+                                            <DrawingImage.Drawing>
+                                                <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}"
+                                                                 Geometry="M257.981 272.971L63.638 467.314c-9.373 9.373-24.569 9.373-33.941 0L7.029 444.647c-9.357-9.357-9.375-24.522-.04-33.901L161.011 256 6.99 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941 0L257.981 239.03c9.373 9.372 9.373 24.568 0 33.941zM640 456v-32c0-13.255-10.745-24-24-24H312c-13.255 0-24 10.745-24 24v32c0 13.255 10.745 24 24 24h304c13.255 0 24-10.745 24-24z"/>
+                                            </DrawingImage.Drawing>
+                                        </DrawingImage>
+                                    </Image.Source>
+                                </Image>
+
+                                <TextBlock Classes="settingsTabTextBlock" Text="{x:Static p:Resources.Terminal}" />
+                            </StackPanel>
+                        </Border>
+                    </TabItem.Header>
+
+                    <TabItem.Content>
+                        <Border Classes="settingsContentBorder">
+                            <settings:TerminalSettingsView DataContext="{Binding TerminalSettingsViewModel}" />
+                        </Border>
+                    </TabItem.Content>
+                </TabItem>
+                <TabItem Name="Icons" VerticalContentAlignment="Center">
+                    <TabItem.Header>
+                        <Border Classes="settingsTabHeaderBorder">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Width="20" Height="20" Margin="10,3,5,0">
+                                    <Image.Source>
+                                        <DrawingImage>
+                                            <DrawingImage.Drawing>
+                                                <GeometryDrawing Brush="{DynamicResource ThemeForegroundBrush}"
+                                                                 Geometry="M224 136V0H24C10.7 0 0 10.7 0 24v464c0 13.3 10.7 24 24 24h336c13.3 0 24-10.7 24-24V160H248c-13.2 0-24-10.8-24-24zm57.1 120H305c7.7 0 13.4 7.1 11.7 14.7l-38 168c-1.2 5.5-6.1 9.3-11.7 9.3h-38c-5.5 0-10.3-3.8-11.6-9.1-25.8-103.5-20.8-81.2-25.6-110.5h-.5c-1.1 14.3-2.4 17.4-25.6 110.5-1.3 5.3-6.1 9.1-11.6 9.1H117c-5.6 0-10.5-3.9-11.7-9.4l-37.8-168c-1.7-7.5 4-14.6 11.7-14.6h24.5c5.7 0 10.7 4 11.8 9.7 15.6 78 20.1 109.5 21 122.2 1.6-10.2 7.3-32.7 29.4-122.7 1.3-5.4 6.1-9.1 11.7-9.1h29.1c5.6 0 10.4 3.8 11.7 9.2 24 100.4 28.8 124 29.6 129.4-.2-11.2-2.6-17.8 21.6-129.2 1-5.6 5.9-9.5 11.5-9.5zM384 121.9v6.1H256V0h6.1c6.4 0 12.5 2.5 17 7l97.9 98c4.5 4.5 7 10.6 7 16.9z"/>
+                                            </DrawingImage.Drawing>
+                                        </DrawingImage>
+                                    </Image.Source>
+                                </Image>
+
+                                <TextBlock Classes="settingsTabTextBlock" Text="{x:Static p:Resources.Icons}" />
+                            </StackPanel>
+                        </Border>
+                    </TabItem.Header>
+
+                    <TabItem.Content>
+                        <Border Classes="settingsContentBorder">
+                            <settings:IconsSettingsView DataContext="{Binding IconsSettingsViewModel}" />
+                        </Border>
+                    </TabItem.Content>
+                </TabItem>
+                <TabItem Name="Editor" Header="Editor" VerticalContentAlignment="Center">
+                    <Border Classes="settingsContentBorder">
+                        <settings:EditorSettingsView DataContext="{Binding EditorSettingsViewModel}" />
+                    </Border>
+                </TabItem>
+            </TabControl>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button Classes="dialogButton transparentDialogButton" Content="{x:Static p:Resources.Close}" Command="{Binding CloseCommand}" />
+                <Button Classes="dialogButton applyDialogButton" Content="{x:Static p:Resources.Apply}" Command="{Binding SaveCommand}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+
+</Window>

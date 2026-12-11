@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="600"
+        x:Class="RikerCommander.Views.Dialogs.NetworkConnectionsDialog"
+        Width="980" Height="600" MinWidth="760" MinHeight="480"
+        Title="Network Connections">
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Margin="14">
+        <StackPanel>
+            <TextBlock Text="Active network connections" FontWeight="Bold" />
+            <TextBlock Text="{Binding PlatformHelp}" TextWrapping="Wrap" Margin="0,4,0,10" Opacity="0.8" />
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Connections}" SelectedItem="{Binding SelectedConnection}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All"
+                  IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="110" Header="Status" Binding="{Binding Status}" />
+                <DataGridTextColumn Width="180" Header="Local / mount" Binding="{Binding DisplayLocalName}" />
+                <DataGridTextColumn Width="3*" Header="Remote path" Binding="{Binding RemotePath}" />
+                <DataGridTextColumn Width="180" Header="Provider" Binding="{Binding Provider}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,130,Auto,*,Auto">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding LocalNameLabel}" />
+            <TextBox Grid.Column="1" Text="{Binding LocalName}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="18,0,8,0" Text="Remote path / URI" />
+            <TextBox Grid.Column="3" Text="{Binding RemotePath}" />
+            <CheckBox Grid.Column="4" VerticalAlignment="Center" Margin="18,0,0,0"
+                      Content="Persistent" IsChecked="{Binding Persistent}" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*">
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Connect" Command="{Binding ConnectCommand}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="Disconnect selected" Command="{Binding DisconnectCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Browse selected" Command="{Binding BrowseCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="4" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto">
+            <ProgressBar Width="120" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         Height="4" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="12,0" Text="{Binding StatusMessage}"
+                       TextWrapping="Wrap" />
+            <Button Grid.Column="2" Classes="dialogButton" Content="{x:Static p:Resources.Close}"
+                    IsDefault="True" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

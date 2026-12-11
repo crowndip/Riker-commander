@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using RikerCommander.Services.Abstractions;
+using RikerCommander.Services.Abstractions.Models;
+using RikerCommander.Services.Abstractions.Models.State;
+using RikerCommander.ViewModels.Interfaces.Settings;
+using ReactiveUI.SourceGenerators;
+
+namespace RikerCommander.ViewModels.Implementations.Settings.General;
+
+public partial class LanguageSettingsViewModel : ViewModelBase, ISettingsViewModel
+{
+    private readonly ILocalizationService _localizationService;
+    private readonly ILanguageManager _languageManager;
+
+    private LanguageModel _initialLanguage;
+    private ObservableCollection<LanguageModel> _languages;
+
+    private bool _isActivated;
+
+    [Reactive] private LanguageModel _currentLanguage;
+
+    public IEnumerable<LanguageModel> Languages => _languages;
+
+    public bool IsChanged => _initialLanguage != CurrentLanguage;
+
+    public LanguageSettingsViewModel(
+        ILocalizationService localizationService,
+        ILanguageManager languageManager)
+    {
+        _localizationService = localizationService;
+        _languageManager = languageManager;
+    }
+
+    public void Activate()
+    {
+        if (_isActivated)
+        {
+            return;
+        }
+
+        _isActivated = true;
+        _languages = new ObservableCollection<LanguageModel>(GetSortedLanguages());
+
+        var savedLanguage = _localizationService.GetSavedLanguage();
+        var currentLanguage = _languageManager.CurrentLanguage;
+
+        var languageCode = savedLanguage is null ? currentLanguage.Code : savedLanguage.Code;
+        CurrentLanguage = _initialLanguage = GetLanguageOrDefault(languageCode);
+    }
+
+    public void SaveChanges()
+    {
+        _languageManager.SetLanguage(CurrentLanguage);
+
+        var languageStateModel = GetLanguageStateModel();
+        _localizationService.SaveLanguage(languageStateModel);
+    }
+
+    private IEnumerable<LanguageModel> GetSortedLanguages() =>
+        _languageManager.AllLanguages.OrderBy(l => l.Name);
+
+    private LanguageStateModel GetLanguageStateModel() =>
+        new()
+        {
+            Code = CurrentLanguage.Code,
+            Name = CurrentLanguage.Name
+        };
+
+    private LanguageModel GetLanguageOrDefault(string languageCode)
+        => Languages.SingleOrDefault(l => l.Code == languageCode) ?? _languageManager.DefaultLanguage;
+}

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.Extensions\RikerCommander.Extensions.csproj" />
+      <ProjectReference Include="..\RikerCommander.Services.Abstractions\RikerCommander.Services.Abstractions.csproj" />
+    </ItemGroup>
+
+</Project>

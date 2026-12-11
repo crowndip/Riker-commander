@@ -1,0 +1,101 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="680"
+        x:Class="RikerCommander.Views.Dialogs.MultiRenameDialog"
+        Width="980" Height="680"
+        Title="{x:Static p:Resources.MultiRename}">
+
+    <Design.DataContext>
+        <dialogs:MultiRenameDialogViewModel />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" Margin="14">
+        <Grid ColumnDefinitions="Auto,220,Auto,180,Auto,Auto,Auto">
+            <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="Preset" />
+            <ComboBox Grid.Column="1" Margin="0,0,10,0"
+                      ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset}" />
+            <TextBlock Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center" Text="Name" />
+            <TextBox Grid.Column="3" Margin="0,0,10,0" Text="{Binding PresetName}" />
+            <Button Grid.Column="4" Classes="dialogButton transparentDialogButton"
+                    Content="Save" Command="{Binding SavePresetCommand}" />
+            <Button Grid.Column="5" Classes="dialogButton transparentDialogButton"
+                    Content="Load" Command="{Binding LoadPresetCommand}" />
+            <Button Grid.Column="6" Classes="dialogButton transparentDialogButton"
+                    Content="Delete" Command="{Binding DeletePresetCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,12,0,0" ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto">
+            <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameNamePattern}" />
+            <TextBox Grid.Column="1" Margin="0,0,10,0" Text="{Binding NamePattern}" />
+            <TextBlock Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameExtensionPattern}" />
+            <TextBox Grid.Column="3" Text="{Binding ExtensionPattern}" />
+
+            <TextBlock Grid.Row="1" Margin="0,8,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameCaseConversion}" />
+            <ComboBox Grid.Row="1" Grid.Column="1"
+                      Margin="0,8,10,0"
+                      ItemsSource="{Binding CaseOptions}"
+                      SelectedItem="{Binding SelectedCase}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2"
+                       VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="{x:Static p:Resources.MultiRenamePlaceholderHelp}" />
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,12,0,0" ColumnDefinitions="Auto,*,Auto,*">
+            <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameSearchFor}" />
+            <TextBox Grid.Column="1" Margin="0,0,10,0" Text="{Binding SearchFor}" />
+            <TextBlock Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameReplaceWith}" />
+            <TextBox Grid.Column="3" Text="{Binding ReplaceWith}" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,10" ColumnDefinitions="Auto,Auto,Auto,70,Auto,70,Auto,70,*">
+            <CheckBox Margin="0,0,10,0" Content="{x:Static p:Resources.MultiRenameUseRegex}" IsChecked="{Binding UseRegex}" />
+            <CheckBox Grid.Column="1" Margin="0,0,10,0" Content="{x:Static p:Resources.MultiRenameCaseSensitive}" IsChecked="{Binding CaseSensitive}" />
+            <TextBlock Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameCounterStart}" />
+            <TextBox Grid.Column="3" Margin="0,0,10,0" Text="{Binding CounterStart}" />
+            <TextBlock Grid.Column="4" Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameCounterStep}" />
+            <TextBox Grid.Column="5" Margin="0,0,10,0" Text="{Binding CounterStep}" />
+            <TextBlock Grid.Column="6" Margin="0,0,10,0" VerticalAlignment="Center" Text="{x:Static p:Resources.MultiRenameCounterDigits}" />
+            <TextBox Grid.Column="7" Text="{Binding CounterDigits}" />
+            <StackPanel Grid.Column="8" Margin="14,0,0,0" Orientation="Horizontal">
+                <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Order" />
+                <ComboBox Width="130" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}" />
+                <CheckBox Margin="10,0,0,0" VerticalAlignment="Center"
+                          Content="Descending" IsChecked="{Binding SortDescending}" />
+            </StackPanel>
+        </Grid>
+
+        <DataGrid Grid.Row="4" ItemsSource="{Binding PreviewItems}" IsReadOnly="False" AutoGenerateColumns="False">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Width="Auto" Header="{x:Static p:Resources.MultiRenameInclude}" Binding="{Binding Included}" />
+                <DataGridTextColumn IsReadOnly="True" Width="2*" Header="{x:Static p:Resources.MultiRenameOldName}" Binding="{Binding OldName}" />
+                <DataGridTextColumn IsReadOnly="True" Width="2*" Header="{x:Static p:Resources.MultiRenameNewName}" Binding="{Binding NewName}" />
+                <DataGridTextColumn IsReadOnly="True" Width="3*" Header="{x:Static p:Resources.MultiRenameError}" Binding="{Binding Error}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="5" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Foreground="#D04040" Text="{Binding ErrorSummary}" />
+
+        <StackPanel Grid.Row="6" Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.MultiRenameIncludeAll}"
+                    Command="{Binding IncludeAllCommand}" />
+            <Button Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.MultiRenameIncludeNone}"
+                    Command="{Binding IncludeNoneCommand}" />
+            <Button Classes="dialogButton transparentDialogButton"
+                    Content="Undo Last Rename"
+                    Command="{Binding UndoCommand}" />
+            <Button Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Cancel}"
+                    Command="{Binding CloseCommand}" />
+            <Button Classes="dialogButton" IsDefault="True"
+                    Content="{x:Static p:Resources.MultiRenameApply}"
+                    Command="{Binding ApplyCommand}" />
+        </StackPanel>
+    </Grid>
+</Window>

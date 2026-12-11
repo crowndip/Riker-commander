@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="650"
+        x:Class="RikerCommander.Views.Dialogs.PrintDialog"
+        Width="900" Height="650" MinWidth="700" MinHeight="500"
+        Title="Print">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="14">
+        <TextBlock Text="{Binding SourceDescription}" FontWeight="Bold"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,0,10" />
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,3*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Printer" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Printers}" SelectedItem="{Binding SelectedPrinter}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="2" Margin="8,0,18,0" Content="Refresh" Command="{Binding RefreshPrintersCommand}" />
+            <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="0,0,6,0" Text="Copies" />
+            <TextBox Grid.Column="4" Width="55" Text="{Binding Copies}" />
+            <TextBlock Grid.Column="5" VerticalAlignment="Center" Margin="18,0,6,0" Text="Paper" />
+            <ComboBox Grid.Column="6" Width="90" ItemsSource="{Binding PageSizes}" SelectedItem="{Binding SelectedPageSize}" />
+            <CheckBox Grid.Column="7" Margin="18,0,0,0" VerticalAlignment="Center"
+                      Content="Landscape" IsChecked="{Binding Landscape}" />
+        </Grid>
+
+        <Grid Grid.Row="2" RowDefinitions="Auto,*">
+            <TextBlock Text="Preview" Margin="0,0,0,6" />
+            <TextBox Grid.Row="1" Text="{Binding PreviewText}" IsReadOnly="True" AcceptsReturn="True"
+                     FontFamily="Consolas,Menlo,monospace" TextWrapping="NoWrap"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        </Grid>
+
+        <StackPanel Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock Text="{Binding PlatformLayoutNote}" TextWrapping="Wrap" Opacity="0.75" />
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="4" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Grid.Column="2" Classes="dialogButton" Content="Print" IsDefault="True"
+                    Command="{Binding PrintCommand}" />
+        </Grid>
+    </Grid>
+</Window>

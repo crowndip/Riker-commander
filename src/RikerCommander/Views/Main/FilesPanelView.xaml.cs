@@ -1,0 +1,577 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Timers;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using RikerCommander.Avalonia.Interfaces;
+using RikerCommander.DependencyInjection;
+using RikerCommander.Diagnostics;
+using RikerCommander.Extensions;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Nodes;
+using RikerCommander.Views.Main.Controls;
+using DynamicData;
+using Splat;
+
+namespace RikerCommander.Views.Main;
+
+public partial class FilesPanelView : UserControl
+{
+    private DirectorySelectorView DirectorySelectorControl => this.FindControl<DirectorySelectorView>("DirectorySelectorView")!;
+
+    private DataGrid FilesDataGrid => this.FindControl<DataGrid>("FilesDataGrid")!;
+
+    private const string PasteFromClipboardMenuItemName = "PasteFromClipboard";
+    private const int DragAndDropDelay = 300;
+    private const string InactivePaneClass = "inactivePane";
+
+    private readonly Timer _timer;
+
+    private bool _isCellPressed;
+    private bool _isUpdatingSelection;
+    private IFileSystemNodeViewModel _rangeAnchor;
+    private HashSet<string> _rangeBasePaths;
+    private PointerPressedEventArgs _pointerEventArgs;
+    private IDataContextProvider _dataContextProvider;
+    private IFilesPanelViewModel _subscribedViewModel;
+    private IFilesPanelViewModel ViewModel => (IFilesPanelViewModel) DataContext;
+
+    public FilesPanelView()
+    {
+        global::Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
+        SubscribeToEvents();
+        // Tunnel routing is required because DataGrid handles Enter before bubbling handlers run.
+        FilesDataGrid.AddHandler(KeyDownEvent, OnDataGridPreviewKeyDown, RoutingStrategies.Tunnel);
+        FilesDataGrid.AddHandler(KeyUpEvent, (_, args) =>
+        {
+            if (args.Key is Key.LeftShift or Key.RightShift) _rangeAnchor = null;
+        }, RoutingStrategies.Tunnel);
+        FilesDataGrid.AddHandler(DragDrop.DropEvent, OnDrop);
+        DirectorySelectorControl.DirectoryTextBox.GotFocus += OnDirectoryTextBoxGotFocus;
+
+        _timer = new Timer {Interval = DragAndDropDelay};
+        _timer.Elapsed += TimerOnElapsed;
+    }
+    private void SubscribeToEvents() => DataContextChanged += OnDataContextChanged;
+
+    private void OnDataContextChanged(object sender, EventArgs e)
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.Activated -= ViewModelOnActivated;
+            _subscribedViewModel.Deactivated -= ViewModelOnDeactivated;
+            _subscribedViewModel.SelectionAdded -= ViewModelOnSelectionAdded;
+            _subscribedViewModel.SelectionRemoved -= ViewModelOnSelectionRemoved;
+            _subscribedViewModel = null;
+        }
+
+        if (DataContext is not IFilesPanelViewModel viewModel)
+        {
+            return;
+        }
+
+        _subscribedViewModel = viewModel;
+        viewModel.Activated += ViewModelOnActivated;
+        viewModel.Deactivated += ViewModelOnDeactivated;
+        FilesDataGrid.Classes.Set(InactivePaneClass, !viewModel.IsActive);
+        viewModel.SelectionAdded += ViewModelOnSelectionAdded;
+        viewModel.SelectionRemoved += ViewModelOnSelectionRemoved;
+    }
+
+    private void ViewModelOnDeactivated(object sender, EventArgs e) =>
+        FilesDataGrid.Classes.Set(InactivePaneClass, true);
+
+    private void ViewModelOnActivated(object sender, EventArgs e)
+    {
+        FilesDataGrid.Classes.Set(InactivePaneClass, false);
+        if (ViewModel.HasArchivePanel)
+        {
+            this.GetVisualDescendants().OfType<ArchivePanelView>().FirstOrDefault()?.FocusListing();
+        }
+        else if (!DirectorySelectorControl.DirectoryTextBox.IsFocused)
+        {
+            FilesDataGrid.Focus();
+        }
+    }
+
+    private void ViewModelOnSelectionAdded(object sender, SelectionAddedEventArgs e)
+    {
+        var item = GetNode(e.NodePath);
+        if (item is not null)
+        {
+            UpdateSelection(() => FilesDataGrid.SelectedItems.Add(item));
+        }
+    }
+
+    private void ViewModelOnSelectionRemoved(object sender, SelectionRemovedEventArgs e)
+    {
+        var item = GetNode(e.NodePath);
+        if (item is null)
+        {
+            return;
+        }
+
+        UpdateSelection(() =>
+        {
+            if (FilesDataGrid.SelectedItems.Count == 1)
+            {
+                FilesDataGrid.SelectedIndex = -1;
+                FilesDataGrid.SelectedItems.Clear();
+            }
+            else
+            {
+                FilesDataGrid.SelectedItems.Remove(item);
+            }
+        });
+    }
+
+    private void UpdateSelection(Action update)
+    {
+        var wasUpdating = _isUpdatingSelection;
+        _isUpdatingSelection = true;
+        try
+        {
+            update();
+        }
+        finally
+        {
+            _isUpdatingSelection = wasUpdating;
+        }
+    }
+
+    private IFileSystemNodeViewModel GetNode(string nodePath) => FilesDataGrid
+        .ItemsSource
+        .Cast<IFileSystemNodeViewModel>()
+        .FirstOrDefault(m => m.FullPath == nodePath); // TODO: address duplicates on Linux
+
+    private void OnDataGridSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_isUpdatingSelection)
+        {
+            // Clicking only moves the cursor; the DataGrid selection holds explicit marks only.
+            var marked = ViewModel.SelectedFileSystemNodes;
+            var unwanted = args.AddedItems.Cast<IFileSystemNodeViewModel>().Where(i => !marked.Contains(i)).ToArray();
+            var lost = args.RemovedItems.Cast<IFileSystemNodeViewModel>().Where(marked.Contains).ToArray();
+            if (lost.Length > 0)
+            {
+                // Items removed by a reload or reset are gone from the list and cannot be re-marked.
+                var present = FilesDataGrid.ItemsSource?.Cast<object>().ToHashSet() ?? new HashSet<object>();
+                lost = lost.Where(present.Contains).ToArray();
+            }
+
+            UpdateSelection(() =>
+            {
+                foreach (var item in unwanted) FilesDataGrid.SelectedItems.Remove(item);
+                foreach (var item in lost) FilesDataGrid.SelectedItems.Add(item);
+            });
+            return;
+        }
+
+        var addedItems = args
+            .AddedItems
+            .Cast<IFileSystemNodeViewModel>()
+            .Where(i => i is not IDirectoryViewModel {IsParentDirectory: true} && !ViewModel.SelectedFileSystemNodes.Contains(i))
+            .ToArray();
+
+        ViewModel.SelectedFileSystemNodes.AddRange(addedItems);
+
+        var removedItems = args
+            .RemovedItems
+            .Cast<IFileSystemNodeViewModel>()
+            .ToArray();
+        ViewModel.SelectedFileSystemNodes.RemoveMany(removedItems);
+
+        addedItems
+            .Concat(removedItems)
+            .ForEach(StopEditing);
+    }
+
+    private void OnDataGridDoubleTapped(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (args.Source is not IDataContextProvider dataContextProvider)
+            {
+                return;
+            }
+
+            if (dataContextProvider.DataContext is not IFileSystemNodeViewModel nodeViewModel)
+            {
+                return;
+            }
+
+            args.Handled = true;
+
+            StopEditing(nodeViewModel);
+            nodeViewModel.OpenCommand.Execute(null);
+        }
+        catch (Exception exception) when (!UiExceptionGuard.IsFatal(exception))
+        {
+            UiExceptionGuard.Handle(exception, "Opening a file-system item");
+        }
+    }
+
+    private void OnDataGridPreviewKeyDown(object sender, KeyEventArgs args)
+    {
+        if (args.Source is TextBox || ViewModel.HasArchivePanel) return;
+        if (args.Key == Key.Multiply && args.KeyModifiers == KeyModifiers.Shift)
+        {
+            ViewModel.InvertSelection(true);
+            args.Handled = true;
+            return;
+        }
+        if (HandleCursorKey(args)) return;
+        if (args.Key != Key.Enter || args.KeyModifiers != KeyModifiers.None ||
+            (ViewModel.FocusedNode ?? FilesDataGrid.SelectedItem) is not IFileSystemNodeViewModel nodeViewModel)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        try
+        {
+            StopEditing(nodeViewModel);
+            nodeViewModel.OpenCommand.Execute(null);
+        }
+        catch (Exception exception) when (!UiExceptionGuard.IsFatal(exception))
+        {
+            UiExceptionGuard.Handle(exception, "Opening a file-system item");
+        }
+    }
+
+    private bool HandleCursorKey(KeyEventArgs args)
+    {
+        if ((args.KeyModifiers & ~(KeyModifiers.Shift | KeyModifiers.Control)) != 0) return false;
+        if (args.Key == Key.Insert && args.KeyModifiers != KeyModifiers.None) return false;
+        if (args.Key is not (Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown or Key.Insert or Key.Space))
+            return false;
+        var nodes = ViewModel.FileSystemNodes.ToArray();
+        if (nodes.Length == 0) return false;
+        args.Handled = true;
+        var index = Array.IndexOf(nodes, ViewModel.FocusedNode);
+        if (index < 0) index = 0;
+        var step = Math.Max(1, (int) (FilesDataGrid.Bounds.Height / ViewModel.PanelRowHeight) - 1);
+        var next = args.Key switch
+        {
+            Key.Up => index - 1,
+            Key.Down or Key.Insert => index + 1,
+            Key.Home => 0,
+            Key.End => nodes.Length - 1,
+            Key.PageUp => index - step,
+            Key.PageDown => index + step,
+            _ => index
+        };
+        next = Math.Clamp(next, 0, nodes.Length - 1);
+        if (args.Key is Key.Insert or Key.Space)
+        {
+            _rangeAnchor = null;
+            var paths = ViewModel.SelectedFileSystemNodes.Select(node => node.FullPath).ToHashSet(StringComparer.Ordinal);
+            if (nodes[index] is not IDirectoryViewModel {IsParentDirectory: true} && !paths.Add(nodes[index].FullPath))
+                paths.Remove(nodes[index].FullPath);
+            ViewModel.SetSelectedPaths(paths);
+            if (nodes[index] is IDirectoryViewModel {IsParentDirectory: false} directory
+                && paths.Contains(directory.FullPath))
+                _ = CalculateDirectorySizeAsync(directory);
+        }
+        else if ((args.KeyModifiers & KeyModifiers.Shift) != 0)
+        {
+            if (_rangeAnchor is null || !nodes.Contains(_rangeAnchor))
+            {
+                _rangeAnchor = nodes[index];
+                _rangeBasePaths = ViewModel.SelectedFileSystemNodes.Select(node => node.FullPath).ToHashSet(StringComparer.Ordinal);
+            }
+            var anchor = Array.IndexOf(nodes, _rangeAnchor);
+            var paths = new HashSet<string>(_rangeBasePaths, StringComparer.Ordinal);
+            for (var item = Math.Min(anchor, next); item <= Math.Max(anchor, next); item++)
+                if (nodes[item] is not IDirectoryViewModel {IsParentDirectory: true}) paths.Add(nodes[item].FullPath);
+            ViewModel.SetSelectedPaths(paths);
+        }
+        else
+        {
+            _rangeAnchor = null;
+        }
+        ViewModel.FocusedNode = nodes[next];
+        FilesDataGrid.ScrollIntoView(nodes[next], FilesDataGrid.Columns.FirstOrDefault());
+        return true;
+    }
+
+    private static async Task CalculateDirectorySizeAsync(IDirectoryViewModel directory)
+    {
+        try
+        {
+            var path = directory.FullPath;
+            var result = await Task.Run(() =>
+                RikerCommander.ViewModels.Implementations.Menu.FileSystemAnalysis.CalculateSize(path));
+            directory.SetCalculatedSize(result.Bytes);
+        }
+        catch (Exception exception) when (!UiExceptionGuard.IsFatal(exception))
+        {
+            UiExceptionGuard.Handle(exception, "Calculating folder size");
+        }
+    }
+
+    private void OnDataGridKeyDown(object sender, KeyEventArgs args)
+    {
+        if (args.Key == Key.Back && args.KeyModifiers == KeyModifiers.None)
+        {
+            args.Handled = true;
+            ViewModel.GoToParentDirectoryCommand.Execute(null);
+            return;
+        }
+
+        if (args.Key != Key.Delete)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        if ((args.KeyModifiers & KeyModifiers.Shift) != 0)
+        {
+            ViewModel.OperationsViewModel.RemoveCommand.Execute(null);
+        }
+        else
+        {
+            ViewModel.OperationsViewModel.MoveToTrashCommand.Execute(null);
+        }
+    }
+
+    private void OnDataGridCellPointerPressed(object sender, DataGridCellPointerPressedEventArgs args)
+    {
+        _rangeAnchor = null;
+        ActivateViewModel();
+        var node = args.Cell.DataContext as IFileSystemNodeViewModel;
+        ViewModel.FocusedNode = node;
+        if (args.PointerPressedEventArgs.GetCurrentPoint(this).Properties.IsRightButtonPressed
+            && node is not null and not IDirectoryViewModel {IsParentDirectory: true}
+            && !ViewModel.SelectedFileSystemNodes.Contains(node))
+        {
+            ViewModel.SetSelectedPaths(ViewModel.SelectedFileSystemNodes.Select(n => n.FullPath).Append(node.FullPath));
+        }
+
+        ProcessPointerClickInCell(args.PointerPressedEventArgs, args.Cell);
+        PrepareDrag(args);
+    }
+
+    private void OnDirectoryTextBoxGotFocus(object sender, FocusChangedEventArgs args) => ActivateViewModel();
+
+    private void ActivateViewModel() => ViewModel.ActivateCommand.Execute(null);
+
+    private void ProcessPointerClickInCell(PointerEventArgs args, IDataContextProvider cell)
+    {
+        var point = args.GetCurrentPoint(this);
+        if (point.Properties.IsMiddleButtonPressed
+            && cell.DataContext is IDirectoryViewModel directoryViewModel)
+        {
+            args.Handled = true;
+
+            directoryViewModel.OpenInNewTabCommand.Execute(null);
+        }
+        else if (point.Properties.IsLeftButtonPressed
+                 && args is PointerPressedEventArgs {ClickCount: 1, KeyModifiers: KeyModifiers.None}
+                 && args.Source is TextBlock {Name: "NameTextBlock"} textBlock)
+        {
+            if (textBlock.DataContext is not IFileSystemNodeViewModel viewModel)
+            {
+                return;
+            }
+
+            if (ViewModel.SelectedFileSystemNodes.Contains(viewModel))
+            {
+                args.Handled = true;
+                viewModel.IsEditing = true;
+
+                // focus text box with file/dir name
+                if (textBlock.Parent is Grid parent)
+                {
+                    var textBox = parent.GetVisualDescendants().OfType<TextBox>().Single();
+                    textBox.Focus();
+                }
+            }
+        }
+    }
+
+    private void OnFullNameTextBoxLostFocus(object sender, RoutedEventArgs args)
+    {
+        var textBox = (TextBox) sender;
+        if (textBox.DataContext is IFileSystemNodeViewModel viewModel)
+        {
+            viewModel.IsEditing = false;
+        }
+    }
+
+    private static void StopEditing(IFileSystemNodeViewModel viewModel) => viewModel.IsEditing = false;
+
+    private void PrepareDrag(DataGridCellPointerPressedEventArgs e)
+    {
+        _timer.Stop();
+
+        if (!e.PointerPressedEventArgs.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.Cell.DataContext is not IFileSystemNodeViewModel {IsEditing: false})
+        {
+            return;
+        }
+
+        if (e.Cell.DataContext is IDirectoryViewModel {IsParentDirectory: true})
+        {
+            return;
+        }
+
+        _isCellPressed = true;
+        e.Cell.PointerReleased += CellOnPointerReleased;
+
+        _pointerEventArgs = e.PointerPressedEventArgs;
+        _dataContextProvider = e.Cell;
+        _timer.Start();
+    }
+
+    private void CellOnPointerReleased(object sender, PointerReleasedEventArgs e)
+    {
+        var cell = (DataGridCell) sender;
+        cell.PointerReleased -= CellOnPointerReleased;
+        _isCellPressed = false;
+    }
+
+    private async Task DoDragAsync(IDataContextProvider sender, PointerPressedEventArgs e)
+    {
+        if (!_isCellPressed || sender.DataContext is not IFileSystemNodeViewModel viewModel)
+        {
+            return;
+        }
+
+        var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storageProvider is null)
+        {
+            return;
+        }
+
+        var paths = ViewModel
+            .SelectedFileSystemNodes
+            .Select(node => node.FullPath)
+            .Append(viewModel.FullPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var storageItems = new List<IStorageItem>();
+        foreach (var path in paths)
+        {
+            var uri = new Uri(path, UriKind.Absolute);
+            IStorageItem item = await storageProvider.TryGetFileFromPathAsync(uri);
+            item ??= await storageProvider.TryGetFolderFromPathAsync(uri);
+            if (item is not null)
+            {
+                storageItems.Add(item);
+            }
+        }
+
+        if (storageItems.Count == 0)
+        {
+            return;
+        }
+
+        var dragData = new DataTransfer();
+        foreach (var item in storageItems)
+        {
+            dragData.Add(DataTransferItem.Create(DataFormat.File, item));
+        }
+
+        try
+        {
+            await DragDrop.DoDragDropAsync(e, dragData,
+                DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+        }
+        catch (Exception exception) when (!UiExceptionGuard.IsFatal(exception))
+        {
+            // The platform may cancel an in-progress drag during shutdown.
+            DebugFileLogger.WriteException(exception, "Completing a file drag operation");
+        }
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+        => await UiExceptionGuard.RunAsync(() => OnDropAsync(e), "Processing dropped files");
+
+    private async Task OnDropAsync(DragEventArgs e)
+    {
+        var fileNames = e.DataTransfer.TryGetFiles()?
+            .Select(item => item.Path.LocalPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .ToArray();
+        if (fileNames is null || fileNames.Length == 0)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        if (e.Source is not IDataContextProvider dataContextProvider)
+        {
+            return;
+        }
+
+        var fullPath = ViewModel.CurrentDirectory;
+        if (dataContextProvider.DataContext is IFileSystemNodeViewModel viewModel)
+        {
+            if (ViewModel.SelectedFileSystemNodes.Contains(viewModel))
+            {
+                return;
+            }
+
+            fullPath = viewModel.FullPath;
+        }
+
+        var mediator = ViewModel.DragAndDropOperationsMediator;
+        if ((e.KeyModifiers & KeyModifiers.Shift) > 0)
+        {
+            await mediator.MoveFilesAsync(fileNames, fullPath);
+            e.DragEffects = DragDropEffects.Move;
+        }
+        else
+        {
+            await mediator.CopyFilesAsync(fileNames, fullPath);
+            e.DragEffects = DragDropEffects.Copy;
+        }
+
+        e.Handled = true;
+    }
+
+    private async void TimerOnElapsed(object sender, ElapsedEventArgs e)
+    {
+        _timer.Stop();
+
+        await UiExceptionGuard.RunAsync(DoDragInUiThreadAsync, "Starting a file drag operation");
+    }
+
+    private async Task DoDragInUiThreadAsync()
+    {
+        var dispatcher = Locator.Current.GetRequiredService<IApplicationDispatcher>();
+
+        await dispatcher.DispatchAsync(() => DoDragAsync(_dataContextProvider, _pointerEventArgs));
+    }
+
+    private async void DataGridOnContextMenuOpening(object sender, RoutedEventArgs e)
+        => await UiExceptionGuard.RunAsync(
+            () => UpdateContextMenuAsync((ContextMenu)sender),
+            "Opening the file-panel context menu");
+
+    private async Task UpdateContextMenuAsync(ContextMenu menu)
+    {
+        var item = menu
+            .Items
+            .Cast<MenuItem>()
+            .SingleOrDefault(i => i.Name == PasteFromClipboardMenuItemName);
+        if (item is not null)
+        {
+            item.IsVisible = await ViewModel.ClipboardOperationsViewModel.CanPasteAsync();
+        }
+    }
+}

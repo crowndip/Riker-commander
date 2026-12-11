@@ -1,0 +1,10 @@
+using RikerCommander.Services.Abstractions.Models.Enums;
+
+namespace RikerCommander.Services.Abstractions.Archive;
+
+public interface IArchiveProcessorFactory
+{
+    IArchiveReader CreateReader(ArchiveType archiveType);
+
+    IArchiveWriter CreateWriter(ArchiveType archiveType);
+}

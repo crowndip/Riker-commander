@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="RikerCommander.Views.Dialogs.CreateDirectoryDialog"
+        Width="400" Height="200"
+        Title="{x:Static p:Resources.CreateDirectoryTitle}">
+
+    <Design.DataContext>
+        <dialogs:CreateDirectoryDialogViewModel />
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,Auto,Auto" Margin="10" HorizontalAlignment="Center">
+        <TextBlock Classes="dialogTextBlock" Text="{x:Static p:Resources.EnterDirectoryNameWithColon}" />
+
+        <TextBox Grid.Row="1" x:Name="NodeNameTextBox"
+                 Text="{Binding DirectoryName}" />
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button Classes="dialogButton transparentDialogButton" Content="{x:Static p:Resources.Cancel}"
+                    Command="{Binding CloseCommand}" />
+            <Button Classes="dialogButton" Content="{x:Static p:Resources.Create}" IsDefault="True"
+                    Command="{Binding CreateCommand}" />
+        </StackPanel>
+    </Grid>
+</Window>

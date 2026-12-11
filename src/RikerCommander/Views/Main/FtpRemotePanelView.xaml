@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="RikerCommander.Views.Main.FtpRemotePanelView"
+             PointerPressed="OnPanelPointerPressed">
+    <Grid Classes="defaultBackgroundColorGrid" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+        <Grid Margin="7,2,7,0" ColumnDefinitions="Auto,*,Auto">
+            <Button Content="[..]" Command="{Binding ParentCommand}" />
+            <TextBox Grid.Column="1" Margin="6,0" Text="{Binding CurrentLocation}" IsReadOnly="True" />
+            <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="7,5,7,5" ColumnDefinitions="*,Auto">
+            <TextBlock VerticalAlignment="Center" FontWeight="Bold" Text="{Binding ConnectionLabel}" />
+            <Button Grid.Column="1" Content="Disconnect" Command="{Binding DisconnectCommand}" />
+        </Grid>
+
+        <DataGrid x:Name="RemoteDataGrid" Grid.Row="2" ItemsSource="{Binding Entries}"
+                  SelectedItem="{Binding SelectedEntry}" AutoGenerateColumns="False"
+                  CanUserReorderColumns="False" IsReadOnly="True" GridLinesVisibility="All"
+                  DoubleTapped="OnDataGridDoubleTapped">
+            <DataGrid.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" />
+                <KeyBinding Gesture="F5" Command="{Binding DownloadCommand}" />
+                <KeyBinding Gesture="Shift+F5" Command="{Binding UploadCommand}" />
+                <KeyBinding Gesture="F6" Command="{Binding RenameCommand}" />
+                <KeyBinding Gesture="F7" Command="{Binding CreateDirectoryCommand}" />
+                <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}" />
+                <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
+            </DataGrid.KeyBindings>
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="4*" Header="Name" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="100" Header="Type" Binding="{Binding Kind}" />
+                <DataGridTextColumn Width="120" Header="Size" Binding="{Binding DisplaySize}" />
+                <DataGridTextColumn Width="170" Header="Modified" Binding="{Binding DisplayModified}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="3" Margin="7,7,7,0" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+            <Button Content="Open directory" Command="{Binding OpenCommand}" />
+            <Button Grid.Column="1" Margin="6,0,0,0" Content="F5 Download" Command="{Binding DownloadCommand}" />
+            <Button Grid.Column="2" Margin="6,0,0,0" Content="Shift+F5 Upload" Command="{Binding UploadCommand}" />
+            <Button Grid.Column="3" Margin="6,0,0,0" Content="F6 Rename" Command="{Binding RenameCommand}" />
+            <Button Grid.Column="4" Margin="6,0,0,0" Content="F7 New folder" Command="{Binding CreateDirectoryCommand}" />
+            <Button Grid.Column="5" HorizontalAlignment="Right" Content="{Binding HiddenFilesButtonText}"
+                    Command="{Binding ToggleHiddenFilesCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="4" Margin="7,5,7,0" ColumnDefinitions="Auto,*">
+            <Button Content="Delete selected" Command="{Binding DeleteCommand}" />
+            <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Text="{Binding UploadHint}"
+                       TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <Grid Grid.Row="5" Margin="7" ColumnDefinitions="Auto,*,Auto">
+            <ProgressBar Width="90" Height="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
+                       Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding DestinationHint}"
+                       TextTrimming="CharacterEllipsis" />
+        </Grid>
+    </Grid>
+</UserControl>

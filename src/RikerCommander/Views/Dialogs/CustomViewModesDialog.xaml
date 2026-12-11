@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="600"
+        x:Class="RikerCommander.Views.Dialogs.CustomViewModesDialog"
+        Width="1100" Height="600" MinWidth="780" MinHeight="440"
+        Title="Custom view modes">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14">
+        <TextBlock Text="Create named column layouts. An optional directory mask applies a mode automatically when either panel navigates to a matching folder."
+                   TextWrapping="Wrap" Margin="0,0,0,10" />
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="2*" Header="Mode name" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="4*" Header="Directory mask (optional)" Binding="{Binding DirectoryMask}" />
+                <DataGridCheckBoxColumn Width="100" Header="Extension" Binding="{Binding ShowExtension}" />
+                <DataGridCheckBoxColumn Width="75" Header="Size" Binding="{Binding ShowSize}" />
+                <DataGridCheckBoxColumn Width="75" Header="Date" Binding="{Binding ShowDate}" />
+                <DataGridCheckBoxColumn Width="95" Header="Comment" Binding="{Binding ShowComment}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+            <Button Content="Add" Command="{Binding AddCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Remove" Command="{Binding RemoveCommand}" />
+            <Button Grid.Column="2" Margin="18,0,0,0" Content="Move up" Command="{Binding MoveUpCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Move down" Command="{Binding MoveDownCommand}" />
+            <Button Grid.Column="4" Margin="18,0,0,0" Content="Choose folder…" Command="{Binding BrowseDirectoryCommand}" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock VerticalAlignment="Center" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Grid.Column="2" Classes="dialogButton transparentDialogButton"
+                    Content="Save" Command="{Binding SaveCommand}" />
+            <Button Grid.Column="3" Classes="dialogButton" Content="Save and apply" IsDefault="True"
+                    Command="{Binding ApplyCommand}" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        xmlns:properties="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs.Properties;assembly=RikerCommander.ViewModels"
+        xmlns:controls="clr-namespace:RikerCommander.Views.Main.Controls"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="RikerCommander.Views.Dialogs.DirectoryInformationDialog"
+        Width="700" Height="400"
+        Title="{x:Static p:Resources.DirectoryInformationTitle}">
+
+    <Design.DataContext>
+        <properties:DirectoryInformationDialogViewModel />
+    </Design.DataContext>
+
+    <Border Padding="20">
+        <TabControl Classes="propertiesDialogTabControl">
+            <TabItem Header="{x:Static p:Resources.General}">
+                <controls:MainNodeInfoTabView DataContext="{Binding MainNodeInfoTabViewModel}" />
+            </TabItem>
+        </TabControl>
+    </Border>
+</Window>

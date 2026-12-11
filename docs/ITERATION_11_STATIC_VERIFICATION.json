@@ -1,0 +1,17 @@
+{
+  "files": 895,
+  "csharp_files": 733,
+  "project_files": 34,
+  "xml_files_parsed": 117,
+  "xml_errors": [],
+  "missing_project_references": [],
+  "missing_solution_projects": [],
+  "delimiter_balance_errors": [],
+  "compilation": "not run: .NET SDK unavailable; official download endpoints returned HTTP 403",
+  "automated_tests": "not run: compilation unavailable",
+  "version_checks": {
+    "Directory.Build.props": true,
+    "RikerCommander.csproj": true,
+    "release notes": true
+  }
+}

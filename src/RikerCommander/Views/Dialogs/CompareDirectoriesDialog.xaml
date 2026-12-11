@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        x:Class="RikerCommander.Views.Dialogs.CompareDirectoriesDialog"
+        Width="540" Height="290"
+        Title="Compare Directories">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="16">
+        <TextBlock Text="Mark files that differ between the two pane listings."
+                   FontWeight="Bold" TextWrapping="Wrap" />
+        <CheckBox Grid.Row="1" Margin="0,12,0,0"
+                  Content="Compare exact file sizes (in bytes) as well as filenames"
+                  IsChecked="{Binding CompareFileSizes}" />
+        <CheckBox Grid.Row="2" Content="Case-sensitive filenames"
+                  IsChecked="{Binding CaseSensitiveNames}" />
+        <TextBlock Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Text="Missing files and files with different sizes are marked in both panes, replacing previous marks. Uncheck file sizes to compare names only. Dates and file contents are ignored; folders and the parent entry are excluded. Only listed files are compared." />
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom">
+            <Button Classes="dialogButton transparentDialogButton" IsCancel="True"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Classes="dialogButton" Content="Compare" IsDefault="True"
+                    Command="{Binding CompareCommand}" />
+        </StackPanel>
+    </Grid>
+</Window>

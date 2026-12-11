@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\src\RikerCommander.Services\RikerCommander.Services.csproj" />
+      <ProjectReference Include="..\RikerCommander.Tests.Shared\RikerCommander.Tests.Shared.csproj" />
+    </ItemGroup>
+
+</Project>

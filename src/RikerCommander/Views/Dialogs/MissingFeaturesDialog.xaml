@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RikerCommander.Views.Dialogs.MissingFeaturesDialog"
+        Width="700" Height="490" Title="Not yet implemented">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <TextBlock Text="{Binding Scope}" TextWrapping="Wrap" Margin="0,0,0,12" />
+        <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Features}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <Button Grid.Row="2" Content="Close" Command="{Binding CloseCommand}"
+                HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Margin="0,12,0,0" />
+    </Grid>
+</Window>

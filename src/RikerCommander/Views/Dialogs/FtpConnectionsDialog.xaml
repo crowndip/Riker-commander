@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        mc:Ignorable="d" d:DesignWidth="1120" d:DesignHeight="560"
+        x:Class="RikerCommander.Views.Dialogs.FtpConnectionsDialog"
+        Width="1120" Height="560" MinWidth="820" MinHeight="420"
+        Title="FTP connections">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14">
+        <StackPanel>
+            <TextBlock Text="FTP connections" FontSize="18" FontWeight="Bold" />
+            <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"
+                       Text="Create and edit named FTP, explicit-FTPS, or SFTP profiles. User names and pinned SFTP host-key fingerprints may be saved; passwords are requested for each session and are never written to disk." />
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="2*" Header="Session name" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="4*" Header="Server URL" Binding="{Binding UriText}" />
+                <DataGridTextColumn Width="2*" Header="User name (optional)" Binding="{Binding UserName}" />
+                <DataGridTextColumn Width="3*" Header="SFTP host key (SHA256:...)" Binding="{Binding HostKeyFingerprint}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,*">
+            <Button Content="New connection" Command="{Binding AddCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Duplicate" Command="{Binding DuplicateCommand}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="Delete" Command="{Binding RemoveCommand}" />
+            <TextBlock Grid.Column="3" Margin="16,0,0,0" VerticalAlignment="Center"
+                       Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0" ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock VerticalAlignment="Center" Opacity="0.75" Text="{Binding ConfigurationHint}" />
+            <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
+                    Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
+            <Button Grid.Column="2" Classes="dialogButton transparentDialogButton"
+                    Content="Save" Command="{Binding SaveCommand}" />
+            <Button Grid.Column="3" Classes="dialogButton" Content="Connect" IsDefault="True"
+                    IsVisible="{Binding ConnectMode}" Command="{Binding ConnectCommand}" />
+        </Grid>
+    </Grid>
+</Window>

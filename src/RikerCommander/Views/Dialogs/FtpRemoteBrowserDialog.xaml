@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="640"
+        x:Class="RikerCommander.Views.Dialogs.FtpRemoteBrowserDialog"
+        Width="980" Height="640" MinWidth="720" MinHeight="440"
+        Title="FTP / FTPS / SFTP remote files">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="14">
+        <TextBlock Text="Managed FTP / explicit-FTPS / SFTP browser" FontSize="18" FontWeight="Bold" />
+        <Grid Grid.Row="1" Margin="0,8,0,10" ColumnDefinitions="Auto,*,Auto">
+            <Button Content="[..] Parent" Command="{Binding ParentCommand}" />
+            <TextBox Grid.Column="1" Margin="8,0" Text="{Binding CurrentLocation}" IsReadOnly="True" />
+            <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshCommand}" />
+        </Grid>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All"
+                  IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="4*" Header="Name" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="110" Header="Type" Binding="{Binding Kind}" />
+                <DataGridTextColumn Width="130" Header="Size" Binding="{Binding DisplaySize}" />
+                <DataGridTextColumn Width="190" Header="Modified" Binding="{Binding DisplayModified}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,*">
+            <Button Content="Open directory" Command="{Binding OpenCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Download selected" Command="{Binding DownloadCommand}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="{Binding HiddenFilesButtonText}"
+                    Command="{Binding ToggleHiddenFilesCommand}" />
+            <TextBlock Grid.Column="3" Margin="16,0,0,0" VerticalAlignment="Center"
+                       Text="{Binding DestinationHint}" TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <Grid Grid.Row="4" Margin="0,12,0,0" ColumnDefinitions="Auto,*,Auto">
+            <ProgressBar Width="120" Height="4" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                         VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center"
+                       Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+            <Button Grid.Column="2" Classes="dialogButton" Content="Close browser" IsDefault="True"
+                    Command="{Binding CloseBrowserCommand}" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,6 @@
+namespace RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
+
+public interface ISuggestedPathViewModel
+{
+    string FullPath { get; }
+}

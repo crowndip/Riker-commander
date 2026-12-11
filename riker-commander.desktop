@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Name=Riker Commander
+GenericName=Riker Commander
+Comment=Cross-platform twin-panel file manager inspired by Total Commander
+Categories=Utility;FileTools;FileManager;
+Exec=riker-commander
+Icon=riker-commander
+Terminal=false
+MimeType=inode/directory;
+Type=Application
+

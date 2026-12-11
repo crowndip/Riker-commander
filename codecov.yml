@@ -1,0 +1,36 @@
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 3%
+    patch: off
+  notify:
+    gitter:
+      default:
+        url: "https://webhooks.gitter.im/e/00d5f9c4fa5d8b7f29f3"
+        threshold: 0%
+ignore:
+  - "tests/**/*"
+  - "src/RikerCommander/**/*"
+  - "src/RikerCommander/*"
+  - "src/RikerCommander.Avalonia/**/*"
+  - "src/RikerCommander.WindowsInstaller/**/*"
+  - "src/RikerCommander.DataAccess.Models/*"
+  - "src/RikerCommander.ViewModels/Configuration/*"
+  - "src/RikerCommander.ViewModels.Windows/WinApi/*"
+  - "src/RikerCommander.Services.Abstractions/**/*"
+  - "src/RikerCommander.DataAccess.LiteDb/**/*"
+  - "src/RikerCommander.DataAccess.LiteDb/*"
+  - "src/RikerCommander.DataAccess/**/*"
+  - "src/RikerCommander.Services.FileSystemWatcher/Configuration/*"
+  - "src/RikerCommander.Operations/Models/*"
+  - "src/RikerCommander.Services.Environment/**/*"
+  - "src/RikerCommander.Services.Archives/Implementations/*"
+  - "src/RikerCommander.ViewModels/Factories/Implementations/BitmapFactory.cs"
+  - "src/RikerCommander.Services.FileSystemWatcher/Implementations/FileSystemWatcherFactory.cs"
+  - "src/RikerCommander.Services.FileSystemWatcher/Implementations/FileSystemWatcherAdapter.cs"
+  - "src/RikerCommander.Services.Windows/WinApi/*"
+  - "src/RikerCommander.Services.Mac/Configuration/*"
+  - "src/RikerCommander.Services.Linux/Configuration/*"
+  - "src/RikerCommander.Services/Configuration/*"

@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:p="clr-namespace:RikerCommander.Properties"
+             xmlns:menu="clr-namespace:RikerCommander.ViewModels.Implementations.Menu;assembly=RikerCommander.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="RikerCommander.Views.Main.MenuView">
+
+    <DockPanel Name="MenuDockPanel">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top">
+            <MenuItem Header="{x:Static p:Resources.FileHeader}">
+                <MenuItem Header="Change Attributes…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ChangeAttributes}" />
+                <MenuItem Header="Properties… (Alt+Enter)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowProperties}" />
+                <MenuItem Header="Associate With…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.AssociateWindows}" />
+                <MenuItem Header="Associate With (Riker Commander only)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.OpenWith}" />
+                <MenuItem Header="Internal Associations (Riker Commander only)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureInternalAssociations}" />
+                <MenuItem Header="Calculate Occupied Space… (Ctrl+L)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CalculateOccupiedSpace}" />
+                <MenuItem Header="Show Occupied Space (Shift+Alt+Enter)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowOccupiedSpace}" />
+                <MenuItem Header="Search… (Alt+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FindFiles}" />
+                <MenuItem Header="Compare By Content…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CompareContents}" />
+                <MenuItem Header="Compare By Content (internal)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CompareContentsInternal}" />
+                <MenuItem Header="Synchronize Dirs…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SynchronizeDirectories}" />
+                <MenuItem Header="Multi-Rename Tool… (Ctrl+M)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.MultiRename}" />
+                <MenuItem Header="Pack">
+                    <MenuItem Header="Pack… (Alt+F5)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Pack}" />
+                    <MenuItem Header="Unpack Specific Files… (Alt+F9)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Extract}" />
+                    <MenuItem Header="Test Archive(s) (Alt+Shift+F9)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TestArchives}" />
+                    <MenuItem Header="Open Self-Extracting Archive (Ctrl+PgDn)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.OpenSelfExtractingArchive}" />
+                    <MenuItem Header="Configure ZIP Packer…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ArchiveSettings}" />
+                    <MenuItem Header="Configure Other Packers…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ArchiveSettings}" />
+                </MenuItem>
+                <MenuItem Header="Split/Combine">
+                    <MenuItem Header="Split File…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SplitFile}" />
+                    <MenuItem Header="Combine Files…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CombineFiles}" />
+                </MenuItem>
+                <MenuItem Header="Encode/Decode">
+                    <MenuItem Header="Encode File (MIME,UUE,XXE)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EncodeFile}" />
+                    <MenuItem Header="Decode File (MIME,UUE,XXE,BinHex)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DecodeFile}" />
+                </MenuItem>
+                <MenuItem Header="Checksums">
+                    <MenuItem Header="Create Checksum File(s) (CRC32, MD5, SHA)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CreateChecksums}" />
+                    <MenuItem Header="Verify Checksums (from checksum files)…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.VerifyChecksums}" />
+                </MenuItem>
+                <MenuItem Header="Print">
+                    <MenuItem Header="Print Directory Listing…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.PrintDirectory}" />
+                    <MenuItem Header="Print Directory Listing With Subdirectories…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.PrintDirectoryRecursive}" />
+                    <MenuItem Header="Print File… (Ctrl+F9)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.PrintFile}" />
+                </MenuItem>
+                <MenuItem Header="Copy Names">
+                    <MenuItem Header="Copy File Name To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyName}" />
+                    <MenuItem Header="Copy Path And File Name To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyFullPath}" />
+                    <MenuItem Header="Copy Network Path And File Name To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyNetworkPath}" />
+                    <MenuItem Header="Copy File Name And All Columns To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyNameColumns}" />
+                    <MenuItem Header="Copy Path, File Name And All Columns To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyFullPathColumns}" />
+                    <MenuItem Header="Copy Network Path, File Name And All Columns To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyNetworkPathColumns}" />
+                    <MenuItem Header="Save File Name And All Columns To File…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SaveNameColumns}" />
+                    <MenuItem Header="Copy Source Path To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopySourcePath}" />
+                    <MenuItem Header="Copy Target Path To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyTargetPath}" />
+                </MenuItem>
+                <MenuItem Header="Basic File Operations">
+                    <MenuItem Header="View… (F3)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.View}" />
+                    <MenuItem Header="View (without plugins)… (Shift+Alt+F3)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.View}" />
+                    <MenuItem Header="Edit… (F4)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Edit}" />
+                    <MenuItem Header="Copy… (F5)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Copy}" />
+                    <MenuItem Header="Copy (in same panel)… (Shift+F5)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopySamePanel}" />
+                    <MenuItem Header="Rename/Move… (F6)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Move}" />
+                    <MenuItem Header="Rename In Place (Shift+F6)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.RenameInline}" />
+                    <MenuItem Header="New Directory… (F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NewDirectory}" />
+                    <MenuItem Header="Delete… (F8 / Delete)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Delete}" />
+                    <MenuItem Header="Copy To Clipboard (Ctrl+C)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyClipboard}" />
+                    <MenuItem Header="Cut To Clipboard (Ctrl+X)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CutClipboard}" />
+                    <MenuItem Header="Paste From Clipboard (Ctrl+V)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.PasteClipboard}" />
+                </MenuItem>
+                <MenuItem Header="{x:Static p:Resources.ExitHeader}" Command="{Binding ExitCommand}" />
+            </MenuItem>
+
+            <MenuItem Header="Mark">
+                <MenuItem Header="Select Group… (Num +)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectGroup}" />
+                <MenuItem Header="Unselect Group… (Num -)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnselectGroup}" />
+                <MenuItem Header="Select All (Ctrl+A)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectAll}" />
+                <MenuItem Header="Unselect All" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnselectAll}" />
+                <MenuItem Header="Invert Selection (Num *)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.InvertSelection}" />
+                <MenuItem Header="Select All With Same Extension" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectByExtension}" />
+                <MenuItem Header="Save Selection" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SaveSelection}" />
+                <MenuItem Header="Restore Selection" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.RestoreSelection}" />
+                <MenuItem Header="Save Selection To File…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SaveSelectionToFile}" />
+                <MenuItem Header="Load Selection From File…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.LoadSelectionFromFile}" />
+                <MenuItem Header="Copy Selected Names To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopySelectedNames}" />
+                <MenuItem Header="Copy Names With Path To Clipboard" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyFullPath}" />
+                <MenuItem Header="Copy To Clipboard With All Details" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyNameColumns}" />
+                <MenuItem Header="Copy To Clipboard With Path+Details" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CopyFullPathColumns}" />
+                <MenuItem Header="Compare Directories" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CompareDirectories}" />
+                <MenuItem Header="Mark Newer, Hide Same Files" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.MarkNewerDifferent}" />
+            </MenuItem>
+
+            <MenuItem Header="Commands">
+                <MenuItem Header="CD Tree… (Alt+F10)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DirectoryTree}" />
+                <MenuItem Header="Search… (Alt+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FindFiles}" />
+                <MenuItem Header="Search In Separate Process… (Alt+Shift+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SearchSeparateProcess}" />
+                <MenuItem Header="System Information…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SystemInformation}" />
+                <MenuItem Header="Volume Label…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.VolumeInformation}" />
+                <MenuItem Header="Open Command Prompt Window" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.OpenTerminal}" />
+                <MenuItem Header="Branch View (With Subdirs) (Ctrl+B)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.BranchView}" />
+                <MenuItem Header="Open Desktop Folder" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.OpenDesktopFolder}" />
+                <MenuItem Header="Background Transfer Manager…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.BackgroundTransferManager}" />
+                <MenuItem Header="Directory History">
+                    <MenuItem Header="Go Back" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoBack}" />
+                    <MenuItem Header="Go Forward" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoForward}" />
+                </MenuItem>
+                <MenuItem Header="Go To Parent Directory" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoParent}" />
+                <MenuItem Header="Go To Root Directory" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoRoot}" />
+                <MenuItem Header="Source&lt;-&gt;Target (Ctrl+U)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SwapPanels}" />
+                <MenuItem Header="Target=Source (Alt+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EqualizePanels}" />
+                <MenuItem Header="Synchronize Dirs…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SynchronizeDirectories}" />
+                <MenuItem Header="Directory Hotlist (Ctrl+D)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DirectoryHotlist}" />
+                <MenuItem Header="Compare Directories" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CompareDirectories}" />
+                <MenuItem Header="Edit Comments" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EditComments}" />
+            </MenuItem>
+
+            <MenuItem Header="Net">
+                <MenuItem Header="Network Connections…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NetworkConnections}" />
+                <MenuItem Header="Disconnect Network Drives…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnmapNetworkDrive}" />
+                <MenuItem Header="Share Current Directory…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShareDirectory}" />
+                <MenuItem Header="Unshare Directory…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnshareDirectory}" />
+                <MenuItem Header="Show Admin Shares" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowAdminShares}" />
+                <Separator />
+                <MenuItem Header="FTP Connect… (Ctrl+F)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConnectFtp}" />
+                <MenuItem Header="FTP New Connection… (Ctrl+N)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NewFtpConnection}" />
+                <MenuItem Header="FTP Disconnect (Ctrl+Shift+F)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DisconnectFtp}" />
+                <MenuItem Header="FTP Show Hidden Files" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ToggleFtpHiddenFiles}" />
+                <MenuItem Header="FTP Download From List…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FtpDownloadFromList}" />
+                <MenuItem Header="PORT Connection To Other PC…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.PortConnection}" />
+                <Separator />
+                <MenuItem Header="Connect Network Drive…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.MapNetworkDrive}" />
+                <MenuItem Header="Send Files By E-mail…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SendEmail}" />
+            </MenuItem>
+
+            <MenuItem Header="Show">
+                <MenuItem Header="Brief (Ctrl+F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.BriefView}" />
+                <MenuItem Header="Full (Ctrl+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FullView}" />
+                <MenuItem Header="Comments (Ctrl+Shift+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CommentsView}" />
+                <MenuItem Header="Tree (Ctrl+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
+                <MenuItem Header="Separate Tree (Ctrl+Shift+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
+                <MenuItem Header="Quick View Panel (Ctrl+Q)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.QuickView}" />
+                <MenuItem Header="Thumbnail View (Ctrl+Shift+F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
+                <MenuItem Header="New Folder Tab (Ctrl+T)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NewFolderTab}" />
+                <MenuItem Header="Vertical Arrangement" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.VerticalArrangement}" />
+                <MenuItem Header="Custom Columns Mode" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CustomColumns}" />
+                <MenuItem Header="Custom View Modes" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CustomViewModes}" />
+                <MenuItem Header="All Files (Ctrl+F10)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowAllFiles}" />
+                <MenuItem Header="Programs (Ctrl+F11)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowPrograms}" />
+                <MenuItem Header="*v5*" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowV5Preset}" />
+                <MenuItem Header="Custom… (Ctrl+F12)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CustomFilter}" />
+                <MenuItem Header="Only Selected Files" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowSelectedFilesOnly}" />
+                <MenuItem Header="Name (Ctrl+F3)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortName}" />
+                <MenuItem Header="Extension (Ctrl+F4)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortExtension}" />
+                <MenuItem Header="Size (Ctrl+F6)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortSize}" />
+                <MenuItem Header="Time (Ctrl+F5)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortDate}" />
+                <MenuItem Header="Unsorted (Ctrl+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortUnsorted}" />
+                <MenuItem Header="Reversed Order" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ReverseSort}" />
+                <MenuItem Header="Reread Source (Ctrl+R)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Refresh}" />
+            </MenuItem>
+
+            <MenuItem Header="{x:Static p:Resources.ConfigurationHeader}">
+                <MenuItem Header="Options…" Command="{Binding OpenSettingsCommand}" />
+                <MenuItem Header="Button Bar…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureButtonBar}" />
+                <MenuItem Header="Change Main Menu…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureMainMenu}" />
+                <MenuItem Header="Edit Settings Files Directly" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EditSettingsFiles}" />
+                <MenuItem Header="Save Position" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SavePosition}" />
+                <MenuItem Header="Save Settings" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SaveSettings}" />
+                <MenuItem Header="Layout / Display Options" Command="{Binding OpenSettingsCommand}" />
+                <MenuItem Header="Configure Hotkeys" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureHotkeys}" />
+                <MenuItem Header="Configure Plugins" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigurePlugins}" />
+                <MenuItem Header="{x:Static p:Resources.SettingsHeader}" Command="{Binding OpenSettingsCommand}" />
+            </MenuItem>
+
+            <MenuItem Header="Start">
+                <MenuItem Header="User Commands" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.RunUserCommand}" />
+                <MenuItem Header="Edit Start Menu…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EditStartMenu}" />
+                <MenuItem Header="Change Start Menu…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ChangeStartMenu}" />
+            </MenuItem>
+
+            <MenuItem Header="{x:Static p:Resources.HelpHeader}">
+                <MenuItem Header="Contents / Help (F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Help}" />
+                <MenuItem Header="Keyboard Shortcuts" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.KeyboardShortcuts}" />
+                <MenuItem Header="{x:Static p:Resources.AboutHeader}" Command="{Binding AboutCommand}" />
+                <MenuItem Header="Registration / License Information" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.License}" />
+                <MenuItem Header="Not yet implemented" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NotYetImplemented}" />
+            </MenuItem>
+        </Menu>
+    </DockPanel>
+</UserControl>

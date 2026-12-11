@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.Services.AllPlatforms\RikerCommander.Services.AllPlatforms.csproj" />
+      <ProjectReference Include="..\RikerCommander.Services.Environment\RikerCommander.Services.Environment.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RikerCommander.Views.Main.ArchivePanelView"
+             Loaded="OnLoaded">
+    <Grid Classes="defaultBackgroundColorGrid" RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,1">
+            <Button Classes="iconButton" Content="[..]" Command="{Binding ParentCommand}"
+                    ToolTip.Tip="Parent folder (Backspace); leave archive at its root" />
+            <TextBox Grid.Column="1" Classes="directoryTextBox" IsReadOnly="True"
+                     Text="{Binding DisplayPath}" ToolTip.Tip="{Binding DisplayPath}" />
+            <Button Grid.Column="2" Classes="iconButton" Content="Close archive"
+                    Command="{Binding CloseCommand}" />
+        </Grid>
+        <DataGrid x:Name="ArchiveDataGrid" Grid.Row="1" ItemsSource="{Binding Entries}"
+                  SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  RowHeight="24" GridLinesVisibility="None" HeadersVisibility="Column"
+                  CanUserReorderColumns="False" CanUserResizeColumns="True"
+                  DoubleTapped="OnDoubleTapped" CellPointerPressed="OnCellPointerPressed">
+            <DataGrid.Styles>
+                <Style Selector="DataGridRow">
+                    <Setter Property="Opacity" Value="1" />
+                </Style>
+                <Style Selector="DataGridRow:selected DataGridCell">
+                    <Setter Property="Background" Value="{DynamicResource HighlightBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource HighlightForegroundBrush}" />
+                </Style>
+            </DataGrid.Styles>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Size" Binding="{Binding FormattedSize}" Width="120" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <ProgressBar Grid.Row="1" Height="3" VerticalAlignment="Top"
+                     IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="4,1">
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource MainWindowForegroundBrush}" />
+            <Button Grid.Column="1" Classes="iconButton" Content="Refresh" Command="{Binding RefreshCommand}"
+                    IsEnabled="{Binding !IsLoading}" />
+            <Button Grid.Column="2" Classes="iconButton" Content="Extract selected [F5]"
+                    Command="{Binding ExtractCommand}" IsEnabled="{Binding !IsLoading}" />
+        </Grid>
+    </Grid>
+</UserControl>

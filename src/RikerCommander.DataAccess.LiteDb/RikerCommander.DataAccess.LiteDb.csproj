@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <PackageReference Include="LiteDB" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\RikerCommander.DataAccess\RikerCommander.DataAccess.csproj" />
+    </ItemGroup>
+
+</Project>

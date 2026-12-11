@@ -1,0 +1,96 @@
+# Riker Commander
+
+**Riker Commander** is a cross-platform, dual-panel file manager for Windows, Linux, and macOS. Its menu structure, keyboard-first workflows, selection tools, archive operations, directory comparison, and panel behavior intentionally follow the familiar Total Commander model while retaining a portable C#/.NET implementation.
+
+## Build requirements
+
+- .NET SDK 10.0.100 or a compatible .NET 10 feature band
+- Avalonia 12.2.1 core/desktop/headless/Fluent packages; the separately released DataGrid package is 12.1.2 (compatible with Avalonia >= 12.1.0)
+- Network access to restore NuGet packages on the first build
+- Platform-native tools are optional for printing, network-drive management, and packaging
+
+## First build
+
+```bash
+dotnet restore RikerCommander.sln
+dotnet build RikerCommander.sln --configuration Release --no-restore
+dotnet test RikerCommander.sln --configuration Release --no-build
+```
+
+Run the desktop application:
+
+```bash
+dotnet run --project src/RikerCommander/RikerCommander.csproj --framework net10.0
+```
+
+The produced executable is `riker-commander` (`riker-commander.exe` on Windows).
+
+## File panels and compact controls
+
+- Left-click a file name or another cell to select the row; selected rows use a full-row, theme-aware highlight.
+- Ctrl-click toggles individual selections; Shift-click selects a range. A subsequent single click on a selected name starts inline rename; double-click opens the item.
+- Menus and configured buttons share the first toolbar row. Drives, favourites, and quick actions share the second, with scrolling for overflowing drive shortcuts.
+- Compact navigation, tabs, and bottom action buttons leave most of the window for file listings without hiding commands or reducing file-list text size.
+- **Mark > Compare Directories** asks how to compare, then replaces marks in both panes with missing or different files without creating a report. By default, equality means the same filename (case-insensitive) and exact byte size; choose filename-only or case-sensitive comparison in the dialog. Dates and contents are ignored. Only files in the current listings are compared, not folders or the parent entry. Marks remain when switching panes; Cancel leaves existing marks unchanged.
+- The outlined cursor is independent of marks: arrows/Home/End/Page keys move it without replacing marks; Insert toggles a mark and advances, Space toggles without advancing, and Shift+navigation extends or shrinks a range. Refresh preserves the cursor and surviving visible marks by path. With no marks, file actions use the cursor, never `[..]`. Quick View follows the cursor. Invert Selection changes files only; Shift+Num* includes folders.
+- Group selection and custom filtering share include/exclude masks, for example `*.txt;*.log|temp*;secret*`. Group selection also offers directory inclusion and case sensitivity. Plain compact-search text retains substring matching; regex mode remains available. Saved-selection loading updates visible marks; Restore Selection recovers marks before the last bulk selection action. Mark Newer filters and marks missing/newer files or equal-time size differences without a report; Show > All Files restores the listing.
+- **F4 / Edit** uses the executable configured in **Settings > Editor**, independently of normal Open/file associations. Enter an executable path or command name only, without arguments or quotes. Blank uses Notepad on Windows; other platforms require configuration. Each selected file is passed separately as one argument; folders are ignored.
+- **F5 / Copy**, **F6 / Move/Rename** and **Shift+F5 / Copy in same panel** share one destination/Browse/name-mask dialog and queued transfers. F5/F6 default to the opposite directory; Shift+F5 defaults to the source directory. Rename one item explicitly or use wildcard name/extension masks for multiple items. Missing destination folders are created only after confirmation; case-only F6 renames use a dedicated in-place temporary-name/rollback path, not copy/delete. Folders include their contents and empty subfolders. Menus, bottom buttons and row context menus share the same workflow.
+- Cancel leaves files untouched. Sources and destinations remain captured if panes switch while a dialog is open. Invalid/self/descendant/duplicate destinations and unsafe link aliases are rejected. Queued conflicts follow the chosen policy instead of silently overwriting; skipped or failed moves retain their sources. Full TC transfer options and cross-provider parity are not claimed.
+- **Cut / Copy / Paste** uses platform clipboard files. On Windows, Preferred DropEffect communicates move versus copy, including incoming external cut payloads; a successful cut clears only the unchanged payload. Missing sources, unsafe destinations and provider-incompatible actions fail explicitly. Native Explorer round-trip acceptance remains manual; automated tests use an isolated headless clipboard.
+- **Alt+F7 / Search**, the search toolbar button and menu open a dedicated advanced-search dialog: include/exclude name masks, streamed text matching, size/date/attribute criteria, and read-only ZIP/7z search. Results support viewing, going to the source folder and showing matching local files in the original pane. Cancellation, skipped entries and scan limits are explicit. Default limits are 10,000 hits, 512 MiB content per local file, 64 MiB per archive entry, 2 GiB per archive and 100,000 archive entries; archive viewing is capped at 32 MiB. UTF-8 and UTF-16/32 text are supported; nested archives, legacy encodings and plugin search remain limitations.
+- Network-path exports resolve Windows mapped drives to UNC. All-columns exports include enabled provider columns, calculated directory sizes and empty cells.
+- **Configuration > Save Position** persists normal window bounds and maximized state. Startup restores the newest valid saved geometry and keeps it within an available monitor's working area.
+- Supported remote menu/basic-button actions dispatch to the remote pane. Unsupported local actions are rejected explicitly rather than operating on hidden local files; local-to-remote transfers still use the remote pane's upload controls.
+- Double-click a ZIP or 7z archive, or select it and press Enter, to browse its contents in the same pane without extracting it. Open archive folders with Enter or double-click; `[..]`/Backspace goes up and returns to the local folder from the archive root. Escape or Close archive also returns immediately.
+- Archive browsing is intentionally read-only; add/modify/delete and pack-back are out of current scope. Select an entry and press F5 (Copy) to extract that file or folder into a destination you confirm (default: the other pane); existing items are never overwritten. Press F3 to view a file in the archive (up to 32 MiB, via a temporary read-only copy that is deleted afterwards). Local file-operation toolbars and shortcuts are disabled while the archive pane is active; Tab switches panes and Ctrl+Tab switches tabs. Transfer progress remains available. Use Open With on a local archive for an external application. Existing remote features are retained, but remote-transfer enhancements are deferred.
+- **Help > Not yet implemented** opens a high-level list of remaining features inside Riker Commander, replacing the former Total Commander website link.
+
+## Product identity
+
+Version 0.7.0 retains the complete **Riker Commander** identity and hosts managed FTP/FTPS/SFTP and direct-peer sessions in either primary file-panel position:
+
+- `RikerCommander.*` namespaces, projects, assemblies, and test projects;
+- `RikerCommander.sln` solution and updated project references;
+- `riker-commander` executable and Linux desktop identity;
+- Riker Commander window title, About dialog, localized resource values, logs, database, configuration storage, temporary-file prefixes, and deployment assets;
+- new RC two-panel application icon in PNG, ICO, and ICNS formats;
+- light theme selected by default to remain visually close to the supplied Total Commander reference.
+- Windows mapped-resource, Linux network-mount and macOS network-volume discovery, with connect/disconnect/refresh/browse workflows and OS-owned authentication;
+- ordered external Quick View providers with no-shell argument isolation, cancellation, execution/output limits, and inline failure reporting;
+- built-in, non-extracting text preview for modern Microsoft Office and OpenDocument packages.
+- ordered external thumbnail providers for PDF, video, document and organization-specific formats, with no-shell execution and bounded binary output;
+- a 128-entry/64 MiB LRU encoded-thumbnail cache invalidated by source size and modification time.
+- up to four ordered `content` provider columns with Total Commander-style masks, cancellation, process/output limits, and metadata-aware caching.
+- credential-free FTP/FTPS profiles with optional user names and a password-masked, session-only credential prompt;
+- authenticated relative and absolute FTP/FTPS list downloads with exact-origin credential isolation and transactional temporary files.
+- visual create/edit/duplicate/delete management for credential-free FTP/FTPS/SFTP profiles with atomic persistence;
+- managed FTP/explicit-FTPS directory listing, navigation, hidden-file filtering, metadata and collision-safe selected-file downloads to the active local panel.
+- managed SFTP directory browsing and list downloads with mandatory pinned SHA-256 host-key verification and session-only passwords.
+- in-place FTP/FTPS/SFTP panel navigation with live main-menu hidden-file changes, opposite-panel download targeting, collision-safe upload, remote create-directory/rename/delete controls, refresh, parent navigation and explicit disconnect.
+- a Total Commander-style **PORT Connection To Other PC** server/client dialog backed by a sandboxed, authenticated TCP peer protocol for current systems;
+- session-only one-time access codes, traversal/reparse-point protection, bounded messages and operations, remote metadata/navigation, F5 download, and tested upload/rename/delete/directory primitives.
+
+All 138 main-menu leaves are command-bound. Historical screenshot trackers record 83 usable actions; these counts do not establish full Total Commander compatibility. The compatibility tracker records scoped ratings, delivered batches, remaining differences and targeted validation. The latest local-workflow batch adds clipboard move intent, shared queued transfers, independent cursor/marks, include/exclude filtering, advanced search and the in-app backlog. Full Total Commander option, plugin and provider parity is not claimed; side-by-side and native integration acceptance remain outstanding. See:
+
+- [`docs/TOTAL_COMMANDER_COMPATIBILITY_TRACKER.md`](docs/TOTAL_COMMANDER_COMPATIBILITY_TRACKER.md) - per-item ratings, evidence, remaining gaps and suggested priorities
+- [`docs/MENU_FEATURE_TRACKER.md`](docs/MENU_FEATURE_TRACKER.md)
+- [`docs/TOTAL_COMMANDER_SCREENSHOT_GAP_TRACKER.md`](docs/TOTAL_COMMANDER_SCREENSHOT_GAP_TRACKER.md)
+- [`docs/ITERATION_33_RELEASE_NOTES.md`](docs/ITERATION_33_RELEASE_NOTES.md)
+- [`docs/ITERATION_34_RELEASE_NOTES.md`](docs/ITERATION_34_RELEASE_NOTES.md)
+- [`docs/ITERATION_35_RELEASE_NOTES.md`](docs/ITERATION_35_RELEASE_NOTES.md)
+- [`docs/ITERATION_36_RELEASE_NOTES.md`](docs/ITERATION_36_RELEASE_NOTES.md)
+- [`docs/ITERATION_37_RELEASE_NOTES.md`](docs/ITERATION_37_RELEASE_NOTES.md)
+- [`docs/ITERATION_38_RELEASE_NOTES.md`](docs/ITERATION_38_RELEASE_NOTES.md)
+- [`docs/ITERATION_39_RELEASE_NOTES.md`](docs/ITERATION_39_RELEASE_NOTES.md)
+- [`docs/ITERATION_40_RELEASE_NOTES.md`](docs/ITERATION_40_RELEASE_NOTES.md)
+- [`docs/ITERATION_41_RELEASE_NOTES.md`](docs/ITERATION_41_RELEASE_NOTES.md)
+- [`VALIDATION_REPORT.md`](VALIDATION_REPORT.md)
+
+## Packaging
+
+Platform scripts are under [`scripts/`](scripts/). The macOS bundle uses `logo.icns`; Windows and Avalonia use `logo.ico`/`logo.png`; Linux uses `riker-commander.desktop`.
+
+## Licensing and provenance
+
+Riker Commander is a renamed and substantially extended fork of the open-source Camelot file manager. The original project and authors remain acknowledged in [`NOTICE.md`](NOTICE.md). The source remains distributed under [`LICENSE.md`](LICENSE.md).

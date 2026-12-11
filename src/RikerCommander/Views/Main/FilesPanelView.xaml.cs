@@ -31,10 +31,12 @@ public partial class FilesPanelView : UserControl
 
     private const string PasteFromClipboardMenuItemName = "PasteFromClipboard";
     private const int DragAndDropDelay = 300;
+    private const int RenameDelay = 600;
     private const string InactivePaneClass = "inactivePane";
 
     private readonly Timer _timer;
 
+    private global::Avalonia.Threading.DispatcherTimer _renameTimer;
     private bool _isCellPressed;
     private bool _isUpdatingSelection;
     private IFileSystemNodeViewModel _rangeAnchor;
@@ -196,6 +198,7 @@ public partial class FilesPanelView : UserControl
 
     private void OnDataGridDoubleTapped(object sender, RoutedEventArgs args)
     {
+        CancelPendingRename();
         try
         {
             if (args.Source is not IDataContextProvider dataContextProvider)
@@ -222,9 +225,18 @@ public partial class FilesPanelView : UserControl
     private void OnDataGridPreviewKeyDown(object sender, KeyEventArgs args)
     {
         if (args.Source is TextBox || ViewModel.HasArchivePanel) return;
-        if (args.Key == Key.Multiply && args.KeyModifiers == KeyModifiers.Shift)
+        if (args.Key == Key.Multiply &&
+            (args.KeyModifiers == KeyModifiers.None || args.KeyModifiers == KeyModifiers.Shift))
         {
             ViewModel.InvertSelection(true);
+            args.Handled = true;
+            return;
+        }
+        CancelPendingRename();
+        if (args.Key == Key.Escape && args.KeyModifiers == KeyModifiers.None &&
+            ViewModel.SelectedFileSystemNodes.Count > 0)
+        {
+            ViewModel.UnselectAllCommand.Execute(null);
             args.Handled = true;
             return;
         }
@@ -345,6 +357,7 @@ public partial class FilesPanelView : UserControl
 
     private void OnDataGridCellPointerPressed(object sender, DataGridCellPointerPressedEventArgs args)
     {
+        CancelPendingRename();
         _rangeAnchor = null;
         ActivateViewModel();
         var node = args.Cell.DataContext as IFileSystemNodeViewModel;
@@ -386,16 +399,34 @@ public partial class FilesPanelView : UserControl
             if (ViewModel.SelectedFileSystemNodes.Contains(viewModel))
             {
                 args.Handled = true;
-                viewModel.IsEditing = true;
-
-                // focus text box with file/dir name
-                if (textBlock.Parent is Grid parent)
-                {
-                    var textBox = parent.GetVisualDescendants().OfType<TextBox>().Single();
-                    textBox.Focus();
-                }
+                ScheduleRename(viewModel, textBlock);
             }
         }
+    }
+
+    // Rename starts after a delay so a double-click or Enter on a selected item still opens it.
+    private void ScheduleRename(IFileSystemNodeViewModel viewModel, TextBlock textBlock)
+    {
+        CancelPendingRename();
+        var renameTimer = new global::Avalonia.Threading.DispatcherTimer {Interval = TimeSpan.FromMilliseconds(RenameDelay)};
+        _renameTimer = renameTimer;
+        renameTimer.Tick += (_, _) =>
+        {
+            CancelPendingRename();
+            if (!ViewModel.SelectedFileSystemNodes.Contains(viewModel)) return;
+            viewModel.IsEditing = true;
+            if (textBlock.Parent is Grid parent)
+            {
+                parent.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
+            }
+        };
+        renameTimer.Start();
+    }
+
+    private void CancelPendingRename()
+    {
+        _renameTimer?.Stop();
+        _renameTimer = null;
     }
 
     private void OnFullNameTextBoxLostFocus(object sender, RoutedEventArgs args)

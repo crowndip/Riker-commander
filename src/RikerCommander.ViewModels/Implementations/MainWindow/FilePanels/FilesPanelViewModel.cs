@@ -696,6 +696,11 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
             _fileSystemWatchingService.StopWatching(previousCurrentDirectory);
         }
 
+        if (!string.Equals(previousCurrentDirectory, newCurrentDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            ClearSelection();
+        }
+
         await ReloadFilesAsync();
         if (navigationVersion != Volatile.Read(ref _navigationVersion))
         {

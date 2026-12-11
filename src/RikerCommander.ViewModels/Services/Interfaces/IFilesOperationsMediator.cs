@@ -20,6 +20,12 @@ public interface IFilesOperationsMediator
 
     bool IsTransferManagerVisible { get; }
 
+    bool IsSizeTreeEnabled { get; }
+
+    event EventHandler<EventArgs> SizeTreeChanged;
+
+    void ToggleSizeTree();
+
     double ZoomLevel { get; }
 
     FtpRemotePanelViewModel RemotePanelViewModel { get; }

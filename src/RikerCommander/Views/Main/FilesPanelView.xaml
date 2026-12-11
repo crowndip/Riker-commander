@@ -163,6 +163,11 @@
                                       Command="{Binding $parent[views:MainWindow].DataContext.OperationsViewModel.CreateNewFileCommand}" />
                         </MenuItem>
                         <MenuItem Header="{x:Static p:Resources.ShowProperties}" Command="{Binding ShowPropertiesCommand}" />
+                        <Separator Name="ShellContextMenuSeparator" IsVisible="False" />
+                        <MenuItem Name="ShellContextMenu"
+                                  IsVisible="False"
+                                  Header="{x:Static p:Resources.ShowSystemContextMenu}"
+                                  Click="OnShowShellContextMenuClick" />
                     </ContextMenu>
                 </Template>
             </DataGrid.Resources>

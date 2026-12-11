@@ -512,6 +512,12 @@ namespace RikerCommander.Properties {
                 return ResourceManager.GetString("ShowProperties", resourceCulture);
             }
         }
+
+        public static string ShowSystemContextMenu {
+            get {
+                return ResourceManager.GetString("ShowSystemContextMenu", resourceCulture);
+            }
+        }
         
         public static string Size {
             get {

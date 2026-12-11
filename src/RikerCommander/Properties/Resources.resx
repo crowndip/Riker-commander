@@ -351,6 +351,9 @@
   <data name="ShowProperties" xml:space="preserve">
     <value>Show properties</value>
   </data>
+  <data name="ShowSystemContextMenu" xml:space="preserve">
+    <value>Windows context menu…</value>
+  </data>
   <data name="Size" xml:space="preserve">
     <value>Size</value>
   </data>

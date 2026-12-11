@@ -154,6 +154,7 @@ public static class MenuCommandIds
     public const string PortConnection = nameof(PortConnection);
     public const string SeparateTree = nameof(SeparateTree);
     public const string VerticalArrangement = nameof(VerticalArrangement);
+    public const string SizeTree = nameof(SizeTree);
     public const string ZoomIn = nameof(ZoomIn);
     public const string ZoomOut = nameof(ZoomOut);
     public const string ResetZoom = nameof(ResetZoom);

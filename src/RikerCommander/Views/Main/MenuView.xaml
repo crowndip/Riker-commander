@@ -142,6 +142,7 @@
                 <MenuItem Header="Comments (Ctrl+Shift+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CommentsView}" />
                 <MenuItem Header="Tree (Ctrl+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
                 <MenuItem Header="Separate Tree (Ctrl+Shift+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
+                <MenuItem Header="Size Tree (Alt+Shift+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SizeTree}" />
                 <MenuItem Header="Quick View Panel (Ctrl+Q)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.QuickView}" />
                 <MenuItem Header="Thumbnail View (Ctrl+Shift+F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
                 <MenuItem Header="New Folder Tab (Ctrl+T)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.NewFolderTab}" />

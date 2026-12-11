@@ -8,13 +8,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RikerCommander.Avalonia.Interfaces;
 using RikerCommander.DependencyInjection;
 using RikerCommander.Diagnostics;
 using RikerCommander.Extensions;
+using RikerCommander.Native;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Nodes;
 using RikerCommander.Views.Main.Controls;
@@ -30,6 +33,8 @@ public partial class FilesPanelView : UserControl
     private DataGrid FilesDataGrid => this.FindControl<DataGrid>("FilesDataGrid")!;
 
     private const string PasteFromClipboardMenuItemName = "PasteFromClipboard";
+    private const string ShellContextMenuItemName = "ShellContextMenu";
+    private const string ShellContextMenuSeparatorName = "ShellContextMenuSeparator";
     private const int DragAndDropDelay = 300;
     private const int RenameDelay = 600;
     private const string InactivePaneClass = "inactivePane";
@@ -42,6 +47,7 @@ public partial class FilesPanelView : UserControl
     private IFileSystemNodeViewModel _rangeAnchor;
     private HashSet<string> _rangeBasePaths;
     private PointerPressedEventArgs _pointerEventArgs;
+    private bool _shellContextMenuExtendedVerbs;
     private IDataContextProvider _dataContextProvider;
     private IFilesPanelViewModel _subscribedViewModel;
     private IFilesPanelViewModel ViewModel => (IFilesPanelViewModel) DataContext;
@@ -361,6 +367,11 @@ public partial class FilesPanelView : UserControl
         ActivateViewModel();
         var node = args.Cell.DataContext as IFileSystemNodeViewModel;
         ViewModel.FocusedNode = node;
+        if (args.PointerPressedEventArgs.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            _shellContextMenuExtendedVerbs = args.PointerPressedEventArgs.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        }
+
         if (args.PointerPressedEventArgs.GetCurrentPoint(this).Properties.IsRightButtonPressed
             && node is not null and not IDirectoryViewModel {IsParentDirectory: true}
             && !ViewModel.SelectedFileSystemNodes.Contains(node))
@@ -597,11 +608,68 @@ public partial class FilesPanelView : UserControl
     {
         var item = menu
             .Items
-            .Cast<MenuItem>()
+            .OfType<MenuItem>()
             .SingleOrDefault(i => i.Name == PasteFromClipboardMenuItemName);
         if (item is not null)
         {
             item.IsVisible = await ViewModel.ClipboardOperationsViewModel.CanPasteAsync();
         }
+
+        foreach (var shellItem in menu.Items.OfType<Control>()
+                     .Where(i => i.Name is ShellContextMenuItemName or ShellContextMenuSeparatorName))
+        {
+            shellItem.IsVisible = OperatingSystem.IsWindows();
+        }
+    }
+
+    private void OnShowShellContextMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (!OperatingSystem.IsWindows() || sender is not MenuItem menuItem)
+        {
+            return;
+        }
+
+        var paths = GetShellContextMenuPaths(menuItem.DataContext as IFileSystemNodeViewModel);
+        var handle = TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        var contextMenu = menuItem.FindLogicalAncestorOfType<ContextMenu>();
+        var position = contextMenu?.PointToScreen(new Point(0, 0)) ?? menuItem.PointToScreen(new Point(0, 0));
+        var extendedVerbs = _shellContextMenuExtendedVerbs;
+        if (paths.Count == 0 || handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // Let the Avalonia menu close before the native menu starts its own modal loop.
+        Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    WindowsShellContextMenu.Show(handle, paths, position.X, position.Y, extendedVerbs);
+                }
+            }
+            catch (Exception exception) when (UiExceptionGuard.Handle(exception, "Showing the Windows context menu"))
+            {
+            }
+        });
+    }
+
+    private IReadOnlyList<string> GetShellContextMenuPaths(IFileSystemNodeViewModel node)
+    {
+        if (node is IDirectoryViewModel {IsParentDirectory: true})
+        {
+            return string.IsNullOrEmpty(ViewModel.CurrentDirectory) ? [] : [ViewModel.CurrentDirectory];
+        }
+
+        if (node is not null && ViewModel.SelectedFileSystemNodes.Contains(node))
+        {
+            return ViewModel.SelectedFileSystemNodes
+                .Where(n => n is not IDirectoryViewModel {IsParentDirectory: true})
+                .Select(n => n.FullPath)
+                .ToArray();
+        }
+
+        return node is null ? [] : [node.FullPath];
     }
 }

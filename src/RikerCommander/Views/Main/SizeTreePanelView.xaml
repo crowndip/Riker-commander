@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:sizeTree="clr-namespace:RikerCommander.ViewModels.Implementations.MainWindow.SizeTree;assembly=RikerCommander.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="450"
+             x:Class="RikerCommander.Views.Main.SizeTreePanelView">
+
+    <UserControl.Styles>
+        <Style Selector="ProgressBar.sizeBar">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Width" Value="90" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+        </Style>
+        <Style Selector="TextBlock.filesEntry">
+            <Setter Property="FontStyle" Value="Italic" />
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+        <Style Selector="TextBlock.noAccess">
+            <Setter Property="Foreground" Value="#C0392B" />
+        </Style>
+        <Style Selector="Button.toolbar">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border BorderBrush="{DynamicResource MainWindowForegroundBrush}"
+            BorderThickness="1" Margin="2" Padding="6">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
+                <TextBlock FontWeight="Bold" VerticalAlignment="Center" Text="Size Tree" />
+                <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Opacity="0.8"
+                           Text="{Binding DriveText}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding DriveText}" />
+                <Button Grid.Column="2" Width="30" Height="26" Padding="0"
+                        Content="×" ToolTip.Tip="Close Size Tree (Alt+Shift+F8)"
+                        Command="{Binding CloseCommand}" />
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,4">
+                <TextBox x:Name="RootPathTextBox" Text="{Binding RootPath}" VerticalAlignment="Center"
+                         Watermark="Drive or folder to scan" IsEnabled="{Binding IsIdle}"
+                         KeyDown="OnRootPathKeyDown" />
+                <Button Grid.Column="1" Classes="toolbar" Margin="4,0,0,0" Content="Scan"
+                        ToolTip.Tip="Scan the drive or folder entered on the left"
+                        Command="{Binding ScanCommand}" IsVisible="{Binding IsIdle}" />
+                <Button Grid.Column="2" Classes="toolbar" Margin="4,0,0,0" Content="Stop"
+                        ToolTip.Tip="Stop the running scan"
+                        Command="{Binding StopCommand}" IsVisible="{Binding IsScanning}" />
+            </Grid>
+
+            <WrapPanel Grid.Row="2" Margin="0,0,0,4" IsEnabled="{Binding IsIdle}">
+                <Button Classes="toolbar" Content="Whole drive"
+                        ToolTip.Tip="Scan the whole drive of the active pane"
+                        Command="{Binding ScanDriveCommand}" />
+                <Button Classes="toolbar" Content="Current folder"
+                        ToolTip.Tip="Scan only the folder shown in the active pane"
+                        Command="{Binding ScanCurrentFolderCommand}" />
+                <Button Classes="toolbar" Content="Follow largest"
+                        ToolTip.Tip="Expand the biggest folders step by step to find what uses the most space (L)"
+                        Command="{Binding FollowLargestCommand}" />
+                <Button Classes="toolbar" Content="Rescan folder"
+                        ToolTip.Tip="Measure the selected folder again, e.g. after deleting files (F5)"
+                        Command="{Binding RescanSelectedCommand}" />
+                <Button Classes="toolbar" Content="Collapse all"
+                        Command="{Binding CollapseAllCommand}" />
+            </WrapPanel>
+
+            <ProgressBar Grid.Row="3" Height="3" MinHeight="0" IsIndeterminate="True"
+                         IsVisible="{Binding IsScanning}" Margin="0,0,0,4" />
+
+            <TreeView x:Name="SizeTree" Grid.Row="4"
+                      ItemsSource="{Binding Roots}"
+                      SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                      DoubleTapped="OnTreeDoubleTapped">
+                <TreeView.KeyBindings>
+                    <!-- Override the window-wide F5 (copy) / Ctrl+R (refresh) while the tree has focus. -->
+                    <KeyBinding Gesture="F5" Command="{Binding RescanSelectedCommand}" />
+                    <KeyBinding Gesture="Ctrl+R" Command="{Binding RescanSelectedCommand}" />
+                </TreeView.KeyBindings>
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="MinHeight" Value="22" />
+                        <Setter Property="Padding" Value="0" />
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Show in the other pane (Enter)" Click="OnShowInPaneClick" />
+                        <MenuItem Header="Follow largest (L)" Command="{Binding FollowLargestCommand}" />
+                        <MenuItem Header="Rescan this folder (F5)" Command="{Binding RescanSelectedCommand}" />
+                        <MenuItem Header="Scan from this folder" Command="{Binding ScanFromSelectedCommand}" />
+                        <Separator />
+                        <MenuItem Header="Go to parent (Backspace)" Command="{Binding SelectParentCommand}" />
+                        <MenuItem Header="Collapse all" Command="{Binding CollapseAllCommand}" />
+                    </ContextMenu>
+                </TreeView.ContextMenu>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate DataType="sizeTree:SizeTreeNodeViewModel" ItemsSource="{Binding Children}">
+                        <Grid ColumnDefinitions="96,72,60,*" Background="Transparent"
+                              ToolTip.Tip="{Binding ToolTipText}">
+                            <ProgressBar Classes="sizeBar" Value="{Binding Percent}" Foreground="{Binding BarBrush}" />
+                            <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       FontWeight="SemiBold" Text="{Binding SizeText}" />
+                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Opacity="0.7" Text="{Binding PercentText}" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" Classes.filesEntry="{Binding IsFilesEntry}" />
+                                <TextBlock Margin="10,0,0,0" FontSize="11" Opacity="0.6" VerticalAlignment="Center"
+                                           Classes.noAccess="{Binding IsAccessDenied}"
+                                           Text="{Binding DetailsText}" />
+                            </StackPanel>
+                        </Grid>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <TextBlock Grid.Row="5" Margin="0,6,0,0" TextWrapping="Wrap" Opacity="0.85"
+                       MaxLines="2" TextTrimming="CharacterEllipsis"
+                       Text="{Binding StatusText}" />
+        </Grid>
+    </Border>
+</UserControl>

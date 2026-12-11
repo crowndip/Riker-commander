@@ -57,6 +57,9 @@
     <AvaloniaResource Update="Views\Main\Dialogs\RemoveNodesConfirmationDialog.xaml">
       <SubType>Designer</SubType>
     </AvaloniaResource>
+    <AvaloniaResource Update="Views\Main\SizeTreePanelView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </AvaloniaResource>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>

@@ -121,6 +121,52 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void TestSizeTreeReplacesInactivePanelAndClosesQuickView()
+    {
+        // No current directory, so opening the size tree does not start scanning a real drive.
+        var leftFilePanelViewModelMock = new Mock<IFilesPanelViewModel>();
+        leftFilePanelViewModelMock.SetupGet(panel => panel.SelectedFileSystemNodes)
+            .Returns(new List<IFileSystemNodeViewModel>());
+        var rightFilePanelViewModelMock = new Mock<IFilesPanelViewModel>();
+        rightFilePanelViewModelMock.SetupGet(panel => panel.SelectedFileSystemNodes)
+            .Returns(new List<IFileSystemNodeViewModel>());
+        var mediator = new FilesOperationsMediator(new Mock<RikerCommander.Services.Abstractions.IDirectoryService>().Object);
+
+        var mainWindowViewModel = new MainWindowViewModel(
+            mediator,
+            Mock.Of<IOperationsViewModel>(),
+            leftFilePanelViewModelMock.Object,
+            rightFilePanelViewModelMock.Object,
+            Mock.Of<IMenuViewModel>(),
+            Mock.Of<IOperationsStateViewModel>(),
+            Mock.Of<ITopOperationsViewModel>(),
+            Mock.Of<IDrivesListViewModel>(),
+            Mock.Of<IFavouriteDirectoriesListViewModel>(),
+            Mock.Of<IFileViewerService>());
+
+        mediator.ToggleQuickView();
+        mediator.ToggleSizeTree();
+
+        Assert.True(mainWindowViewModel.SizeTreeViewModel.IsVisible);
+        Assert.True(mainWindowViewModel.ShowRightSizeTree);
+        Assert.False(mainWindowViewModel.ShowRightQuickView);
+        Assert.False(mainWindowViewModel.ShowRightFilesPanel);
+        Assert.True(mainWindowViewModel.ShowLeftFilesPanel);
+
+        rightFilePanelViewModelMock.Raise(panel => panel.Activated += null, EventArgs.Empty);
+
+        Assert.True(mainWindowViewModel.ShowLeftSizeTree);
+        Assert.False(mainWindowViewModel.ShowLeftFilesPanel);
+        Assert.True(mainWindowViewModel.ShowRightFilesPanel);
+
+        mainWindowViewModel.SizeTreeViewModel.CloseCommand.Execute(null);
+
+        Assert.False(mediator.IsSizeTreeEnabled);
+        Assert.True(mainWindowViewModel.ShowLeftFilesPanel);
+        Assert.True(mainWindowViewModel.ShowRightFilesPanel);
+    }
+
+    [Fact]
     public void TestSearchCommand()
     {
         _autoMocker

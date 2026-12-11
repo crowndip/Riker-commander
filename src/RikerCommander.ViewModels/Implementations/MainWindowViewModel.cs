@@ -5,6 +5,7 @@ using System.IO;
 using System.Windows.Input;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.ViewModels.Implementations.MainWindow;
+using RikerCommander.ViewModels.Implementations.MainWindow.SizeTree;
 using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.Menu;
 using MenuController = RikerCommander.ViewModels.Implementations.Menu.MenuViewModel;
@@ -62,17 +63,27 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
                                       ReferenceEquals(_filesOperationsMediator.InactiveFilesPanelViewModel,
                                           RightFilesPanelViewModel);
 
-    public bool ShowLeftRemotePanel => RemotePanelViewModel is not null &&
+    public bool ShowLeftRemotePanel => RemotePanelViewModel is not null && !ShowLeftSizeTree &&
                                        ReferenceEquals(_filesOperationsMediator.RemotePanelOwner,
                                            LeftFilesPanelViewModel);
 
-    public bool ShowRightRemotePanel => RemotePanelViewModel is not null &&
+    public bool ShowRightRemotePanel => RemotePanelViewModel is not null && !ShowRightSizeTree &&
                                         ReferenceEquals(_filesOperationsMediator.RemotePanelOwner,
                                             RightFilesPanelViewModel);
 
-    public bool ShowLeftFilesPanel => !ShowLeftQuickView && !ShowLeftRemotePanel;
+    public SizeTreeViewModel SizeTreeViewModel { get; }
 
-    public bool ShowRightFilesPanel => !ShowRightQuickView && !ShowRightRemotePanel;
+    public bool ShowLeftSizeTree => SizeTreeViewModel.IsVisible &&
+                                    ReferenceEquals(_filesOperationsMediator.InactiveFilesPanelViewModel,
+                                        LeftFilesPanelViewModel);
+
+    public bool ShowRightSizeTree => SizeTreeViewModel.IsVisible &&
+                                     ReferenceEquals(_filesOperationsMediator.InactiveFilesPanelViewModel,
+                                         RightFilesPanelViewModel);
+
+    public bool ShowLeftFilesPanel => !ShowLeftQuickView && !ShowLeftRemotePanel && !ShowLeftSizeTree;
+
+    public bool ShowRightFilesPanel => !ShowRightQuickView && !ShowRightRemotePanel && !ShowRightSizeTree;
 
     public bool ArePanelsVertical => _filesOperationsMediator.ArePanelsVertical;
 
@@ -113,6 +124,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         DrivesListViewModel = drivesListViewModel;
         FavouriteDirectoriesListViewModel = favouriteDirectoriesListViewModel;
         QuickViewViewModel = new QuickViewViewModel(filesOperationsMediator, fileViewerService);
+        SizeTreeViewModel = new SizeTreeViewModel(filesOperationsMediator);
 
         SearchCommand = ReactiveCommand.Create(Search);
         SwitchPanelCommand = ReactiveCommand.Create(SwitchPanel);
@@ -125,6 +137,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         leftFilesPanelViewModel.CurrentDirectoryChanged += FilesPanelOnCurrentDirectoryChanged;
         rightFilesPanelViewModel.CurrentDirectoryChanged += FilesPanelOnCurrentDirectoryChanged;
         QuickViewViewModel.PropertyChanged += QuickViewViewModelOnPropertyChanged;
+        SizeTreeViewModel.PropertyChanged += QuickViewViewModelOnPropertyChanged;
         ApplyAutomaticViewMode(leftFilesPanelViewModel);
         ApplyAutomaticViewMode(rightFilesPanelViewModel);
         RefreshDirectoryTree();
@@ -147,7 +160,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     private void QuickViewViewModelOnPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
     {
-        if (eventArgs.PropertyName == nameof(QuickViewViewModel.IsVisible))
+        if (eventArgs.PropertyName is nameof(QuickViewViewModel.IsVisible) or nameof(SizeTreeViewModel.IsVisible))
         {
             RaiseQuickViewLayoutProperties();
         }
@@ -242,6 +255,10 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
     {
         this.RaisePropertyChanged(nameof(ShowLeftQuickView));
         this.RaisePropertyChanged(nameof(ShowRightQuickView));
+        this.RaisePropertyChanged(nameof(ShowLeftSizeTree));
+        this.RaisePropertyChanged(nameof(ShowRightSizeTree));
+        this.RaisePropertyChanged(nameof(ShowLeftRemotePanel));
+        this.RaisePropertyChanged(nameof(ShowRightRemotePanel));
         this.RaisePropertyChanged(nameof(ShowLeftFilesPanel));
         this.RaisePropertyChanged(nameof(ShowRightFilesPanel));
     }

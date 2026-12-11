@@ -468,6 +468,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.TreeView:
                 _filesOperationsMediator?.ToggleSeparateTree();
                 break;
+            case MenuCommandIds.SizeTree:
+                _filesOperationsMediator?.ToggleSizeTree();
+                break;
             case MenuCommandIds.SeparateTree:
                 _filesOperationsMediator?.ToggleSeparateTree();
                 break;
@@ -585,6 +588,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.SystemInformation:
             case MenuCommandIds.BackgroundTransferManager:
             case MenuCommandIds.VerticalArrangement:
+            case MenuCommandIds.SizeTree:
             case MenuCommandIds.ZoomIn:
             case MenuCommandIds.ZoomOut:
             case MenuCommandIds.ResetZoom:

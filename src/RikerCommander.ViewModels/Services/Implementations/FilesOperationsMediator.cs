@@ -26,6 +26,8 @@ public class FilesOperationsMediator : IFilesOperationsMediator
 
     public bool IsTransferManagerVisible { get; private set; }
 
+    public bool IsSizeTreeEnabled { get; private set; }
+
     public const double MinZoomLevel = 0.5;
 
     public const double MaxZoomLevel = 2.0;
@@ -43,6 +45,8 @@ public class FilesOperationsMediator : IFilesOperationsMediator
     public event EventHandler<EventArgs> PanelLayoutChanged;
 
     public event EventHandler<EventArgs> RemotePanelChanged;
+
+    public event EventHandler<EventArgs> SizeTreeChanged;
 
     public FilesOperationsMediator(
         IDirectoryService directoryService)
@@ -71,7 +75,25 @@ public class FilesOperationsMediator : IFilesOperationsMediator
     public void ToggleQuickView()
     {
         IsQuickViewEnabled = !IsQuickViewEnabled;
+        if (IsQuickViewEnabled && IsSizeTreeEnabled)
+        {
+            IsSizeTreeEnabled = false;
+            SizeTreeChanged.Raise(this, EventArgs.Empty);
+        }
+
         QuickViewChanged.Raise(this, EventArgs.Empty);
+    }
+
+    public void ToggleSizeTree()
+    {
+        IsSizeTreeEnabled = !IsSizeTreeEnabled;
+        if (IsSizeTreeEnabled && IsQuickViewEnabled)
+        {
+            IsQuickViewEnabled = false;
+            QuickViewChanged.Raise(this, EventArgs.Empty);
+        }
+
+        SizeTreeChanged.Raise(this, EventArgs.Empty);
     }
 
     public void TogglePanelOrientation()

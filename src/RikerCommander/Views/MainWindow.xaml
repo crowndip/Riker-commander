@@ -184,6 +184,7 @@
         <KeyBinding Gesture="Ctrl+Shift+F2" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CommentsView}" />
         <KeyBinding Gesture="Ctrl+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
         <KeyBinding Gesture="Ctrl+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
+        <KeyBinding Gesture="Alt+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SizeTree}" />
         <KeyBinding Gesture="Ctrl+Shift+F1" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
         <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomIn}" />
         <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomOut}" />
@@ -259,6 +260,9 @@
                 <Panel IsVisible="{Binding ShowLeftQuickView}">
                     <main:QuickViewPanelView DataContext="{Binding QuickViewViewModel}" />
                 </Panel>
+                <Panel IsVisible="{Binding ShowLeftSizeTree}">
+                    <main:SizeTreePanelView DataContext="{Binding SizeTreeViewModel}" />
+                </Panel>
             </Grid>
             <GridSplitter x:Name="PanelsSplitter" Grid.Column="1" ShowsPreview="False" Width="2"
                           HorizontalAlignment="Center" VerticalAlignment="Stretch" />
@@ -271,6 +275,9 @@
                 </Panel>
                 <Panel IsVisible="{Binding ShowRightQuickView}">
                     <main:QuickViewPanelView DataContext="{Binding QuickViewViewModel}" />
+                </Panel>
+                <Panel IsVisible="{Binding ShowRightSizeTree}">
+                    <main:SizeTreePanelView DataContext="{Binding SizeTreeViewModel}" />
                 </Panel>
             </Grid>
             </Grid>

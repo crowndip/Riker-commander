@@ -26,6 +26,12 @@ public class FilesOperationsMediator : IFilesOperationsMediator
 
     public bool IsTransferManagerVisible { get; private set; }
 
+    public const double MinZoomLevel = 0.5;
+
+    public const double MaxZoomLevel = 2.0;
+
+    public double ZoomLevel { get; private set; } = 1.0;
+
     public FtpRemotePanelViewModel RemotePanelViewModel { get; private set; }
 
     public IFilesPanelViewModel RemotePanelOwner { get; private set; }
@@ -83,6 +89,23 @@ public class FilesOperationsMediator : IFilesOperationsMediator
     public void ToggleTransferManager()
     {
         IsTransferManagerVisible = !IsTransferManagerVisible;
+        PanelLayoutChanged.Raise(this, EventArgs.Empty);
+    }
+
+    public void SetZoomLevel(double zoomLevel)
+    {
+        if (double.IsNaN(zoomLevel) || double.IsInfinity(zoomLevel))
+        {
+            return;
+        }
+
+        var clamped = Math.Round(Math.Clamp(zoomLevel, MinZoomLevel, MaxZoomLevel), 2);
+        if (clamped.Equals(ZoomLevel))
+        {
+            return;
+        }
+
+        ZoomLevel = clamped;
         PanelLayoutChanged.Raise(this, EventArgs.Empty);
     }
 

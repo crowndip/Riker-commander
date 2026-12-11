@@ -42,7 +42,24 @@ public partial class MainWindow : Window
         DataContext = dataContext;
         Opened += OnOpened;
         Closed += OnClosed;
+        AddHandler(PointerWheelChangedEvent, OnPointerWheelChanged, global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
         UiExceptionGuard.RecoverableException += OnRecoverableUiException;
+    }
+
+    private void OnPointerWheelChanged(object sender, PointerWheelEventArgs eventArgs)
+    {
+        if (!eventArgs.KeyModifiers.HasFlag(KeyModifiers.Control) || eventArgs.Delta.Y == 0 ||
+            (DataContext as MainWindowViewModel)?.MenuViewModel is not MenuViewModel menuViewModel)
+        {
+            return;
+        }
+
+        var commandId = eventArgs.Delta.Y > 0 ? MenuCommandIds.ZoomIn : MenuCommandIds.ZoomOut;
+        if (menuViewModel.MenuCommand.CanExecute(commandId))
+        {
+            menuViewModel.MenuCommand.Execute(commandId);
+        }
+        eventArgs.Handled = true;
     }
 
     public void ShowOverlay() => OverlayGrid.ZIndex = 1000;

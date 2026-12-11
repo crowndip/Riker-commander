@@ -80,6 +80,8 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     public bool IsTransferManagerVisible => _filesOperationsMediator.IsTransferManagerVisible;
 
+    public double ZoomLevel => _filesOperationsMediator.ZoomLevel;
+
     public ObservableCollection<DirectoryTreeNodeViewModel> DirectoryTreeRoots { get; } = new();
 
     public ICommand SearchCommand { get; }
@@ -156,6 +158,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         this.RaisePropertyChanged(nameof(ArePanelsVertical));
         this.RaisePropertyChanged(nameof(IsSeparateTreeVisible));
         this.RaisePropertyChanged(nameof(IsTransferManagerVisible));
+        this.RaisePropertyChanged(nameof(ZoomLevel));
     }
 
     private void FilesOperationsMediatorOnRemotePanelChanged(object sender, EventArgs eventArgs)

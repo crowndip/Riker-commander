@@ -162,6 +162,13 @@
                 <MenuItem Header="Reread Source (Ctrl+R)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Refresh}" />
             </MenuItem>
 
+            <MenuItem Header="View">
+                <MenuItem Header="Increase Font Size (Ctrl+= / Ctrl+Wheel Up)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomIn}" />
+                <MenuItem Header="Decrease Font Size (Ctrl+- / Ctrl+Wheel Down)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomOut}" />
+                <Separator />
+                <MenuItem Header="Reset Font Size" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ResetZoom}" />
+            </MenuItem>
+
             <MenuItem Header="{x:Static p:Resources.ConfigurationHeader}">
                 <MenuItem Header="Options…" Command="{Binding OpenSettingsCommand}" />
                 <MenuItem Header="Button Bar…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureButtonBar}" />

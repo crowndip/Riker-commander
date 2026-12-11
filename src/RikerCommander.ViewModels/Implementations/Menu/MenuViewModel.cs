@@ -483,6 +483,15 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.VerticalArrangement:
                 _filesOperationsMediator?.TogglePanelOrientation();
                 break;
+            case MenuCommandIds.ZoomIn:
+                ChangeZoom(ZoomStep);
+                break;
+            case MenuCommandIds.ZoomOut:
+                ChangeZoom(-ZoomStep);
+                break;
+            case MenuCommandIds.ResetZoom:
+                SetZoom(1.0);
+                break;
             case MenuCommandIds.ConfigureButtonBar:
                 OpenConfigurationEditor("button-bar.txt", ButtonBarTemplate);
                 break;
@@ -576,6 +585,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.SystemInformation:
             case MenuCommandIds.BackgroundTransferManager:
             case MenuCommandIds.VerticalArrangement:
+            case MenuCommandIds.ZoomIn:
+            case MenuCommandIds.ZoomOut:
+            case MenuCommandIds.ResetZoom:
             case MenuCommandIds.NetworkConnections:
             case MenuCommandIds.ConnectFtp:
             case MenuCommandIds.NewFtpConnection:
@@ -2429,6 +2441,66 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         _resourceOpeningService?.Open(path);
     }
 
+    private const double ZoomStep = 0.1;
+    private const string ZoomFileName = "zoom.txt";
+
+    private void ChangeZoom(double delta)
+    {
+        if (_filesOperationsMediator is not null)
+        {
+            SetZoom(_filesOperationsMediator.ZoomLevel + delta);
+        }
+    }
+
+    private void SetZoom(double zoomLevel)
+    {
+        if (_filesOperationsMediator is null)
+        {
+            return;
+        }
+
+        var previous = _filesOperationsMediator.ZoomLevel;
+        _filesOperationsMediator.SetZoomLevel(zoomLevel);
+        if (_filesOperationsMediator.ZoomLevel.Equals(previous))
+        {
+            return;
+        }
+
+        try
+        {
+            var path = Path.Combine(GetRikerCommanderConfigurationDirectory(), ZoomFileName);
+            File.WriteAllText(path, _filesOperationsMediator.ZoomLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception, "Could not save zoom level");
+            }
+        }
+    }
+
+    private void RestoreZoom(string configurationDirectory)
+    {
+        try
+        {
+            var path = Path.Combine(configurationDirectory, ZoomFileName);
+            if (File.Exists(path) &&
+                double.TryParse(File.ReadAllText(path).Trim(), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var zoomLevel))
+            {
+                _filesOperationsMediator?.SetZoomLevel(zoomLevel);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception, "Could not read zoom level");
+            }
+        }
+    }
+
     private async Task SaveSessionStateAsync(bool positionOnly)
     {
         var path = Path.Combine(GetRikerCommanderConfigurationDirectory(),
@@ -2469,6 +2541,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     {
         var configurationDirectory = GetRikerCommanderConfigurationDirectory();
         RestoreWindowGeometry(configurationDirectory);
+        RestoreZoom(configurationDirectory);
         var path = Path.Combine(configurationDirectory, "session-state.txt");
         if (!File.Exists(path))
         {

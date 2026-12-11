@@ -24,6 +24,55 @@ namespace RikerCommander.Ui.Tests.Flows;
 public class CursorAndHelpFlow
 {
     [Fact]
+    public async Task ViewMenuAndCtrlWheelZoomWholeWindow()
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        var main = (MainWindowViewModel) window.DataContext;
+        var command = (ReactiveCommand<string, Unit>) main.MenuViewModel.MenuCommand;
+        var host = window.FindControl<LayoutTransformControl>("ZoomHost");
+        var zoomFile = Path.Combine(MenuViewModel.GetRikerCommanderConfigurationDirectory(), "zoom.txt");
+        var savedZoomFile = File.Exists(zoomFile) ? await File.ReadAllTextAsync(zoomFile) : null;
+        var viewItems = window.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>())
+            .Single(item => item.Header?.ToString() == "View").Items.OfType<MenuItem>().ToArray();
+        Assert.Contains(viewItems, item => Equals(item.CommandParameter, MenuCommandIds.ZoomIn));
+        Assert.Contains(viewItems, item => Equals(item.CommandParameter, MenuCommandIds.ZoomOut));
+        Assert.Contains(viewItems, item => Equals(item.CommandParameter, MenuCommandIds.ResetZoom));
+        try
+        {
+            await command.Execute(MenuCommandIds.ResetZoom).ToTask();
+            Assert.Equal(1.0, main.ZoomLevel);
+
+            await command.Execute(MenuCommandIds.ZoomIn).ToTask();
+            Assert.Equal(1.1, main.ZoomLevel);
+            window.UpdateLayout();
+            var transform = Assert.IsType<global::Avalonia.Media.ScaleTransform>(host.LayoutTransform);
+            Assert.Equal(1.1, transform.ScaleX);
+            Assert.Equal(1.1, transform.ScaleY);
+            Assert.Equal("1.1", (await File.ReadAllTextAsync(zoomFile)).Trim());
+
+            var center = new global::Avalonia.Point(window.Bounds.Width / 2, window.Bounds.Height / 2);
+            foreach (var owned in window.OwnedWindows.ToArray()) owned.Close();
+            window.Activate();
+            global::Avalonia.Headless.HeadlessWindowExtensions.MouseMove(window, center, RawInputModifiers.None);
+            global::Avalonia.Headless.HeadlessWindowExtensions.MouseWheel(window, center, new global::Avalonia.Vector(0, -1), RawInputModifiers.Control);
+            global::Avalonia.Headless.HeadlessWindowExtensions.MouseWheel(window, center, new global::Avalonia.Vector(0, -1), RawInputModifiers.Control);
+            Assert.True(await WaitService.WaitForConditionAsync(() => main.ZoomLevel.Equals(0.9)),
+                $"zoom={main.ZoomLevel} enabled={window.IsEnabled} owned={window.OwnedWindows.Count}");
+            global::Avalonia.Headless.HeadlessWindowExtensions.MouseWheel(window, center, new global::Avalonia.Vector(0, 1), RawInputModifiers.Control);
+            Assert.True(await WaitService.WaitForConditionAsync(() => main.ZoomLevel.Equals(1.0)));
+
+            global::Avalonia.Headless.HeadlessWindowExtensions.MouseWheel(window, center, new global::Avalonia.Vector(0, -1), RawInputModifiers.None);
+            await Task.Delay(100);
+            Assert.Equal(1.0, main.ZoomLevel);
+        }
+        finally
+        {
+            await command.Execute(MenuCommandIds.ResetZoom).ToTask();
+            if (savedZoomFile is null) File.Delete(zoomFile);
+            else await File.WriteAllTextAsync(zoomFile, savedZoomFile);
+        }
+    }
+    [Fact]
     public async Task HelpShowsHighLevelBacklogInsteadOfExternalWebsite()
     {
         var window = AvaloniaApp.GetMainWindow();
@@ -131,7 +180,7 @@ public class CursorAndHelpFlow
     }
 
     [Fact]
-    public async Task InversionPreservesDirectoryMarksUnlessExplicitlyIncluded()
+    public async Task InversionFlipsFilesAndDirectories()
     {
         var window = AvaloniaApp.GetMainWindow();
         var panel = window.GetVisualDescendants().OfType<FilesPanelView>().First();
@@ -152,12 +201,22 @@ public class CursorAndHelpFlow
             grid.Focus();
             owner.SetSelectedPaths(new[] {folder.FullName});
             owner.InvertSelectionCommand.Execute(null);
-            Assert.Equal(2, owner.SelectedFileSystemNodes.Count);
+            Assert.Equal(file, Assert.Single(owner.SelectedFileSystemNodes).FullPath);
             owner.InvertSelectionCommand.Execute(null);
             Assert.Equal(folder.FullName, Assert.Single(owner.SelectedFileSystemNodes).FullPath);
             Keyboard.PressKey(window, Key.Multiply, RawInputModifiers.Shift);
             Assert.Equal(file, Assert.Single(owner.SelectedFileSystemNodes).FullPath);
             Assert.Equal(file, Assert.IsAssignableFrom<IFileViewModel>(Assert.Single(grid.SelectedItems.Cast<object>())).FullPath);
+            Keyboard.PressKey(window, Key.Multiply, RawInputModifiers.None);
+            Assert.Equal(folder.FullName, Assert.Single(owner.SelectedFileSystemNodes).FullPath);
+            var rows = grid.GetVisualDescendants().OfType<DataGridRow>()
+                .Where(row => row.DataContext is IFileSystemNodeViewModel node &&
+                              (node.FullPath == file || node.FullPath == folder.FullName))
+                .ToArray();
+            Assert.Equal(2, rows.Length);
+            Assert.All(rows, row => Assert.Equal(
+                ((IFileSystemNodeViewModel) row.DataContext).FullPath == folder.FullName,
+                row.Classes.Contains(":selected")));
         }
         finally
         {

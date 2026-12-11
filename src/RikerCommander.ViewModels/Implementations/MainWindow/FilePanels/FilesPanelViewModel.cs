@@ -310,7 +310,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         SortFilesCommand = ReactiveCommand.CreateFromTask<SortingMode>(SortFilesAsync);
         SelectAllCommand = ReactiveCommand.Create(SelectAll);
         UnselectAllCommand = ReactiveCommand.Create(UnselectAll);
-        InvertSelectionCommand = ReactiveCommand.Create(() => InvertSelection(false));
+        InvertSelectionCommand = ReactiveCommand.Create(() => InvertSelection(true));
         SelectByExtensionCommand = ReactiveCommand.Create(SelectByExtension);
         SaveSelectionCommand = ReactiveCommand.Create(SaveSelection);
         RestoreSelectionCommand = ReactiveCommand.Create(RestoreSelection);
@@ -503,6 +503,12 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         {
             UnselectNode(node.FullPath);
         }
+
+        // Marks whose node instances are no longer listed cannot be removed through the view; drop them directly.
+        foreach (var node in _selectedFileSystemNodes.ToArray())
+        {
+            _selectedFileSystemNodes.Remove(node);
+        }
     }
 
     public void SetSelectedPaths(IEnumerable<string> fullPaths)
@@ -518,22 +524,18 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public void InvertSelection(bool includeDirectories)
     {
-        SaveSelection();
         var selectedPaths = _selectedFileSystemNodes
             .Select(node => node.FullPath)
             .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var node in SelectableNodes.Where(node => includeDirectories || node is not IDirectoryViewModel).ToArray())
-        {
-            if (selectedPaths.Contains(node.FullPath))
-            {
-                UnselectNode(node.FullPath);
-            }
-            else
-            {
-                SelectNode(node.FullPath);
-            }
-        }
+        // Apply the whole new set at once so the grid's visual selection stays in sync.
+        var invertedPaths = SelectableNodes
+            .Where(node => (includeDirectories || node is not IDirectoryViewModel)
+                ? !selectedPaths.Contains(node.FullPath)
+                : selectedPaths.Contains(node.FullPath))
+            .Select(node => node.FullPath)
+            .ToArray();
+        SetSelectedPaths(invertedPaths);
     }
 
     private void SelectByExtension()
@@ -860,10 +862,10 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
             var cursorPath = FocusedNode?.FullPath;
             var markedPaths = _selectedFileSystemNodes.Select(node => node.FullPath).ToHashSet(StringComparer.Ordinal);
             FocusedNode = null;
+            ClearSelection();
             _fileSystemNodes.Clear();
             _fileSystemNodes.AddRange(models.Select(PrepareNodeForView));
             InsertParentDirectory();
-            ClearSelection();
             foreach (var node in SelectableNodes.Where(node => markedPaths.Contains(node.FullPath)).ToArray())
                 SelectNode(node.FullPath);
             FocusedNode = _fileSystemNodes.FirstOrDefault(node => node.FullPath == cursorPath)

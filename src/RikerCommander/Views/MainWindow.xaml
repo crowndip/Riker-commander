@@ -185,8 +185,14 @@
         <KeyBinding Gesture="Ctrl+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
         <KeyBinding Gesture="Ctrl+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
         <KeyBinding Gesture="Ctrl+Shift+F1" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
+        <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomIn}" />
+        <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomOut}" />
     </Window.KeyBindings>
 
+    <LayoutTransformControl x:Name="ZoomHost">
+        <LayoutTransformControl.LayoutTransform>
+            <ScaleTransform ScaleX="{Binding ZoomLevel}" ScaleY="{Binding ZoomLevel}" />
+        </LayoutTransformControl.LayoutTransform>
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <Grid Classes="topPanelGrid" ColumnDefinitions="Auto,Auto,*" MinHeight="28">
             <Panel IsEnabled="{Binding !ActiveFilesPanelViewModel.HasArchivePanel}">
@@ -300,4 +306,5 @@
 
         <Grid x:Name="OverlayGrid" Grid.Row="0" Grid.RowSpan="5" />
     </Grid>
+    </LayoutTransformControl>
 </Window>

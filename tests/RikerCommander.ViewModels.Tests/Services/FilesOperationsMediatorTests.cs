@@ -232,4 +232,36 @@ public class FilesOperationsMediatorTests
         Assert.Null(mediator.RemotePanelOwner);
         Assert.Equal(2, callbackCount);
     }
+
+    [Theory]
+    [InlineData(1.1, 1.1)]
+    [InlineData(0.1, FilesOperationsMediator.MinZoomLevel)]
+    [InlineData(10.0, FilesOperationsMediator.MaxZoomLevel)]
+    [InlineData(1.23456, 1.23)]
+    public void TestSetZoomLevelClampsAndRounds(double requested, double expected)
+    {
+        var mediator = new FilesOperationsMediator(new Mock<IDirectoryService>().Object);
+        var layoutChanges = 0;
+        mediator.PanelLayoutChanged += (_, _) => layoutChanges++;
+
+        mediator.SetZoomLevel(requested);
+
+        Assert.Equal(expected, mediator.ZoomLevel);
+        Assert.Equal(1, layoutChanges);
+    }
+
+    [Fact]
+    public void TestSetZoomLevelIgnoresInvalidAndUnchangedValues()
+    {
+        var mediator = new FilesOperationsMediator(new Mock<IDirectoryService>().Object);
+        var layoutChanges = 0;
+        mediator.PanelLayoutChanged += (_, _) => layoutChanges++;
+
+        mediator.SetZoomLevel(double.NaN);
+        mediator.SetZoomLevel(double.PositiveInfinity);
+        mediator.SetZoomLevel(1.0);
+
+        Assert.Equal(1.0, mediator.ZoomLevel);
+        Assert.Equal(0, layoutChanges);
+    }
 }

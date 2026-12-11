@@ -154,6 +154,9 @@ public static class MenuCommandIds
     public const string PortConnection = nameof(PortConnection);
     public const string SeparateTree = nameof(SeparateTree);
     public const string VerticalArrangement = nameof(VerticalArrangement);
+    public const string ZoomIn = nameof(ZoomIn);
+    public const string ZoomOut = nameof(ZoomOut);
+    public const string ResetZoom = nameof(ResetZoom);
     public const string ShowSelectedFilesOnly = nameof(ShowSelectedFilesOnly);
 
     // Iteration 23: live transfer manager surface from the Commands screenshot.

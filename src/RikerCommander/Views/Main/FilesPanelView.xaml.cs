@@ -225,8 +225,7 @@ public partial class FilesPanelView : UserControl
     private void OnDataGridPreviewKeyDown(object sender, KeyEventArgs args)
     {
         if (args.Source is TextBox || ViewModel.HasArchivePanel) return;
-        if (args.Key == Key.Multiply &&
-            (args.KeyModifiers == KeyModifiers.None || args.KeyModifiers == KeyModifiers.Shift))
+        if (args.Key == Key.Multiply && args.KeyModifiers == KeyModifiers.Shift)
         {
             ViewModel.InvertSelection(true);
             args.Handled = true;

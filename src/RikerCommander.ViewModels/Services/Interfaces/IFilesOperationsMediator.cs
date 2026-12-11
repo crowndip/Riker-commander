@@ -20,6 +20,8 @@ public interface IFilesOperationsMediator
 
     bool IsTransferManagerVisible { get; }
 
+    double ZoomLevel { get; }
+
     FtpRemotePanelViewModel RemotePanelViewModel { get; }
 
     IFilesPanelViewModel RemotePanelOwner { get; }
@@ -43,6 +45,8 @@ public interface IFilesOperationsMediator
     void ToggleSeparateTree();
 
     void ToggleTransferManager();
+
+    void SetZoomLevel(double zoomLevel);
 
     void ShowRemotePanel(FtpRemotePanelViewModel remotePanelViewModel, IFilesPanelViewModel owner);
 

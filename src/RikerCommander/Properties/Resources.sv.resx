@@ -227,7 +227,7 @@
     <value>_Inställningar</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} filer ({1}) och {2} kataloger</value>
+    <value>{1} / {4} i {0} / {3} filer, {2} / {5} kataloger</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Byt ut med</value>

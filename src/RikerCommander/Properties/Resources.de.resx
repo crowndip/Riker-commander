@@ -356,7 +356,7 @@
     <value>Ungültiger regulärer Ausdruck</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} Dateien ({1}) und {2} Verzeichnisse</value>
+    <value>{1} / {4} in {0} / {3} Dateien, {2} / {5} Verzeichnissen</value>
   </data>
   <data name="RemovingFilesToTrash" xml:space="preserve">
     <value>Möchten Sie diese {0} Dateien in den Papierkorb entfernen?</value>

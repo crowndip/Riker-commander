@@ -80,7 +80,7 @@
     <value>搜索文件和文件夹</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} 个文件 ({1}) {2} 个文件夹</value>
+    <value>{1} / {4}，{0} / {3} 个文件，{2} / {5} 个文件夹</value>
   </data>
   <data name="ReplaceFileDestinationDirectory" xml:space="preserve">
     <value>文件夹 "{0}" 中已包含一个同名文件，要替换吗？</value>

@@ -236,7 +236,7 @@
     <value>seleziona un nuovo nome per la destinazione</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} file ({1}) e {2} cartelle</value>
+    <value>{1} / {4} in {0} / {3} file, {2} / {5} cartelle</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Sostituisci con</value>

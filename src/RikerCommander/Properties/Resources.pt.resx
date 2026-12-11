@@ -128,7 +128,7 @@
     <value>Escolha um novo nome para o destino</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} ficheiros ({1}) e {2} diretórios</value>
+    <value>{1} / {4} em {0} / {3} ficheiros, {2} / {5} diretórios</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Substituir por</value>

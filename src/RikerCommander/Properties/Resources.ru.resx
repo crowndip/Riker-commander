@@ -331,7 +331,7 @@
     <value>Заменить на</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} файлы ({1}) и {2} каталоги</value>
+    <value>{1} / {4} из {0} / {3} файлов, {2} / {5} каталогов</value>
   </data>
   <data name="SelectNewNameForDestination" xml:space="preserve">
     <value>Выберите новое имя</value>

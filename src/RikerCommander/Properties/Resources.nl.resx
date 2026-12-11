@@ -308,7 +308,7 @@
     <value>Verwijderen van {0} bestanden en {1} mappen van {2} mislukt</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} bestanden ({1}) en {2} mappen</value>
+    <value>{1} / {4} in {0} / {3} bestanden, {2} / {5} mappen</value>
   </data>
   <data name="Search" xml:space="preserve">
     <value>Zoeken</value>

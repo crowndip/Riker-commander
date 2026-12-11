@@ -146,7 +146,7 @@
     <value>Velg et nytt filnavn for målet</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} filer ({1}) og {2} mapper</value>
+    <value>{1} / {4} for {0} / {3} filer, {2} / {5} mapper</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Erstatt med</value>

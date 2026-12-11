@@ -227,7 +227,7 @@
     <value>Прызначце новую назву</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} файлаў ({1}) і {2} каталогаў</value>
+    <value>{1} / {4} у {0} / {3} файлах, {2} / {5} каталогах</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Замяніць на</value>

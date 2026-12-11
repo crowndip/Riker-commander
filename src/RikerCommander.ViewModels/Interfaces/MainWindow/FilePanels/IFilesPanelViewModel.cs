@@ -30,6 +30,18 @@ public interface IFilesPanelViewModel
 
     IList<IFileSystemNodeViewModel> SelectedFileSystemNodes { get; }
 
+    int SelectedFilesCount { get; }
+
+    int SelectedDirectoriesCount { get; }
+
+    string SelectedFilesSize { get; }
+
+    int TotalFilesCount { get; }
+
+    int TotalDirectoriesCount { get; }
+
+    string TotalFilesSize { get; }
+
     IEnumerable<IFileSystemNodeViewModel> FileSystemNodes { get; }
 
     IEnumerable<IFileSystemNodeViewModel> DirectoryNodes { get; }

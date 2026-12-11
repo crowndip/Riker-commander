@@ -446,6 +446,9 @@
                             <Binding Path="SelectedFilesCount" />
                             <Binding Path="SelectedFilesSize" />
                             <Binding Path="SelectedDirectoriesCount" />
+                            <Binding Path="TotalFilesCount" />
+                            <Binding Path="TotalFilesSize" />
+                            <Binding Path="TotalDirectoriesCount" />
                         </MultiBinding>
                     </TextBlock.Text>
                 </TextBlock>

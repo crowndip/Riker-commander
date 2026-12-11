@@ -227,7 +227,7 @@
     <value>Ganti dengan</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} berkas ({1}) dan {2} direktori</value>
+    <value>{1} / {4} dalam {0} / {3} berkas, {2} / {5} direktori</value>
   </data>
   <data name="SettingsHeader" xml:space="preserve">
     <value>_Pengaturan</value>

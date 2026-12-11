@@ -224,7 +224,7 @@
     <value>Odaberi novo ime za odredište</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} datoteke ({1}) i {2} mape</value>
+    <value>{1} / {4} u {0} / {3} datoteke, {2} / {5} mape</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Zamijeni s</value>

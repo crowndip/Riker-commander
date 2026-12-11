@@ -101,7 +101,7 @@
     <value>Sélectionner un nouveau nom pour la destination</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} fichiers ({1}) et {2} répertoires</value>
+    <value>{1} / {4} pour {0} / {3} fichiers, {2} / {5} répertoires</value>
   </data>
   <data name="RemovingFilesToTrash" xml:space="preserve">
     <value>Voulez-vous retirer ces {0} fichiers dans la corbeille ?</value>

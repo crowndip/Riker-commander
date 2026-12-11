@@ -337,7 +337,7 @@
     <value>Replace with</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} files ({1}) and {2} directories</value>
+    <value>{1} / {4} in {0} / {3} files, {2} / {5} directories</value>
   </data>
   <data name="SelectNewNameForDestination" xml:space="preserve">
     <value>Select a new name for the destination</value>

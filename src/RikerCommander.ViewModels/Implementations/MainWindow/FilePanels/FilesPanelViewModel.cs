@@ -153,6 +153,14 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public string SelectedFilesSize => _fileSizeFormatter.GetFormattedSize(SelectedFiles.Sum(f => f.Size));
 
+    public int TotalFilesCount => _fileSystemNodes.OfType<IFileViewModel>().Count();
+
+    public int TotalDirectoriesCount => _fileSystemNodes.OfType<IDirectoryViewModel>()
+        .Count(directory => !directory.IsParentDirectory);
+
+    public string TotalFilesSize => _fileSizeFormatter.GetFormattedSize(
+        _fileSystemNodes.OfType<IFileViewModel>().Sum(file => file.Size));
+
     public string CurrentDirectory
     {
         get => _currentDirectory;
@@ -618,6 +626,14 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
             ExecuteInUiThread(() => RecreateNode(args.Node, args.NewName));
         _fileSystemWatchingService.NodeDeleted += (_, args) =>
             ExecuteInUiThread(() => DeleteNode(args.Node));
+        _fileSystemNodes.CollectionChanged += FileSystemNodesOnCollectionChanged;
+    }
+
+    private void FileSystemNodesOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+    {
+        this.RaisePropertyChanged(nameof(TotalFilesCount));
+        this.RaisePropertyChanged(nameof(TotalDirectoriesCount));
+        this.RaisePropertyChanged(nameof(TotalFilesSize));
     }
 
     private void TabsListViewModelOnSelectedTabChanged(object sender, EventArgs e)

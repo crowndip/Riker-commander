@@ -308,7 +308,7 @@
     <value>Wybierz nową nazwę miejsca docelowego</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} plików ({1}) i {2} katalogów</value>
+    <value>{1} / {4} dla {0} / {3} plików, {2} / {5} katalogów</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Zamień na</value>

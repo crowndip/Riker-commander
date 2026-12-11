@@ -338,7 +338,7 @@
     <value>Reemplazar con</value>
   </data>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} archivos ({1}) y {2} directorios</value>
+    <value>{1} / {4} en {0} / {3} archivos, {2} / {5} directorios</value>
   </data>
   <data name="SelectNewNameForDestination" xml:space="preserve">
     <value>Seleccione un nuevo nombre para el destino</value>

@@ -341,6 +341,9 @@ public class FilesPanelViewModelTests
             .Raise(m => m.CurrentDirectoryChanged += null, EventArgs.Empty);
         await WaitUntilAsync(() => !filesPanelViewModel.IsLoading && filesPanelViewModel.FileSystemNodes.Count() == 2);
         Assert.Equal(2, filesPanelViewModel.FileSystemNodes.Count());
+        Assert.Equal(1, filesPanelViewModel.TotalFilesCount);
+        Assert.Equal(1, filesPanelViewModel.TotalDirectoriesCount);
+        Assert.Equal(formattedSize, filesPanelViewModel.TotalFilesSize);
 
         void CheckSelection(int selectedFilesCount, int selectedDirsCount)
         {

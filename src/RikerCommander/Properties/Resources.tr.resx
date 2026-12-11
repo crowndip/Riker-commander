@@ -59,7 +59,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="SelectFromFilesAndDirectories" xml:space="preserve">
-    <value>{0} dosya ({1}) ve {2} dizin</value>
+    <value>{0} / {3} dosya ({1} / {4}), {2} / {5} dizin</value>
   </data>
   <data name="ReplaceWith" xml:space="preserve">
     <value>Şununla değiştir</value>

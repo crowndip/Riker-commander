@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
+using RikerCommander.Services.Abstractions.Databases;
 using SharpCompress.Archives.SevenZip;
 using SharpCompress.Common;
 using SharpCompress.Readers;
@@ -14,6 +15,13 @@ namespace RikerCommander.Services.Archives.AdvancedSearch;
 public sealed class AdvancedSearchService : IAdvancedSearchService
 {
     private const string PreviewRootName = "RikerCommanderSearchPreview";
+    private readonly ISqliteDatabaseService _databaseService;
+
+    public AdvancedSearchService(ISqliteDatabaseService databaseService)
+    {
+        ArgumentNullException.ThrowIfNull(databaseService);
+        _databaseService = databaseService;
+    }
 
     private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,7 +42,8 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             throw new ArgumentException(problem, nameof(criteria));
         }
 
-        return Task.Run(() => new SearchRun(criteria, onResult, progress, cancellationToken).Execute(), CancellationToken.None);
+        return Task.Run(() => new SearchRun(criteria, onResult, progress, cancellationToken, _databaseService).ExecuteAsync(),
+            CancellationToken.None);
     }
 
     public async Task<string> CreateArchiveEntryPreviewAsync(
@@ -196,6 +205,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
         private readonly IProgress<AdvancedSearchProgress> _progress;
         private readonly CancellationToken _token;
         private readonly SearchNameMatcher _matcher;
+        private readonly ISqliteDatabaseService _databaseService;
         private readonly AdvancedSearchSummary _summary = new();
         private DateTime _lastProgress = DateTime.MinValue;
         private bool _stop;
@@ -204,8 +214,10 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             AdvancedSearchCriteria criteria,
             Action<AdvancedSearchResult> onResult,
             IProgress<AdvancedSearchProgress> progress,
-            CancellationToken token)
+            CancellationToken token,
+            ISqliteDatabaseService databaseService)
         {
+            _databaseService = databaseService;
             _criteria = criteria;
             _onResult = onResult;
             _progress = progress;
@@ -213,7 +225,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             _matcher = new SearchNameMatcher(criteria.NameMasks, criteria.NameCaseSensitive);
         }
 
-        public AdvancedSearchSummary Execute()
+        public async Task<AdvancedSearchSummary> ExecuteAsync()
         {
             try
             {
@@ -230,7 +242,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                         "Attribute filters do not apply to archive entries, so archives were not searched.");
                 }
 
-                Walk(root);
+                await WalkAsync(root).ConfigureAwait(false);
                 if (_summary.ResultLimitReached)
                 {
                     Issue(AdvancedSearchIssueSeverity.Warning, null,
@@ -246,7 +258,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             return _summary;
         }
 
-        private void Walk(string root)
+        private async Task WalkAsync(string root)
         {
             var pending = new Stack<(string Path, int Depth)>();
             pending.Push((root, 0));
@@ -295,13 +307,13 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                             break;
                         }
 
-                        Process(info, depth, pending);
+                        await ProcessAsync(info, depth, pending).ConfigureAwait(false);
                     }
                 }
             }
         }
 
-        private void Process(FileSystemInfo info, int depth, Stack<(string Path, int Depth)> pending)
+        private async Task ProcessAsync(FileSystemInfo info, int depth, Stack<(string Path, int Depth)> pending)
         {
             try
             {
@@ -340,9 +352,9 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                     return;
                 }
 
-                MatchFile((FileInfo) info, isReparse);
+                await MatchFileAsync((FileInfo) info, isReparse).ConfigureAwait(false);
             }
-            catch (Exception ex) when (IsIo(ex))
+            catch (Exception ex) when (IsIo(ex) || ex is InvalidDataException)
             {
                 Issue(AdvancedSearchIssueSeverity.Error, info.FullName, ex.Message);
             }
@@ -360,7 +372,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                 directory.Name, null, true, 0, directory.LastWriteTime, directory.Attributes, string.Empty));
         }
 
-        private void MatchFile(FileInfo file, bool isReparse)
+        private async Task MatchFileAsync(FileInfo file, bool isReparse)
         {
             var isLink = isReparse && file.LinkTarget != null;
             var matches = _matcher.IsMatch(file.Name) && AttributesMatch(file.Attributes) &&
@@ -373,6 +385,11 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                     Issue(AdvancedSearchIssueSeverity.Warning, file.FullName,
                         "Symbolic link content was not searched.");
                     matches = false;
+                }
+                else if (_criteria.SearchSqliteDatabases && _databaseService.IsSqliteDatabase(file.FullName))
+                {
+                    await SearchDatabaseAsync(file).ConfigureAwait(false);
+                    return;
                 }
                 else
                 {
@@ -389,6 +406,37 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             if (_criteria.SearchArchives && !_criteria.HasAttributeFilter && !_stop && !isLink && IsArchive(file.Name))
             {
                 SearchArchive(file);
+            }
+        }
+
+        private async Task SearchDatabaseAsync(FileInfo file)
+        {
+            if (file.Length > _criteria.MaxContentBytesPerFile)
+            {
+                Issue(AdvancedSearchIssueSeverity.Warning, file.FullName,
+                    $"SQLite content not searched: database exceeds the {_criteria.MaxContentBytesPerFile} byte limit.");
+                return;
+            }
+
+            var remaining = _criteria.MaxResults - _summary.Matches;
+            var result = await _databaseService.SearchContentAsync(file.FullName, _criteria.ContentText,
+                _criteria.ContentCaseSensitive, remaining < int.MaxValue ? remaining + 1 : int.MaxValue, _token)
+                .ConfigureAwait(false);
+            foreach (var issue in result.Issues)
+            {
+                Issue(AdvancedSearchIssueSeverity.Error, file.FullName,
+                    $"SQLite table '{issue.TableName}' not searched: {issue.Message}");
+            }
+            foreach (var match in result.Matches)
+            {
+                _token.ThrowIfCancellationRequested();
+                Add(new AdvancedSearchResult(file.FullName, file.DirectoryName ?? string.Empty, file.Name, null,
+                    false, file.Length, file.LastWriteTime, file.Attributes,
+                    $"{match.ColumnName}: {match.Preview}", match.Table));
+                if (_stop)
+                {
+                    break;
+                }
             }
         }
 

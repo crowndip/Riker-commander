@@ -39,7 +39,10 @@
             <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
                 <CheckBox Margin="0,0,12,0" Content="Match case" IsChecked="{Binding ContentCaseSensitive}" />
                 <CheckBox Margin="0,0,12,0" Content="Folders also" IsChecked="{Binding IncludeDirectories}" />
-                <CheckBox Content="Search inside archives (read-only)" IsChecked="{Binding SearchArchives}" />
+                <CheckBox Margin="0,0,12,0" Content="Search inside archives (read-only)" IsChecked="{Binding SearchArchives}" />
+                <CheckBox x:Name="SearchSqliteDatabasesCheckBox" Content="Search inside SQLite databases (read-only)"
+                          IsChecked="{Binding SearchSqliteDatabases}"
+                          ToolTip.Tip="Search Containing text in user-table values, without requiring a full-text index. One result per matching table. Views, system/shadow tables and BLOBs are excluded. SQLite table search does not enter archives. Name, size, date and attribute filters apply to the database file." />
             </WrapPanel>
         </Grid>
 
@@ -88,6 +91,7 @@
                 <DataGridTextColumn Width="2*" Header="Full path" Binding="{Binding FullPath}" />
                 <DataGridTextColumn Width="2*" Header="Container" Binding="{Binding Container}" />
                 <DataGridTextColumn Width="100" Header="Type" Binding="{Binding Kind}" />
+                <DataGridTextColumn Width="140" Header="Table" Binding="{Binding Table}" />
                 <DataGridTextColumn Width="110" Header="Size" Binding="{Binding SizeText}" />
                 <DataGridTextColumn Width="140" Header="Date" Binding="{Binding ModifiedText}" />
                 <DataGridTextColumn Width="60" Header="Attr" Binding="{Binding AttributesText}" />

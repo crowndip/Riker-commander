@@ -17,6 +17,13 @@ public interface ISqliteDatabaseService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Searches literal text in non-NULL, non-BLOB values of user tables, returning the first hit per table.
+    /// System/shadow tables and views are excluded. At most <paramref name="maxMatches"/> hits are returned.
+    /// </summary>
+    Task<DatabaseContentSearchResult> SearchContentAsync(string databasePath, string text, bool matchCase,
+        int maxMatches = int.MaxValue, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads rows of a table or view. <paramref name="objectName"/> must name an existing table or view;
     /// it is never interpolated into SQL unvalidated.
     /// </summary>

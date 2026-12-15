@@ -140,6 +140,7 @@ public sealed class SqliteDatabaseServiceTests : IDisposable
         await _service.ListObjectsAsync(_databasePath);
         await _service.ReadPageAsync(_databasePath, "people", 0, 100);
         await _service.ReadPageAsync(_databasePath, "adults", 0, 100);
+        await _service.SearchContentAsync(_databasePath, "Ann", false);
 
         Assert.Equal(hash, Hash(_databasePath));
         Assert.Equal(written, File.GetLastWriteTimeUtc(_databasePath));

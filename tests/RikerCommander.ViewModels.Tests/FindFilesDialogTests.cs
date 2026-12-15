@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Moq;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
+using RikerCommander.Services.Abstractions.Models.Databases;
 using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs.Results;
@@ -88,9 +89,11 @@ public class FindFilesDialogTests : IDisposable
         _dialog.ReadOnlyFilter = AttributeChoice.Set;
         _dialog.HiddenFilter = AttributeChoice.NotSet;
         _dialog.SearchArchives = true;
+        _dialog.SearchSqliteDatabases = true;
 
         await Execute(_dialog.SearchCommand);
 
+        Assert.True(_criteria.SearchSqliteDatabases);
         Assert.Equal(1024, _criteria.MinSizeBytes);
         Assert.Equal(2 * 1024 * 1024, _criteria.MaxSizeBytes);
         Assert.Equal(AdvancedSearchDateField.Created, _criteria.DateField);
@@ -287,6 +290,7 @@ public class FindFilesDialogTests : IDisposable
         var first = new FindFilesDialogViewModel(_search.Object, _opening.Object, _system.Object);
         first.Activate(new FindFilesNavigationParameter(_root, state));
         first.ContentText = "needle";
+        first.SearchSqliteDatabases = true;
         await Execute(first.SearchCommand);
         first.SelectedResult = first.Results[0];
         await Execute(first.ViewCommand);
@@ -295,7 +299,70 @@ public class FindFilesDialogTests : IDisposable
         second.Activate(new FindFilesNavigationParameter(_root, state));
 
         Assert.Equal("needle", second.ContentText);
+        Assert.True(second.SearchSqliteDatabases);
         Assert.Single(second.Results);
+    }
+
+    [Fact]
+    public async Task SqliteMatchesShowTablesViewReadOnlyAndPanelizeOnlyTheDatabase()
+    {
+        var database = Path.Combine(_root, "sample.db");
+        File.WriteAllText(database, "database fixture");
+        var people = new DatabaseObjectInfo("people", DatabaseObjectKind.Table, "people", "CREATE TABLE people(name)");
+        var orders = new DatabaseObjectInfo("orders", DatabaseObjectKind.Table, "orders", "CREATE TABLE orders(note)");
+        SetupSearch(
+            new AdvancedSearchResult(database, _root, "sample.db", null, false, 200, null, FileAttributes.Normal,
+                "name: needle", people),
+            new AdvancedSearchResult(database, _root, "sample.db", null, false, 200, null, FileAttributes.Normal,
+                "note: needle", orders));
+        await Execute(_dialog.SearchCommand);
+
+        var item = _dialog.Results[0];
+        Assert.Equal(database, item.FullPath);
+        Assert.Equal("SQLite table", item.Kind);
+        Assert.Equal("people", item.Table);
+        Assert.Equal("name: needle", item.Match);
+        _dialog.SelectedResult = item;
+        await Execute(_dialog.ViewCommand);
+        Assert.Equal(FindFilesAction.ViewDatabaseTable, _closedWith.Action);
+        Assert.Equal(database, _closedWith.Path);
+        Assert.Same(people, _closedWith.DatabaseTable);
+
+        await Execute(_dialog.GoToCommand);
+        Assert.Equal(FindFilesAction.GoToPath, _closedWith.Action);
+        Assert.Equal(database, _closedWith.Path);
+        await Execute(_dialog.ShowInPaneCommand);
+        Assert.Equal(database, Assert.Single(_closedWith.Paths));
+    }
+
+    [Fact]
+    public async Task WorkflowViewsSqliteTableThenReopensSearch()
+    {
+        var database = Path.Combine(_root, "sample.db");
+        var table = new DatabaseObjectInfo("people", DatabaseObjectKind.Table, "people", "CREATE TABLE people(name)");
+        var source = new Mock<IFilesPanelViewModel>();
+        source.Setup(p => p.CurrentDirectory).Returns(_root);
+        var mediator = new Mock<IFilesOperationsMediator>();
+        mediator.Setup(m => m.ActiveFilesPanelViewModel).Returns(source.Object);
+        var dialogs = new Mock<IDialogService>();
+        dialogs.SetupSequence(d => d.ShowDialogAsync<FindFilesDialogResult, FindFilesNavigationParameter>(
+                nameof(FindFilesDialogViewModel), It.IsAny<FindFilesNavigationParameter>()))
+            .ReturnsAsync(new FindFilesDialogResult
+            {
+                Action = FindFilesAction.ViewDatabaseTable, Path = database, DatabaseTable = table
+            })
+            .ReturnsAsync((FindFilesDialogResult) null);
+        dialogs.Setup(d => d.ShowDialogAsync(nameof(TableViewerDialogViewModel),
+                It.IsAny<TableViewerNavigationParameter>())).Returns(Task.CompletedTask);
+
+        await FileSearchWorkflow.RunAsync(mediator.Object, dialogs.Object);
+
+        dialogs.Verify(d => d.ShowDialogAsync(nameof(TableViewerDialogViewModel),
+            It.Is<TableViewerNavigationParameter>(p => p.DatabasePath == database && p.DatabaseObject == table)), Times.Once);
+        dialogs.Verify(d => d.ShowDialogAsync<FindFilesDialogResult, FindFilesNavigationParameter>(
+            nameof(FindFilesDialogViewModel), It.IsAny<FindFilesNavigationParameter>()), Times.Exactly(2));
+        dialogs.Verify(d => d.ShowDialogAsync(nameof(FileViewerDialogViewModel),
+            It.IsAny<FileViewerNavigationParameter>()), Times.Never);
     }
 
     [Fact]

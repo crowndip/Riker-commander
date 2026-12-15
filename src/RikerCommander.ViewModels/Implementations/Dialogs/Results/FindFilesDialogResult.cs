@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using RikerCommander.Services.Abstractions.Models.Databases;
 using RikerCommander.ViewModels.Services;
 
 namespace RikerCommander.ViewModels.Implementations.Dialogs.Results;
@@ -15,7 +16,10 @@ public enum FindFilesAction
     ShowResultsInPane,
 
     /// <summary>Show <see cref="FindFilesDialogResult.Path"/> in the read-only viewer, then return to the dialog.</summary>
-    ViewFile
+    ViewFile,
+
+    /// <summary>Show the matching SQLite table read-only, then return to the dialog.</summary>
+    ViewDatabaseTable
 }
 
 public sealed class FindFilesDialogResult : DialogResultBase
@@ -23,6 +27,8 @@ public sealed class FindFilesDialogResult : DialogResultBase
     public FindFilesAction Action { get; init; }
 
     public string Path { get; init; }
+
+    public DatabaseObjectInfo DatabaseTable { get; init; }
 
     public IReadOnlyList<string> Paths { get; init; } = Array.Empty<string>();
 

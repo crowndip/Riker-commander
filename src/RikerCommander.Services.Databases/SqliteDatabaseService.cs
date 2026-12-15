@@ -129,6 +129,114 @@ public sealed class SqliteDatabaseService : ISqliteDatabaseService
         }), cancellationToken);
     }
 
+    public Task<DatabaseContentSearchResult> SearchContentAsync(string databasePath, string text, bool matchCase,
+        int maxMatches = int.MaxValue, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxMatches, 1);
+
+        return Task.Run(() =>
+        {
+            try
+            {
+                return Execute(databasePath, cancellationToken, connection =>
+                {
+                    var tables = new List<DatabaseObjectInfo>();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "SELECT m.name, m.sql FROM sqlite_master m " +
+                            "JOIN pragma_table_list p ON p.name = m.name AND p.schema = 'main' " +
+                            "WHERE p.type IN ('table', 'virtual') AND substr(m.name, 1, 7) <> 'sqlite_' " +
+                            "ORDER BY m.name";
+                        using var reader = command.ExecuteReader();
+                        while (reader.Read())
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var name = reader.GetString(0);
+                            tables.Add(new DatabaseObjectInfo(name, DatabaseObjectKind.Table, name,
+                                reader.IsDBNull(1) ? null : reader.GetString(1)));
+                        }
+                    }
+
+                    var matches = new List<DatabaseContentMatch>();
+                    var issues = new List<DatabaseSearchIssue>();
+                    foreach (var table in tables)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            var match = SearchTable(connection, table, text, matchCase, cancellationToken);
+                            if (match != null)
+                            {
+                                matches.Add(match);
+                                if (matches.Count == maxMatches)
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                        catch (SqliteException exception) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            issues.Add(new DatabaseSearchIssue(table.Name, exception.Message));
+                        }
+                    }
+
+                    return new DatabaseContentSearchResult(matches, issues);
+                });
+            }
+            catch (SqliteException exception)
+            {
+                throw new InvalidDataException("SQLite content could not be searched: " + exception.Message, exception);
+            }
+        }, cancellationToken);
+    }
+
+    private static DatabaseContentMatch SearchTable(SqliteConnection connection, DatabaseObjectInfo table,
+        string text, bool matchCase, CancellationToken cancellationToken)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT * FROM {QuoteIdentifier(table.Name)}";
+        using var reader = command.ExecuteReader();
+        var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        while (reader.Read())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (var index = 0; index < reader.FieldCount; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (reader.IsDBNull(index) || reader.GetFieldType(index) == typeof(byte[]))
+                {
+                    continue;
+                }
+
+                var content = Convert.ToString(reader.GetValue(index), CultureInfo.InvariantCulture);
+                var position = content.IndexOf(text, comparison);
+                if (position >= 0)
+                {
+                    var start = Math.Max(0, position - 40);
+                    var length = (int) Math.Min(content.Length - start, (long) position - start + text.Length + 60);
+                    var preview = new StringBuilder();
+                    if (start > 0)
+                    {
+                        preview.Append("...");
+                    }
+                    foreach (var character in content.AsSpan(start, length))
+                    {
+                        preview.Append(char.IsControl(character) ? ' ' : character);
+                    }
+                    if (start + length < content.Length)
+                    {
+                        preview.Append("...");
+                    }
+
+                    return new DatabaseContentMatch(table, reader.GetName(index), preview.ToString());
+                }
+            }
+        }
+
+        return null;
+    }
+
     internal static string QuoteIdentifier(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
     private static string ResolveTableOrView(SqliteConnection connection, string objectName)

@@ -6,7 +6,9 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Moq;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
+using RikerCommander.Services.Abstractions.Databases;
 using RikerCommander.Services.Archives.AdvancedSearch;
 using Xunit;
 
@@ -15,7 +17,7 @@ namespace RikerCommander.Services.Archives.Tests;
 public class AdvancedSearchServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Directory.GetCurrentDirectory(), "AdvSearch-" + Guid.NewGuid().ToString("N"));
-    private readonly AdvancedSearchService _service = new();
+    private readonly AdvancedSearchService _service = new(Mock.Of<ISqliteDatabaseService>());
 
     public AdvancedSearchServiceTests() => Directory.CreateDirectory(_root);
 

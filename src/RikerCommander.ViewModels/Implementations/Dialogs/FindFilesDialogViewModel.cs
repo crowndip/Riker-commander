@@ -41,6 +41,7 @@ public sealed partial class FindFilesDialogViewModel
     [Reactive] private bool _includeSubdirectories = true;
     [Reactive] private bool _includeDirectories;
     [Reactive] private bool _searchArchives;
+    [Reactive] private bool _searchSqliteDatabases;
     [Reactive] private string _contentText = string.Empty;
     [Reactive] private bool _contentCaseSensitive;
     [Reactive] private string _minSize = string.Empty;
@@ -153,7 +154,8 @@ public sealed partial class FindFilesDialogViewModel
             DateTo = to,
             RequiredAttributes = required,
             ExcludedAttributes = excluded,
-            SearchArchives = SearchArchives
+            SearchArchives = SearchArchives,
+            SearchSqliteDatabases = SearchSqliteDatabases
         };
         error = candidate.Validate();
         if (error == null && !Directory.Exists(candidate.RootDirectory))
@@ -436,7 +438,12 @@ public sealed partial class FindFilesDialogViewModel
                 return;
             }
 
-            CloseWith(new FindFilesDialogResult {Action = FindFilesAction.ViewFile, Path = item.FullPath});
+            CloseWith(new FindFilesDialogResult
+            {
+                Action = item.Result.DatabaseTable != null ? FindFilesAction.ViewDatabaseTable : FindFilesAction.ViewFile,
+                Path = item.FullPath,
+                DatabaseTable = item.Result.DatabaseTable
+            });
             return;
         }
 
@@ -524,6 +531,7 @@ public sealed partial class FindFilesDialogViewModel
         state.IncludeSubdirectories = IncludeSubdirectories;
         state.IncludeDirectories = IncludeDirectories;
         state.SearchArchives = SearchArchives;
+        state.SearchSqliteDatabases = SearchSqliteDatabases;
         state.ContentText = ContentText;
         state.ContentCaseSensitive = ContentCaseSensitive;
         state.MinSize = MinSize;
@@ -552,6 +560,7 @@ public sealed partial class FindFilesDialogViewModel
         IncludeSubdirectories = state.IncludeSubdirectories;
         IncludeDirectories = state.IncludeDirectories;
         SearchArchives = state.SearchArchives;
+        SearchSqliteDatabases = state.SearchSqliteDatabases;
         ContentText = state.ContentText;
         ContentCaseSensitive = state.ContentCaseSensitive;
         MinSize = state.MinSize;

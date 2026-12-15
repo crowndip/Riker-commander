@@ -54,7 +54,8 @@ public static class ServicesBootstrapper
 
     private static void RegisterCommonServices(IMutableDependencyResolver services, IReadonlyDependencyResolver resolver)
     {
-        services.Register<IAdvancedSearchService>(() => new RikerCommander.Services.Archives.AdvancedSearch.AdvancedSearchService());
+        services.Register<IAdvancedSearchService>(() => new RikerCommander.Services.Archives.AdvancedSearch.AdvancedSearchService(
+            resolver.GetRequiredService<ISqliteDatabaseService>()));
         services.RegisterLazySingleton<IArchiveProcessorFactory>(() => new ArchiveProcessorFactory(
             resolver.GetRequiredService<IFileService>(),
             resolver.GetRequiredService<IDirectoryService>(),

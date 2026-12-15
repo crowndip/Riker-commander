@@ -34,6 +34,8 @@ public sealed class FindFilesState
 
     public bool SearchArchives { get; set; }
 
+    public bool SearchSqliteDatabases { get; set; }
+
     public string ContentText { get; set; }
 
     public bool ContentCaseSensitive { get; set; }

@@ -35,9 +35,11 @@ public sealed class FindFilesResultItem
 
     public string Container => Result.ContainerPath;
 
-    public string Kind => Result.IsArchiveEntry
+    public string Kind => Result.DatabaseTable != null ? "SQLite table" : Result.IsArchiveEntry
         ? (Result.IsDirectory ? "Archive folder" : "Archive entry")
         : (Result.IsDirectory ? "Folder" : "File");
+
+    public string Table => Result.DatabaseTable?.Name ?? string.Empty;
 
     public string SizeText => Result.IsDirectory ? string.Empty : $"{Result.Size:N0} B";
 

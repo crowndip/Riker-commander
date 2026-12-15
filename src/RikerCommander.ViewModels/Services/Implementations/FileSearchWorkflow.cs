@@ -56,6 +56,10 @@ public static class FileSearchWorkflow
                     }
 
                     continue;
+                case FindFilesAction.ViewDatabaseTable:
+                    await dialogs.ShowDialogAsync(nameof(TableViewerDialogViewModel),
+                        new TableViewerNavigationParameter(result.Path, result.DatabaseTable));
+                    continue;
                 case FindFilesAction.GoToPath:
                     EnsureLocal(sourcePanel, mediator);
                     await GoToAsync(sourcePanel, result.Path);

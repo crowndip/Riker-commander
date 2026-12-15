@@ -2,6 +2,7 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\src\RikerCommander.Services.Databases\RikerCommander.Services.Databases.csproj" />
+	  <ProjectReference Include="..\..\src\RikerCommander.Services.Archives\RikerCommander.Services.Archives.csproj" />
 	</ItemGroup>
 
 </Project>

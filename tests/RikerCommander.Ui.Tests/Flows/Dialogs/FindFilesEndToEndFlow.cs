@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Microsoft.Data.Sqlite;
 using RikerCommander.Ui.Tests.Common;
 using RikerCommander.Ui.Tests.Steps;
 using RikerCommander.ViewModels.Implementations.Dialogs;
@@ -177,6 +178,67 @@ public class FindFilesEndToEndFlow : IDisposable
                   source.SelectedFileSystemNodes.Any(n => n.FullPath == TwoTxt), 100, 100));
     }
 
+    [Fact(DisplayName = "Search SQLite tables, view a matching table read-only and panelize the database once")]
+    public async Task SearchSqliteTablesViewAndPanelizeDatabase()
+    {
+        foreach (var owned in _window.OwnedWindows.ToArray())
+        {
+            owned.Close();
+        }
+        _window.Activate();
+        Assert.True(await WaitService.WaitForConditionAsync(() => _window.IsEnabled && !_window.OwnedWindows.Any()));
+        Directory.CreateDirectory(_root);
+        var database = Path.Combine(_root, "sample.db");
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+               {DataSource = database, Pooling = false}.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE people(name TEXT); CREATE TABLE orders(note TEXT);" +
+                                  "INSERT INTO people VALUES ('Ann NEEDLEX'), ('Bob');" +
+                                  "INSERT INTO orders VALUES ('Order NEEDLEX');";
+            command.ExecuteNonQuery();
+        }
+        var before = File.ReadAllBytes(database);
+        var source = await PrepareAsync();
+        var mainViewModel = (RikerCommander.ViewModels.Implementations.MainWindowViewModel) _window.DataContext;
+        mainViewModel.TopOperationsViewModel.SearchCommand.Execute(null);
+        var dialog = await WaitForDialogAsync<FindFilesDialog>();
+        var viewModel = (FindFilesDialogViewModel) dialog.DataContext;
+        dialog.FindControl<TextBox>("NameMasksTextBox").Text = "*.db";
+        dialog.FindControl<TextBox>("ContentTextBox").Text = Needle.ToLowerInvariant();
+        dialog.FindControl<CheckBox>("SearchSqliteDatabasesCheckBox").IsChecked = true;
+        dialog.FindControl<Button>("SearchButton").Command.Execute(null);
+        Assert.True(await WaitService.WaitForConditionAsync(
+            () => viewModel.Results.Count == 2 && !viewModel.IsSearching, 100, 100), viewModel.StatusMessage);
+        Assert.Equal(new[] {"orders", "people"}, viewModel.Results.Select(r => r.Table));
+        Assert.All(viewModel.Results, item => Assert.Equal(database, item.FullPath));
+        Assert.Empty(viewModel.Issues);
+
+        Pick(viewModel, item => item.Table == "people");
+        viewModel.ViewCommand.Execute(null);
+        var tableDialog = await WaitForDialogAsync<TableViewerDialog>();
+        var viewer = (TableViewerDialogViewModel) tableDialog.DataContext;
+        Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.Rows.Count == 2, 100, 100),
+            viewer.StatusMessage);
+        Assert.Equal(database, viewer.DatabasePath);
+        Assert.Equal("people", viewer.DatabaseObject.Name);
+        Assert.Equal("Ann NEEDLEX", viewer.Rows[0][0]);
+        Assert.Contains("read-only", viewer.StatusMessage);
+        viewer.CloseCommand.Execute(null);
+
+        var reopened = await ReopenedAsync(viewModel);
+        Assert.True(reopened.SearchSqliteDatabases);
+        Assert.Equal(new[] {"orders", "people"}, reopened.Results.Select(r => r.Table));
+        reopened.ShowInPaneCommand.Execute(null);
+        Assert.True(await WaitService.WaitForConditionAsync(() => GetDialog<FindFilesDialog>() == null &&
+            source.IsSelectedFilesView && source.FileSystemNodes.Count(n => n.FullPath == database) == 1, 100, 100),
+            $"Directory: {source.CurrentDirectory}; filtered: {source.IsSelectedFilesView}; loading: {source.IsLoading}; " +
+            $"error: {source.NavigationError}; nodes: {string.Join(", ", source.FileSystemNodes.Select(n => n.FullPath))}");
+        Assert.Single(source.FileSystemNodes, n => n.FullPath.StartsWith(_root));
+        Assert.Equal(before, File.ReadAllBytes(database));
+    }
+
     private async Task<FindFilesDialogViewModel> ReopenedAsync(FindFilesDialogViewModel previous)
     {
         Assert.True(await WaitService.WaitForConditionAsync(
@@ -193,7 +255,7 @@ public class FindFilesEndToEndFlow : IDisposable
     public void Dispose()
     {
         foreach (var window in AvaloniaApp.GetApp().Windows.OfType<Window>()
-                     .Where(w => w is FindFilesDialog or FileViewerDialog).ToArray())
+                     .Where(w => w is FindFilesDialog or FileViewerDialog or TableViewerDialog).ToArray())
         {
             window.Close();
         }

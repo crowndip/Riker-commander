@@ -48,6 +48,13 @@ public class FindFilesDialogViewFlow
             Assert.Equal(@"C:\data", dialog.FindControl<TextBox>("RootDirectoryTextBox")!.Text);
             Assert.Equal("*.cs", dialog.FindControl<TextBox>("NameMasksTextBox")!.Text);
             Assert.Equal("needle", dialog.FindControl<TextBox>("ContentTextBox")!.Text);
+            var sqliteCheckBox = dialog.FindControl<CheckBox>("SearchSqliteDatabasesCheckBox")!;
+            Assert.False(sqliteCheckBox.IsChecked);
+            sqliteCheckBox.IsChecked = true;
+            Assert.True(viewModel.SearchSqliteDatabases);
+            viewModel.SearchSqliteDatabases = false;
+            Assert.False(sqliteCheckBox.IsChecked);
+            Assert.Contains(dialog.FindControl<DataGrid>("ResultsGrid")!.Columns, column => Equals(column.Header, "Table"));
             Assert.Same(viewModel.SearchCommand, dialog.FindControl<Button>("SearchButton")!.Command);
             Assert.Same(viewModel.ViewCommand, dialog.FindControl<Button>("ViewButton")!.Command);
             Assert.Same(viewModel.GoToCommand, dialog.FindControl<Button>("GoToButton")!.Command);

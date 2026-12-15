@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using RikerCommander.Services.Abstractions.Models.Databases;
 
 namespace RikerCommander.Services.Abstractions.AdvancedSearch;
 
@@ -71,6 +72,8 @@ public sealed class AdvancedSearchCriteria
     public FileAttributes ExcludedAttributes { get; init; }
 
     public bool SearchArchives { get; init; }
+
+    public bool SearchSqliteDatabases { get; init; }
 
     public int MaxResults { get; init; } = DefaultMaxResults;
 
@@ -150,8 +153,10 @@ public sealed class AdvancedSearchResult
         long size,
         DateTime? modified,
         FileAttributes? attributes,
-        string matchSummary)
+        string matchSummary,
+        DatabaseObjectInfo databaseTable = null)
     {
+        DatabaseTable = databaseTable;
         FullPath = fullPath;
         ContainerPath = containerPath;
         Name = name;
@@ -188,8 +193,11 @@ public sealed class AdvancedSearchResult
     /// <summary>Null for archive entries when the format does not expose Windows-style attributes.</summary>
     public FileAttributes? Attributes { get; }
 
-    /// <summary>First content hit ("line 12: ...") or empty.</summary>
+    /// <summary>First content hit (line or database column and preview) or empty.</summary>
     public string MatchSummary { get; }
+
+    /// <summary>Matching SQLite table; the result path remains the database file on disk.</summary>
+    public DatabaseObjectInfo DatabaseTable { get; }
 }
 
 public sealed class AdvancedSearchIssue

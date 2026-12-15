@@ -20,3 +20,11 @@ public sealed record DatabaseTablePage(
     IReadOnlyList<IReadOnlyList<string>> Rows,
     long Offset,
     bool HasMore);
+
+public sealed record DatabaseContentMatch(DatabaseObjectInfo Table, string ColumnName, string Preview);
+
+public sealed record DatabaseSearchIssue(string TableName, string Message);
+
+public sealed record DatabaseContentSearchResult(
+    IReadOnlyList<DatabaseContentMatch> Matches,
+    IReadOnlyList<DatabaseSearchIssue> Issues);

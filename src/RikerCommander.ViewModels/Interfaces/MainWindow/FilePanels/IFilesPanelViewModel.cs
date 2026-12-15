@@ -12,9 +12,9 @@ namespace RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 
 public interface IFilesPanelViewModel
 {
-    ArchivePanelViewModel ArchivePanel { get; set; }
+    IVirtualPanelViewModel VirtualPanel { get; set; }
 
-    bool HasArchivePanel { get; }
+    bool HasVirtualPanel { get; }
 
     ITabsListViewModel TabsListViewModel { get; }
 

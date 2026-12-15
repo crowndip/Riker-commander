@@ -100,9 +100,9 @@ public partial class FilesPanelView : UserControl
     private void ViewModelOnActivated(object sender, EventArgs e)
     {
         FilesDataGrid.Classes.Set(InactivePaneClass, false);
-        if (ViewModel.HasArchivePanel)
+        if (ViewModel.HasVirtualPanel)
         {
-            this.GetVisualDescendants().OfType<ArchivePanelView>().FirstOrDefault()?.FocusListing();
+            this.GetVisualDescendants().OfType<IVirtualPanelView>().FirstOrDefault()?.FocusListing();
         }
         else if (!DirectorySelectorControl.DirectoryTextBox.IsFocused)
         {
@@ -230,7 +230,7 @@ public partial class FilesPanelView : UserControl
 
     private void OnDataGridPreviewKeyDown(object sender, KeyEventArgs args)
     {
-        if (args.Source is TextBox || ViewModel.HasArchivePanel) return;
+        if (args.Source is TextBox || ViewModel.HasVirtualPanel) return;
         if (args.Key == Key.Multiply && args.KeyModifiers == KeyModifiers.Shift)
         {
             ViewModel.InvertSelection(true);

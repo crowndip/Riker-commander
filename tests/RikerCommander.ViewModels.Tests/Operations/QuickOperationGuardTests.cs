@@ -30,7 +30,7 @@ public class QuickOperationGuardTests
     {
         var mocks = new AutoMocker();
         var panel = new Mock<IFilesPanelViewModel>();
-        panel.SetupGet(value => value.HasArchivePanel).Returns(!remote);
+        panel.SetupGet(value => value.HasVirtualPanel).Returns(!remote);
         mocks.Setup<IFilesOperationsMediator, IFilesPanelViewModel>(value => value.ActiveFilesPanelViewModel)
             .Returns(panel.Object);
         if (remote)

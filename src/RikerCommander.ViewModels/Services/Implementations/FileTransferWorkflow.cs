@@ -59,7 +59,7 @@ public static class FileTransferWorkflow
 
 	private static void EnsureLocal(IFilesPanelViewModel panel, IFilesOperationsMediator mediator)
 	{
-		if (panel?.HasArchivePanel == true || panel is not null && ReferenceEquals(mediator.RemotePanelOwner, panel))
+		if (panel?.HasVirtualPanel == true || panel is not null && ReferenceEquals(mediator.RemotePanelOwner, panel))
 		{
 			throw new InvalidOperationException("Copy/move requires local panes. Return from the archive or use the remote transfer controls.");
 		}

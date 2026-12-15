@@ -93,12 +93,9 @@ public abstract partial class FileSystemNodeViewModelBase : ViewModelBase, IFile
 
     private Task OpenAsync()
     {
-        var extension = Path.GetExtension(FullPath);
-        if (this is IFileViewModel &&
-            (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
-             extension.Equals(".7z", StringComparison.OrdinalIgnoreCase)))
+        if (this is IFileViewModel && _fileSystemNodeFacade.CanBrowseAsVirtualPanel(FullPath))
         {
-            return _fileSystemNodeFacade.OpenArchiveAsync(FullPath);
+            return _fileSystemNodeFacade.BrowseAsVirtualPanelAsync(FullPath);
         }
 
         _fileSystemNodeOpeningBehavior.Open(FullPath);

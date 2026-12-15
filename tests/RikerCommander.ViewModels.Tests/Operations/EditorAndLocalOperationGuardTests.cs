@@ -57,7 +57,7 @@ public class EditorAndLocalOperationGuardTests
         }
         else
         {
-            overlay.SetupGet(value => value.HasArchivePanel).Returns(true);
+            overlay.SetupGet(value => value.HasVirtualPanel).Returns(true);
         }
         var viewModel = mocks.CreateInstance<OperationsViewModel>();
         var command = Assert.IsType<ReactiveCommand<Unit, Unit>>(
@@ -136,7 +136,7 @@ public class EditorAndLocalOperationGuardTests
         using var remote = CreateRemote(() => activations++, null);
         RegisterActiveRemote(mocks, remote);
         var inactive = new Mock<IFilesPanelViewModel>();
-        inactive.SetupGet(panel => panel.HasArchivePanel).Returns(true);
+        inactive.SetupGet(panel => panel.HasVirtualPanel).Returns(true);
         mocks.Setup<IFilesOperationsMediator, IFilesPanelViewModel>(value => value.InactiveFilesPanelViewModel)
             .Returns(inactive.Object);
         var viewModel = mocks.CreateInstance<OperationsViewModel>();

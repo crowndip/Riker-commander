@@ -551,7 +551,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         switch (commandId)
         {
             case MenuCommandIds.Copy:
-                if (InactivePanel?.HasArchivePanel == true)
+                if (InactivePanel?.HasVirtualPanel == true)
                 {
                     throw new InvalidOperationException("A remote download cannot target a read-only archive pane.");
                 }
@@ -1395,7 +1395,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         {
             throw new InvalidOperationException("Two file panes are required to compare directories.");
         }
-        if (sourcePanel.HasArchivePanel || targetPanel.HasArchivePanel ||
+        if (sourcePanel.HasVirtualPanel || targetPanel.HasVirtualPanel ||
             _filesOperationsMediator.RemotePanelViewModel is not null)
         {
             throw new InvalidOperationException("Return both panes to local file listings before comparing directories.");
@@ -1431,7 +1431,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     {
         var source = ActivePanel;
         var target = InactivePanel;
-        if (source is null || target is null || source.HasArchivePanel || target.HasArchivePanel)
+        if (source is null || target is null || source.HasVirtualPanel || target.HasVirtualPanel)
         {
             throw new InvalidOperationException("Two local file listings are required to mark newer files.");
         }

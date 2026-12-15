@@ -6,14 +6,16 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia.Input;
 using Microsoft.Extensions.Logging;
 using ReactiveUI.Reactive;
 using RikerCommander.Services.Abstractions.Archive;
 using RikerCommander.Services.Abstractions.Models.Archive;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 
 namespace RikerCommander.ViewModels.Implementations.MainWindow;
 
-public sealed class ArchivePanelViewModel : ViewModelBase
+public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewModel
 {
     private readonly IArchiveService _archiveService;
     private readonly ILogger _logger;
@@ -53,6 +55,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase
     public ICommand RefreshCommand { get; }
     public ICommand ExtractCommand { get; }
     public ICommand ViewCommand { get; }
+    public IReadOnlyList<VirtualPanelAction> Actions { get; }
 
     private const long MaximumViewBytes = 32L * 1024 * 1024;
     private readonly Func<string, string, Task<string>> _promptDestination;
@@ -75,6 +78,12 @@ public sealed class ArchivePanelViewModel : ViewModelBase
         CloseCommand = ReactiveCommand.Create(close);
         RefreshCommand = ReactiveCommand.CreateFromTask(LoadAsync);
         ExtractCommand = ReactiveCommand.CreateFromTask(ExtractSelectedAsync);
+        Actions = Array.AsReadOnly(new[]
+        {
+            new VirtualPanelAction("View", ViewCommand, new KeyGesture(Key.F3)),
+            new VirtualPanelAction("Refresh", RefreshCommand),
+            new VirtualPanelAction("Extract selected", ExtractCommand, new KeyGesture(Key.F5))
+        });
     }
 
     public async Task LoadAsync()

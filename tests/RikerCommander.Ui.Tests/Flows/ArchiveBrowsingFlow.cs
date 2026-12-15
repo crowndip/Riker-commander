@@ -60,14 +60,14 @@ public class ArchiveBrowsingFlow
             else
             {
                 Click(window, FindName(panel, archivePath), 1);
-                Assert.Equal(archivePath, ((IFileSystemNodeViewModel) localGrid.SelectedItem).FullPath);
+                Assert.Equal(archivePath, owner.FocusedNode.FullPath);
                 Assert.True(localGrid.IsKeyboardFocusWithin);
                 Keyboard.PressKey(window, Key.Enter);
             }
 
-            Assert.True(await WaitService.WaitForConditionAsync(() => owner.ArchivePanel is {IsLoading: false}),
-                $"Archive panel: {owner.ArchivePanel?.StatusMessage ?? "closed"}; local directory: {owner.CurrentDirectory}; error: {owner.NavigationError}");
-            var browser = owner.ArchivePanel;
+            Assert.True(await WaitService.WaitForConditionAsync(() => owner.VirtualPanel is {IsLoading: false}),
+                $"Archive panel: {owner.VirtualPanel?.StatusMessage ?? "closed"}; local directory: {owner.CurrentDirectory}; error: {owner.NavigationError}");
+            var browser = (ArchivePanelViewModel)owner.VirtualPanel;
             Assert.Equal(archivePath, browser.ArchivePath);
             Assert.True(browser.Entries.Count > 1, browser.StatusMessage);
             Assert.Equal(new[] {"[..]", "folder"}, browser.Entries.Select(entry => entry.Name));
@@ -94,7 +94,7 @@ public class ArchiveBrowsingFlow
             Assert.False(owner.IsActive);
             Keyboard.PressKey(window, Key.Tab);
             Assert.True(owner.IsActive);
-            Assert.Same(browser, owner.ArchivePanel);
+            Assert.Same(browser, owner.VirtualPanel);
             if (doubleClick)
             {
                 window.UpdateLayout();
@@ -114,7 +114,7 @@ public class ArchiveBrowsingFlow
             Assert.Equal(new[] {"[..]", "folder"}, browser.Entries.Select(entry => entry.Name));
             archiveGrid.SelectedItem = browser.Entries[0];
             Keyboard.PressKey(window, Key.Enter);
-            Assert.Null(owner.ArchivePanel);
+            Assert.Null(owner.VirtualPanel);
             Assert.Equal(directory.FullName, owner.CurrentDirectory);
             Assert.Equal(new[] {archivePath}, Directory.GetFiles(directory.FullName));
             Assert.True(window.GetVisualDescendants().OfType<MenuView>().Single().IsEffectivelyEnabled);
@@ -124,7 +124,7 @@ public class ArchiveBrowsingFlow
         }
         finally
         {
-            owner.ArchivePanel = null;
+            owner.VirtualPanel = null;
             owner.CurrentDirectory = previousDirectory;
             File.Delete(archivePath);
             directory.Delete();

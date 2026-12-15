@@ -68,24 +68,24 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     private HashSet<string> _visiblePathsFilter;
     private long _reloadVersion;
     private long _navigationVersion;
-    private ArchivePanelViewModel _archivePanel;
+    private IVirtualPanelViewModel _virtualPanel;
 
-    public ArchivePanelViewModel ArchivePanel
+    public IVirtualPanelViewModel VirtualPanel
     {
-        get => _archivePanel;
+        get => _virtualPanel;
         set
         {
-            if (ReferenceEquals(_archivePanel, value))
+            if (ReferenceEquals(_virtualPanel, value))
             {
                 return;
             }
-            _archivePanel?.Cancel();
-            this.RaiseAndSetIfChanged(ref _archivePanel, value);
-            this.RaisePropertyChanged(nameof(HasArchivePanel));
+            _virtualPanel?.Cancel();
+            this.RaiseAndSetIfChanged(ref _virtualPanel, value);
+            this.RaisePropertyChanged(nameof(HasVirtualPanel));
         }
     }
 
-    public bool HasArchivePanel => ArchivePanel is not null;
+    public bool HasVirtualPanel => VirtualPanel is not null;
 
     private IEnumerable<IFileViewModel> SelectedFiles => _selectedFileSystemNodes.OfType<IFileViewModel>();
 
@@ -640,7 +640,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private void TabsListViewModelOnSelectedTabChanged(object sender, EventArgs e)
     {
-        ArchivePanel = null;
+        VirtualPanel = null;
         this.RaisePropertyChanged(nameof(SelectedTab));
         Activate();
     }
@@ -669,7 +669,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private async Task UpdateStateCoreAsync(long navigationVersion)
     {
-        ArchivePanel = null;
+        VirtualPanel = null;
         Activate();
 
         var previousCurrentDirectory = _currentDirectory;

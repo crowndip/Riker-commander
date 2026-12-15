@@ -157,7 +157,7 @@ public class ClipboardOperationsViewModelTests
     {
         var viewModelHolder = new ClipboardOperationsViewModel[1];
         var panel = new Mock<IFilesPanelViewModel>();
-        panel.SetupGet(p => p.HasArchivePanel).Returns(hasArchive);
+        panel.SetupGet(p => p.HasVirtualPanel).Returns(hasArchive);
         panel.SetupGet(p => p.ClipboardOperationsViewModel)
             .Returns(() => isOwnPanel ? viewModelHolder[0] : Mock.Of<IClipboardOperationsViewModel>());
 

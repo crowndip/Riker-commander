@@ -82,7 +82,7 @@ public class ClipboardOperationsViewModel : ViewModelBase, IClipboardOperationsV
             throw new InvalidOperationException("Clipboard commands are only available in the active file panel.");
         }
 
-        if (active.HasArchivePanel)
+        if (active.HasVirtualPanel)
         {
             throw new InvalidOperationException("Clipboard commands are not available while an archive panel is shown.");
         }

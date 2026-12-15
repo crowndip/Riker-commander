@@ -16,6 +16,18 @@ namespace RikerCommander.ViewModels.Tests.FilePanels;
 public class ArchivePanelViewModelTests
 {
     [Fact]
+    public void ActionsExposeArchiveCommandsAndShortcutLabels()
+    {
+        var browser = CreateBrowser(CreateService().Object);
+
+        Assert.Equal(new[] {"View [F3]", "Refresh", "Extract selected [F5]"},
+            browser.Actions.Select(action => action.DisplayLabel));
+        Assert.Same(browser.ViewCommand, browser.Actions[0].Command);
+        Assert.Same(browser.RefreshCommand, browser.Actions[1].Command);
+        Assert.Same(browser.ExtractCommand, browser.Actions[2].Command);
+    }
+
+    [Fact]
     public async Task ProjectsImmediateChildrenAndPreservesEmptyAndImplicitDirectories()
     {
         var service = CreateService(

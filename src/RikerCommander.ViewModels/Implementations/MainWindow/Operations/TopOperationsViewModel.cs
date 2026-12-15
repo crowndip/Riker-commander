@@ -142,7 +142,7 @@ public class TopOperationsViewModel : ViewModelBase, ITopOperationsViewModel
     private void EnsureLocalPanel()
     {
         var active = _filesOperationsMediator.ActiveFilesPanelViewModel;
-        if (active?.HasArchivePanel == true || active is not null &&
+        if (active?.HasVirtualPanel == true || active is not null &&
             ReferenceEquals(_filesOperationsMediator.RemotePanelOwner, active))
         {
             throw new InvalidOperationException("This quick action requires an active local file pane.");

@@ -10,6 +10,7 @@
              xmlns:converters="clr-namespace:RikerCommander.Converters"
              xmlns:enums="clr-namespace:RikerCommander.Services.Abstractions.Models.Enums;assembly=RikerCommander.Services.Abstractions"
              xmlns:enumsViewModels="clr-namespace:RikerCommander.ViewModels.Implementations.MainWindow.FilePanels.Enums;assembly=RikerCommander.ViewModels"
+             xmlns:vmMain="clr-namespace:RikerCommander.ViewModels.Implementations.MainWindow;assembly=RikerCommander.ViewModels"
              xmlns:tabs="clr-namespace:RikerCommander.Views.Main.Controls.Tabs"
              xmlns:nodes="clr-namespace:RikerCommander.ViewModels.Implementations.MainWindow.FilePanels.Nodes;assembly=RikerCommander.ViewModels"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -23,9 +24,15 @@
         <converters:EnumToBooleanConverter x:Key="EnumToBooleanConverter" />
     </UserControl.Resources>
 
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="vmMain:ArchivePanelViewModel">
+            <main:ArchivePanelView />
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
     <Grid>
     <Grid Classes="defaultBackgroundColorGrid" RowDefinitions="Auto,Auto,*,Auto,Auto"
-          IsVisible="{Binding !HasArchivePanel}">
+          IsVisible="{Binding !HasVirtualPanel}">
 
         <Grid Classes="panelNavigation" Margin="4,0,2,0"
               ColumnDefinitions="Auto,Auto,Auto,Auto,*">
@@ -462,14 +469,9 @@
 
         <controls:SearchView Grid.Row="4" DataContext="{Binding SearchViewModel}" />
     </Grid>
-        <ContentControl Content="{Binding ArchivePanel}" IsVisible="{Binding HasArchivePanel}"
-                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-            <ContentControl.ContentTemplate>
-                <DataTemplate>
-                    <main:ArchivePanelView />
-                </DataTemplate>
-            </ContentControl.ContentTemplate>
-        </ContentControl>
+        <Border IsVisible="{Binding HasVirtualPanel}">
+            <main:VirtualPanelHost DataContext="{Binding VirtualPanel}" />
+        </Border>
     </Grid>
 
 </UserControl>

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 using Microsoft.Extensions.Logging;
 using RikerCommander.ViewModels.Implementations.MainWindow;
 using RikerCommander.Services.Abstractions;
@@ -27,6 +29,7 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
     private readonly IOpenWithApplicationService _openWithApplicationService;
     private readonly IPathService _pathService;
     private readonly ILogger _logger;
+    private readonly IEnumerable<IVirtualPanelProvider> _virtualPanelProviders;
 
     public FileSystemNodeFacade(
         IOperationsService operationsService,
@@ -38,8 +41,10 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
         ISystemDialogService systemDialogService,
         IOpenWithApplicationService openWithApplicationService,
         IPathService pathService,
-        ILogger logger)
+        ILogger logger,
+        IEnumerable<IVirtualPanelProvider> virtualPanelProviders)
     {
+        _virtualPanelProviders = virtualPanelProviders;
         _operationsService = operationsService;
         _clipboardOperationsService = clipboardOperationsService;
         _filesOperationsMediator = filesOperationsMediator;
@@ -52,18 +57,23 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
         _logger = logger;
     }
 
-    public Task OpenArchiveAsync(string fullPath)
+    public bool CanBrowseAsVirtualPanel(string fullPath) =>
+        _virtualPanelProviders.Any(provider => provider.CanBrowse(fullPath));
+
+    public Task BrowseAsVirtualPanelAsync(string fullPath)
     {
+        var provider = _virtualPanelProviders.FirstOrDefault(candidate => candidate.CanBrowse(fullPath)) ??
+                       throw new InvalidOperationException($"No virtual panel provider supports '{fullPath}'.");
         var owner = _filesOperationsMediator.ActiveFilesPanelViewModel ??
-                    throw new InvalidOperationException("No active file pane is available for archive browsing.");
+                    throw new InvalidOperationException("No active file pane is available for browsing.");
         owner.UnselectAllCommand.Execute(null);
-        ArchivePanelViewModel browser = null;
-        browser = new ArchivePanelViewModel(fullPath, _archiveService, _logger,
+        IVirtualPanelViewModel panel = null;
+        panel = provider.Create(fullPath, new VirtualPanelContext(
             () =>
             {
-                if (ReferenceEquals(owner.ArchivePanel, browser))
+                if (ReferenceEquals(owner.VirtualPanel, panel))
                 {
-                    owner.ArchivePanel = null;
+                    owner.VirtualPanel = null;
                     owner.Activate();
                 }
             },
@@ -79,9 +89,9 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
                 return result?.Text;
             },
             path => _dialogService.ShowDialogAsync(nameof(FileViewerDialogViewModel),
-                new FileViewerNavigationParameter(path)));
-        owner.ArchivePanel = browser;
-        return browser.LoadAsync();
+                new FileViewerNavigationParameter(path))));
+        owner.VirtualPanel = panel;
+        return panel.LoadAsync();
     }
 
     public async Task PackAsync(string fullPath)

@@ -104,7 +104,7 @@ public class FileTransferWorkflowTests
         }
         else
         {
-            _target.SetupGet(panel => panel.HasArchivePanel).Returns(true);
+            _target.SetupGet(panel => panel.HasVirtualPanel).Returns(true);
         }
         _answer.SetResult(new FileTransferDialogResult(new Dictionary<string, string> {[_sourcePath] = "destination"}));
 

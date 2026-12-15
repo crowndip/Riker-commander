@@ -6,7 +6,9 @@ namespace RikerCommander.ViewModels.Services.Interfaces;
 
 public interface IFileSystemNodeFacade
 {
-    Task OpenArchiveAsync(string fullPath);
+    bool CanBrowseAsVirtualPanel(string fullPath);
+
+    Task BrowseAsVirtualPanelAsync(string fullPath);
 
     Task PackAsync(string fullPath);
 

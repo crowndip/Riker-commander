@@ -361,7 +361,7 @@ public class FindFilesDialogTests : IDisposable
     public async Task WorkflowRefusesArchivePane()
     {
         var source = new Mock<IFilesPanelViewModel>();
-        source.Setup(p => p.HasArchivePanel).Returns(true);
+        source.Setup(p => p.HasVirtualPanel).Returns(true);
         var mediator = new Mock<IFilesOperationsMediator>();
         mediator.Setup(m => m.ActiveFilesPanelViewModel).Returns(source.Object);
 

@@ -201,7 +201,7 @@ public class OperationsViewModel : ViewModelBase, IOperationsViewModel
     {
         var active = _filesOperationsMediator.ActiveFilesPanelViewModel;
         var remoteOwner = _filesOperationsMediator.RemotePanelOwner;
-        if (active?.HasArchivePanel == true || active is not null && ReferenceEquals(remoteOwner, active))
+        if (active?.HasVirtualPanel == true || active is not null && ReferenceEquals(remoteOwner, active))
         {
             throw new InvalidOperationException("This local file operation cannot run in an archive or remote pane.");
         }
@@ -214,7 +214,7 @@ public class OperationsViewModel : ViewModelBase, IOperationsViewModel
     private void EnsureLocalTarget()
     {
         var inactive = _filesOperationsMediator.InactiveFilesPanelViewModel;
-        if (inactive?.HasArchivePanel == true || inactive is not null &&
+        if (inactive?.HasVirtualPanel == true || inactive is not null &&
             ReferenceEquals(_filesOperationsMediator.RemotePanelOwner, inactive))
         {
             throw new InvalidOperationException("This local file operation cannot target an archive or remote pane.");

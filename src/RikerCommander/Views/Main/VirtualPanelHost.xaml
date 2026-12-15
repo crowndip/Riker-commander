@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RikerCommander.Views.Main.VirtualPanelHost">
+    <Grid Classes="defaultBackgroundColorGrid" RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,1">
+            <Button Classes="iconButton" Content="[..]" Command="{Binding ParentCommand}"
+                    ToolTip.Tip="Parent folder (Backspace); leave pane at its root" />
+            <TextBox Grid.Column="1" Classes="directoryTextBox" IsReadOnly="True"
+                     Text="{Binding DisplayPath}" ToolTip.Tip="{Binding DisplayPath}" />
+            <Button Grid.Column="2" Classes="iconButton" Content="Close"
+                    Command="{Binding CloseCommand}" ToolTip.Tip="Close pane (Escape)" />
+        </Grid>
+        <ContentControl Grid.Row="1" Content="{Binding}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        <ProgressBar Grid.Row="1" Height="3" VerticalAlignment="Top"
+                     IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto" Margin="4,1">
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource MainWindowForegroundBrush}" />
+            <ItemsControl x:Name="ActionButtons" Grid.Row="1" ItemsSource="{Binding Actions}"
+                          HorizontalAlignment="Right" IsEnabled="{Binding !IsLoading}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Classes="iconButton" Content="{Binding DisplayLabel}" Command="{Binding Command}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -123,7 +123,7 @@ public partial class MainWindow : Window
 
     private void ShortcutPanelOnPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
     {
-        if (eventArgs.PropertyName == nameof(IFilesPanelViewModel.HasArchivePanel))
+        if (eventArgs.PropertyName == nameof(IFilesPanelViewModel.HasVirtualPanel))
         {
             UpdateArchiveShortcuts();
         }
@@ -150,7 +150,7 @@ public partial class MainWindow : Window
             KeyBindings.Add(binding);
         }
         _archiveSuspendedKeyBindings.Clear();
-        if (panel?.HasArchivePanel != true)
+        if (panel?.HasVirtualPanel != true)
         {
             return;
         }

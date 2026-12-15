@@ -72,6 +72,11 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<ISystemDialogService>(),
             resolver.GetRequiredService<IOpenWithApplicationService>(),
             resolver.GetRequiredService<IPathService>(),
+            resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>(),
+            resolver.GetServices<IVirtualPanelProvider>()
+        ));
+        services.RegisterLazySingleton<IVirtualPanelProvider>(() => new ArchiveVirtualPanelProvider(
+            resolver.GetRequiredService<IArchiveService>(),
             resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>()
         ));
         services.RegisterLazySingleton<IDragAndDropOperationsMediator>(() => new DragAndDropOperationsMediator(

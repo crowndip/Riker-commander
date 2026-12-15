@@ -13,6 +13,8 @@ public class DialogWindowBase<TResult> : Window
 
     protected DialogViewModelBase<TResult> ViewModel => (DialogViewModelBase<TResult>) DataContext;
 
+    protected virtual bool IsSizeLocked => true;
+
     protected DialogWindowBase()
     {
         SubscribeToViewEvents();
@@ -25,7 +27,10 @@ public class DialogWindowBase<TResult> : Window
 
     private void OnOpened(object sender, EventArgs e)
     {
-        LockSize();
+        if (IsSizeLocked)
+        {
+            LockSize();
+        }
         CenterDialog();
 
         OnOpened();

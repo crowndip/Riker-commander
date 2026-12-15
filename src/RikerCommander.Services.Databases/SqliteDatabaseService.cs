@@ -81,7 +81,11 @@ public sealed class SqliteDatabaseService : ISqliteDatabaseService
         }), cancellationToken);
 
     public Task<DatabaseTablePage> ReadPageAsync(string databasePath, string objectName, long offset, int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadPageAsync(databasePath, objectName, offset, pageSize, null, cancellationToken);
+
+    public Task<DatabaseTablePage> ReadPageAsync(string databasePath, string objectName, long offset, int pageSize,
+        DatabaseTableSort sort, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(objectName))
         {
@@ -94,8 +98,20 @@ public sealed class SqliteDatabaseService : ISqliteDatabaseService
         return Task.Run(() => Execute(databasePath, cancellationToken, connection =>
         {
             var canonicalName = ResolveTableOrView(connection, objectName);
+            var orderBy = string.Empty;
+            if (sort is not null)
+            {
+                using var schema = connection.CreateCommand();
+                schema.CommandText = $"SELECT * FROM {QuoteIdentifier(canonicalName)} LIMIT 0";
+                using var schemaReader = schema.ExecuteReader();
+                ArgumentOutOfRangeException.ThrowIfNegative(sort.ColumnIndex);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(sort.ColumnIndex, schemaReader.FieldCount);
+                // A validated column position handles unusual or duplicate names without interpolating identifiers.
+                orderBy = " ORDER BY " + (sort.ColumnIndex + 1).ToString(CultureInfo.InvariantCulture) +
+                          (sort.Descending ? " DESC" : " ASC");
+            }
             using var command = connection.CreateCommand();
-            command.CommandText = $"SELECT * FROM {QuoteIdentifier(canonicalName)} LIMIT $limit OFFSET $offset";
+            command.CommandText = $"SELECT * FROM {QuoteIdentifier(canonicalName)}{orderBy} LIMIT $limit OFFSET $offset";
             command.Parameters.AddWithValue("$limit", pageSize + 1);
             command.Parameters.AddWithValue("$offset", offset);
             using var reader = command.ExecuteReader();

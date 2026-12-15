@@ -29,4 +29,8 @@ public interface ISqliteDatabaseService
     /// </summary>
     Task<DatabaseTablePage> ReadPageAsync(string databasePath, string objectName, long offset, int pageSize,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Sorts the entire table or view before selecting the requested page.</summary>
+    Task<DatabaseTablePage> ReadPageAsync(string databasePath, string objectName, long offset, int pageSize,
+        DatabaseTableSort sort, CancellationToken cancellationToken = default);
 }

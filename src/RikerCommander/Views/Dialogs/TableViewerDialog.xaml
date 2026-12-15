@@ -6,6 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
         x:Class="RikerCommander.Views.Dialogs.TableViewerDialog"
         Width="1000" Height="700" MinWidth="700" MinHeight="420"
+        CanResize="True" CanMaximize="True"
         Title="{Binding Title}">
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="14">
@@ -21,7 +22,8 @@
             <TabItem Header="Data" IsVisible="{Binding HasRows}">
                 <DataGrid x:Name="RowsDataGrid" ItemsSource="{Binding Rows}"
                           AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
-                          CanUserSortColumns="False" CanUserResizeColumns="True" CanUserReorderColumns="True"
+                          CanUserSortColumns="True" CanUserResizeColumns="True" CanUserReorderColumns="True"
+                          Sorting="OnSorting"
                           GridLinesVisibility="All" HeadersVisibility="All" FontFamily="monospace" />
             </TabItem>
             <TabItem Header="SQL">

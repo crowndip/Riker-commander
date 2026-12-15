@@ -33,6 +33,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
     public string DisplayPath => ArchivePath + Path.DirectorySeparatorChar +
                                  _directory.Replace('/', Path.DirectorySeparatorChar);
     public ObservableCollection<ArchivePanelEntry> Entries { get; } = new();
+    public ObservableCollection<ArchivePanelEntry> SelectedEntries { get; } = new();
     public ArchivePanelEntry SelectedEntry
     {
         get => _selectedEntry;
@@ -93,6 +94,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
         _loadingCancellation = cancellation;
         IsLoading = true;
         _archiveEntries = Array.Empty<ArchiveEntryInfo>();
+        SelectedEntries.Clear();
         SelectedEntry = null;
         Entries.Clear();
         StatusMessage = "Reading archive...";
@@ -212,6 +214,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
 
         _directory = directory;
         this.RaisePropertyChanged(nameof(DisplayPath));
+        SelectedEntries.Clear();
         SelectedEntry = null;
         Entries.Clear();
         Entries.Add(new ArchivePanelEntry("[..]", string.Empty, true, true, 0));
@@ -230,63 +233,89 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
         {
             return;
         }
-        var selected = SelectedEntry;
-        if (selected is null || selected.IsParent)
+        var selected = (SelectedEntries.Count > 0 ? SelectedEntries : new[] {SelectedEntry}.AsEnumerable())
+            .Where(entry => entry is not null && !entry.IsParent && Entries.Contains(entry))
+            .Distinct().ToArray();
+        if (selected.Length == 0)
         {
             StatusMessage = "Select a file or folder to extract to the other pane.";
             return;
         }
+        var copied = 0;
         IsLoading = true;
         try
         {
             var outputDirectory = _getOutputDirectory();
             if (_promptDestination is not null)
             {
-                outputDirectory = await _promptDestination($"Copy '{selected.Name}' to:", outputDirectory);
+                var prompt = selected.Length == 1 ? $"Copy '{selected[0].Name}' to:" : $"Copy {selected.Length} selected items to:";
+                outputDirectory = await _promptDestination(prompt, outputDirectory);
                 if (string.IsNullOrWhiteSpace(outputDirectory))
                 {
                     StatusMessage = "Copy cancelled.";
                     return;
                 }
             }
-            Directory.CreateDirectory(outputDirectory);
-            var target = Path.Combine(outputDirectory, selected.Name);
-            if (File.Exists(target) || Directory.Exists(target))
+            var targets = new HashSet<string>(OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (var entry in selected)
             {
-                StatusMessage = $"Copy cancelled: '{target}' already exists. Nothing was overwritten.";
-                return;
+                var target = Path.Combine(outputDirectory, entry.Name);
+                if (File.Exists(target) || Directory.Exists(target))
+                {
+                    StatusMessage = $"Copy cancelled: '{target}' already exists. Nothing was copied or overwritten.";
+                    return;
+                }
+                if (!targets.Add(target))
+                {
+                    StatusMessage = $"Copy cancelled: multiple selected items have the same destination '{target}'. Nothing was copied.";
+                    return;
+                }
             }
-            var keys = GetEntryKeys(selected);
-            // Stage next to the destination so the item lands directly in it, as with a normal copy.
+            var keys = selected.SelectMany(GetEntryKeys).Distinct(StringComparer.Ordinal).ToArray();
+            Directory.CreateDirectory(outputDirectory);
+            // Stage the entire batch before moving selected roots directly into the destination.
             var staging = Path.Combine(outputDirectory, ".rikercommander-extract-" + Guid.NewGuid().ToString("N"));
             try
             {
                 await _archiveService.ExtractSelectedAsync(ArchivePath, staging, keys);
-                var staged = Path.Combine(staging, selected.Key.Replace('/', Path.DirectorySeparatorChar));
-                if (Directory.Exists(staged))
+                foreach (var entry in selected)
                 {
-                    Directory.Move(staged, target);
+                    var staged = Path.Combine(staging, entry.Key.Replace('/', Path.DirectorySeparatorChar));
+                    if (!Directory.Exists(staged) && !File.Exists(staged))
+                    {
+                        throw new FileNotFoundException("The archive entry was not extracted.", entry.Key);
+                    }
                 }
-                else if (File.Exists(staged))
+                foreach (var entry in selected)
                 {
-                    File.Move(staged, target, false);
-                }
-                else
-                {
-                    throw new FileNotFoundException("The archive entry was not extracted.", selected.Key);
+                    var staged = Path.Combine(staging, entry.Key.Replace('/', Path.DirectorySeparatorChar));
+                    var target = Path.Combine(outputDirectory, entry.Name);
+                    if (entry.IsDirectory)
+                    {
+                        Directory.Move(staged, target);
+                    }
+                    else
+                    {
+                        File.Move(staged, target, false);
+                    }
+                    copied++;
                 }
             }
             finally
             {
                 TryDeleteDirectory(staging);
             }
-            StatusMessage = $"Copied '{selected.Name}' to '{outputDirectory}'.";
+            StatusMessage = selected.Length == 1
+                ? $"Copied '{selected[0].Name}' to '{outputDirectory}'."
+                : $"Copied {selected.Length} items to '{outputDirectory}'.";
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException and
                                           not AccessViolationException)
         {
             _logger.LogError(exception, "Unable to extract from archive {ArchivePath}", ArchivePath);
-            StatusMessage = $"Extraction failed: {exception.Message}";
+            StatusMessage = copied == 0 ? $"Extraction failed: {exception.Message}"
+                : $"Extraction failed after copying {copied} of {selected.Length} items: {exception.Message}";
         }
         finally
         {

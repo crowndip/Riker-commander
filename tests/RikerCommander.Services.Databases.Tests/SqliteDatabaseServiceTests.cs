@@ -106,6 +106,71 @@ public sealed class SqliteDatabaseServiceTests : IDisposable
         Assert.EndsWith("…", last.Rows[1][4]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SortsTheEntireTableNumericallyBeforePaging(bool descending)
+    {
+        using (var connection = new SqliteConnection($"Data Source={_databasePath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE numbers(id INTEGER PRIMARY KEY, value INTEGER);
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 601)
+                INSERT INTO numbers(id, value) SELECT i, 602-i FROM n;
+                CREATE VIEW number_view AS SELECT value FROM numbers;
+                """;
+            command.ExecuteNonQuery();
+        }
+        var hash = Hash(_databasePath);
+        var sort = new DatabaseTableSort(1, descending);
+        var actual = new System.Collections.Generic.List<int>();
+        for (var offset = 0; offset < 601; offset += 200)
+        {
+            var page = await _service.ReadPageAsync(_databasePath, "numbers", offset, 200, sort);
+            Assert.Equal(offset, page.Offset);
+            Assert.Equal(offset < 600, page.HasMore);
+            actual.AddRange(page.Rows.Select(row => int.Parse(row[1])));
+        }
+        var expected = descending ? Enumerable.Range(1, 601).Reverse() : Enumerable.Range(1, 601);
+        Assert.Equal(expected, actual);
+        var view = await _service.ReadPageAsync(_databasePath, "number_view", 200, 200, new DatabaseTableSort(0, descending));
+        Assert.Equal(expected.Skip(200).Take(200).Select(value => value.ToString()), view.Rows.Select(row => row[0]));
+        Assert.Equal(hash, Hash(_databasePath));
+    }
+
+    [Fact]
+    public async Task SortsNullsAndUnusualColumnNamesUsingSqliteSemantics()
+    {
+        using (var connection = new SqliteConnection($"Data Source={_databasePath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """"
+                CREATE TABLE "odd table" ("odd ""column""; DROP TABLE people; --" TEXT);
+                INSERT INTO "odd table" VALUES ('z'), (NULL), ('a');
+                """";
+            command.ExecuteNonQuery();
+        }
+        var ascending = await _service.ReadPageAsync(_databasePath, "odd table", 0, 10, new DatabaseTableSort(0));
+        var descending = await _service.ReadPageAsync(_databasePath, "odd table", 0, 10, new DatabaseTableSort(0, true));
+
+        Assert.Equal(new[] {"NULL", "a", "z"}, ascending.Rows.Select(row => row[0]));
+        Assert.Equal(new[] {"z", "a", "NULL"}, descending.Rows.Select(row => row[0]));
+        Assert.Equal(6, (await _service.ReadPageAsync(_databasePath, "people", 0, 10)).Rows.Count);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    [InlineData(int.MaxValue)]
+    public async Task RejectsSortColumnsOutsideTheResultSchema(int index)
+    {
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            _service.ReadPageAsync(_databasePath, "people", 0, 10, new DatabaseTableSort(index)));
+    }
+
     [Fact]
     public async Task ReadPageReadsViewsAndQuotesUnusualNames()
     {
@@ -140,6 +205,7 @@ public sealed class SqliteDatabaseServiceTests : IDisposable
         await _service.ListObjectsAsync(_databasePath);
         await _service.ReadPageAsync(_databasePath, "people", 0, 100);
         await _service.ReadPageAsync(_databasePath, "adults", 0, 100);
+        await _service.ReadPageAsync(_databasePath, "people", 0, 100, new DatabaseTableSort(1, true));
         await _service.SearchContentAsync(_databasePath, "Ann", false);
 
         Assert.Equal(hash, Hash(_databasePath));

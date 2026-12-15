@@ -21,6 +21,9 @@ public sealed record DatabaseTablePage(
     long Offset,
     bool HasMore);
 
+/// <summary>Zero-based result-column index; ordering uses SQLite's native value types and collation.</summary>
+public sealed record DatabaseTableSort(int ColumnIndex, bool Descending = false);
+
 public sealed record DatabaseContentMatch(DatabaseObjectInfo Table, string ColumnName, string Preview);
 
 public sealed record DatabaseSearchIssue(string TableName, string Message);

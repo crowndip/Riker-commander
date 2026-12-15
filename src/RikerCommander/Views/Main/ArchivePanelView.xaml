@@ -4,9 +4,10 @@
              Loaded="OnLoaded">
     <DataGrid x:Name="ArchiveDataGrid" ItemsSource="{Binding Entries}"
                   SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
-                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
                   RowHeight="24" GridLinesVisibility="None" HeadersVisibility="Column"
                   CanUserReorderColumns="False" CanUserResizeColumns="True"
+                  SelectionChanged="OnSelectionChanged"
                   DoubleTapped="OnDoubleTapped" CellPointerPressed="OnCellPointerPressed">
             <DataGrid.Styles>
                 <Style Selector="DataGridRow">

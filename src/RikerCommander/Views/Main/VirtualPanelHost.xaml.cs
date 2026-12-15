@@ -57,7 +57,7 @@ public sealed partial class VirtualPanelHost : UserControl
             args.KeyModifiers == KeyModifiers.None &&
             args.Key is Key.F3 or Key.F4 or Key.F5 or Key.F6 or Key.F7 or Key.F8 ||
             (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 &&
-            args.Key is Key.A or Key.C or Key.X or Key.V or Key.M)
+            args.Key is Key.C or Key.X or Key.V or Key.M)
         {
             panel.ExplainReadOnly();
             args.Handled = true;

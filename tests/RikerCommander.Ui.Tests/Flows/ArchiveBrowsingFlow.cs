@@ -9,9 +9,11 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using RikerCommander.Ui.Tests.Common;
+using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.MainWindow;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Nodes;
+using RikerCommander.Views.Dialogs;
 using RikerCommander.Views.Main;
 using Xunit;
 
@@ -129,6 +131,148 @@ public class ArchiveBrowsingFlow
             File.Delete(archivePath);
             directory.Delete();
         }
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task MultipleArchiveFilesAndFoldersCopyRecursivelyToOppositePane(bool copyAll, int panelIndex)
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        foreach (var owned in window.OwnedWindows.ToArray())
+        {
+            owned.Close();
+        }
+        window.Activate();
+        Assert.True(await WaitService.WaitForConditionAsync(() => window.IsEnabled && !window.OwnedWindows.Any()));
+        var panels = window.GetVisualDescendants().OfType<FilesPanelView>().ToArray();
+        var panel = panels[panelIndex];
+        var owner = (IFilesPanelViewModel) panel.DataContext;
+        var opposite = (IFilesPanelViewModel) panels[1 - panelIndex].DataContext;
+        var previousDirectory = owner.CurrentDirectory;
+        var previousOppositeDirectory = opposite.CurrentDirectory;
+        var root = Directory.CreateTempSubdirectory("riker-archive-batch-ui-");
+        var source = Directory.CreateDirectory(Path.Combine(root.FullName, "source"));
+        var destination = Directory.CreateDirectory(Path.Combine(root.FullName, "destination"));
+        var archivePath = Path.Combine(source.FullName, "sample.zip");
+        using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            foreach (var (key, content) in new[]
+                     {
+                         ("container/first.txt", "first"), ("container/second.txt", "second"),
+                         ("container/folder/nested/child.txt", "child"),
+                         ("container/folder/empty/", (string) null), ("container/empty/", null),
+                         ("container/folder-other/skip.txt", "not selected"), ("container/skip.txt", "skip")
+                     })
+            {
+                var entry = zip.CreateEntry(key);
+                if (content is not null)
+                {
+                    using var writer = new StreamWriter(entry.Open());
+                    writer.Write(content);
+                }
+            }
+        }
+        var archiveBytes = File.ReadAllBytes(archivePath);
+        try
+        {
+            owner.CurrentDirectory = source.FullName;
+            opposite.CurrentDirectory = destination.FullName;
+            owner.Activate();
+            Assert.True(await WaitService.WaitForConditionAsync(() => !owner.IsLoading && !opposite.IsLoading &&
+                FindName(panel, archivePath) is not null));
+            Click(window, FindName(panel, archivePath), 1);
+            Keyboard.PressKey(window, Key.Enter);
+            Assert.True(await WaitService.WaitForConditionAsync(() => owner.VirtualPanel is {IsLoading: false}));
+            var browser = Assert.IsType<ArchivePanelViewModel>(owner.VirtualPanel);
+            Assert.True(await WaitService.WaitForConditionAsync(() =>
+                panel.GetVisualDescendants().OfType<ArchivePanelView>().Any()));
+            var archiveView = panel.GetVisualDescendants().OfType<ArchivePanelView>().Single();
+            var grid = archiveView.FindControl<DataGrid>("ArchiveDataGrid");
+            ClickArchiveEntry(window, archiveView, "container");
+            Keyboard.PressKey(window, Key.Enter);
+            Assert.Equal(new[] {"[..]", "empty", "folder", "folder-other", "first.txt", "second.txt", "skip.txt"},
+                browser.Entries.Select(e => e.Name));
+
+            // The new first row occupies the clicked container row; do not generate a double-click on it.
+            await Task.Delay(600);
+            ClickArchiveEntry(window, archiveView, "empty");
+            Assert.Equal("empty", Assert.Single(browser.SelectedEntries).Name);
+            ClickArchiveEntry(window, archiveView, "folder", RawInputModifiers.Shift);
+            Assert.Equal(new[] {"empty", "folder"}, browser.SelectedEntries.Select(e => e.Name).OrderBy(n => n));
+            ClickArchiveEntry(window, archiveView, "first.txt", RawInputModifiers.Control);
+            Assert.Equal(3, browser.SelectedEntries.Count);
+            ClickArchiveEntry(window, archiveView, "folder", RawInputModifiers.Control);
+            Assert.Equal(2, browser.SelectedEntries.Count);
+            Assert.DoesNotContain(browser.SelectedEntries, e => e.Name == "folder");
+            ClickArchiveEntry(window, archiveView, "folder", RawInputModifiers.Control);
+            Assert.Equal(3, grid.SelectedItems.Count);
+            if (copyAll)
+            {
+                grid.Focus();
+                Keyboard.PressKey(window, Key.A, RawInputModifiers.Control);
+                Assert.Equal(6, browser.SelectedEntries.Count);
+            }
+            Assert.DoesNotContain(browser.SelectedEntries, e => e.IsParent);
+            Assert.Empty(owner.SelectedFileSystemNodes);
+            if (copyAll)
+            {
+                var button = panel.GetVisualDescendants().OfType<VirtualPanelHost>().Single()
+                    .FindControl<ItemsControl>("ActionButtons").GetVisualDescendants().OfType<Button>()
+                    .Single(candidate => Equals(candidate.Content, "Extract selected [F5]"));
+                Click(window, button, 1);
+            }
+            else
+            {
+                grid.Focus();
+                Keyboard.PressKey(window, Key.F5);
+            }
+            Assert.True(await WaitService.WaitForConditionAsync(() =>
+                window.OwnedWindows.OfType<TextInputDialog>().Any()));
+            var dialog = window.OwnedWindows.OfType<TextInputDialog>().Single();
+            var prompt = Assert.IsType<TextInputDialogViewModel>(dialog.DataContext);
+            Assert.Equal(destination.FullName, prompt.Text);
+            Assert.Equal($"Copy {(copyAll ? 6 : 3)} selected items to:", prompt.Prompt);
+            prompt.ConfirmCommand.Execute(null);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !browser.IsLoading &&
+                browser.StatusMessage.StartsWith("Copied "), 100, 100), browser.StatusMessage);
+
+            var expected = copyAll
+                ? new[] {"empty", "first.txt", "folder", "folder-other", "second.txt", "skip.txt"}
+                : new[] {"empty", "first.txt", "folder"};
+            Assert.Equal(expected, Directory.GetFileSystemEntries(destination.FullName).Select(Path.GetFileName).OrderBy(n => n));
+            Assert.Equal("first", File.ReadAllText(Path.Combine(destination.FullName, "first.txt")));
+            Assert.Equal("child", File.ReadAllText(Path.Combine(destination.FullName, "folder", "nested", "child.txt")));
+            Assert.True(Directory.Exists(Path.Combine(destination.FullName, "empty")));
+            Assert.True(Directory.Exists(Path.Combine(destination.FullName, "folder", "empty")));
+            Assert.False(Directory.Exists(Path.Combine(destination.FullName, "container")));
+            Assert.Equal(archiveBytes, File.ReadAllBytes(archivePath));
+            Assert.Same(browser, owner.VirtualPanel);
+        }
+        finally
+        {
+            foreach (var owned in window.OwnedWindows.OfType<TextInputDialog>().ToArray())
+            {
+                owned.Close();
+            }
+            owner.VirtualPanel = null;
+            owner.CurrentDirectory = previousDirectory;
+            opposite.CurrentDirectory = previousOppositeDirectory;
+            root.Delete(true);
+        }
+    }
+
+    private static void ClickArchiveEntry(TopLevel window, ArchivePanelView view, string name,
+        RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.UpdateLayout();
+        var target = view.GetVisualDescendants().OfType<TextBlock>()
+            .First(text => text.Text == name && text.DataContext is ArchivePanelEntry);
+        var point = target.TranslatePoint(new Point(4, target.Bounds.Height / 2), window);
+        Assert.True(point.HasValue);
+        window.MouseDown(point.Value, MouseButton.Left, modifiers);
+        window.MouseUp(point.Value, MouseButton.Left, modifiers);
+        window.UpdateLayout();
     }
 
     private static TextBlock FindName(FilesPanelView panel, string path) => panel.GetVisualDescendants()

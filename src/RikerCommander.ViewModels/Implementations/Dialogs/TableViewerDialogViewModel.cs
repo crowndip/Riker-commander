@@ -20,6 +20,7 @@ public sealed class TableViewerDialogViewModel :
     private readonly ISqliteDatabaseService _databaseService;
     private CancellationTokenSource _cancellation;
     private DatabaseTablePage _page;
+    private DatabaseTableSort _sort;
     private IReadOnlyList<string> _columns = Array.Empty<string>();
     private IReadOnlyList<IReadOnlyList<string>> _rows = Array.Empty<IReadOnlyList<string>>();
     private string _statusMessage = string.Empty;
@@ -83,6 +84,18 @@ public sealed class TableViewerDialogViewModel :
 
     public bool HasNextPage => _page is { HasMore: true };
 
+    public int? SortColumnIndex => _sort?.ColumnIndex;
+
+    public bool IsSortDescending => _sort?.Descending == true;
+
+    public Task SortAsync(int columnIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(columnIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(columnIndex, Columns.Count);
+        var sort = new DatabaseTableSort(columnIndex, SortColumnIndex == columnIndex && !IsSortDescending);
+        return LoadPageAsync(0, sort: sort);
+    }
+
     public override async Task ActivateAsync(TableViewerNavigationParameter parameter,
         CancellationToken cancellationToken = default)
     {
@@ -115,26 +128,36 @@ public sealed class TableViewerDialogViewModel :
     private Task NextPageAsync() =>
         HasNextPage ? LoadPageAsync(_page.Offset + _page.Rows.Count) : Task.CompletedTask;
 
-    private async Task LoadPageAsync(long offset, CancellationToken externalCancellation = default)
+    private async Task LoadPageAsync(long offset, CancellationToken externalCancellation = default,
+        DatabaseTableSort sort = null)
     {
         if (!HasRows)
         {
             return;
         }
 
+        sort ??= _sort;
         Cancel();
-        _cancellation?.Dispose();
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(externalCancellation);
         _cancellation = cancellation;
         IsBusy = true;
         StatusMessage = "Reading rows...";
         try
         {
-            var page = await _databaseService.ReadPageAsync(DatabasePath, DatabaseObject.Name, offset, PageSize,
-                cancellation.Token);
+            var page = sort is null
+                ? await _databaseService.ReadPageAsync(DatabasePath, DatabaseObject.Name, offset, PageSize, cancellation.Token)
+                : await _databaseService.ReadPageAsync(DatabasePath, DatabaseObject.Name, offset, PageSize, sort, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(_cancellation, cancellation))
+            {
+                return;
+            }
             _page = page;
+            _sort = sort;
             Columns = page.Columns;
             Rows = page.Rows;
+            this.RaisePropertyChanged(nameof(SortColumnIndex));
+            this.RaisePropertyChanged(nameof(IsSortDescending));
             this.RaisePropertyChanged(nameof(HasPreviousPage));
             this.RaisePropertyChanged(nameof(HasNextPage));
             StatusMessage = page.Rows.Count == 0
@@ -144,18 +167,26 @@ public sealed class TableViewerDialogViewModel :
         }
         catch (OperationCanceledException) when (!externalCancellation.IsCancellationRequested)
         {
-            StatusMessage = "Loading cancelled.";
+            if (ReferenceEquals(_cancellation, cancellation))
+            {
+                StatusMessage = "Loading cancelled.";
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            StatusMessage = $"Unable to read rows: {exception.Message}";
+            if (ReferenceEquals(_cancellation, cancellation))
+            {
+                StatusMessage = $"Unable to read rows: {exception.Message}";
+            }
         }
         finally
         {
             if (ReferenceEquals(_cancellation, cancellation))
             {
+                _cancellation = null;
                 IsBusy = false;
             }
+            cancellation.Dispose();
         }
     }
 
@@ -164,6 +195,5 @@ public sealed class TableViewerDialogViewModel :
     public void Dispose()
     {
         Cancel();
-        _cancellation?.Dispose();
     }
 }

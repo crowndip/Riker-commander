@@ -5,11 +5,15 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
+using RikerCommander.Services.Abstractions.Models.Databases;
+using RikerCommander.Services.Databases;
 using RikerCommander.Ui.Tests.Common;
+using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.MainWindow;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
@@ -137,6 +141,141 @@ public class SqliteBrowsingFlow
             }
             owner.VirtualPanel = null;
             owner.CurrentDirectory = previousDirectory;
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SqliteViewerCanResizeMaximizeAndRestoreWithoutChangingOtherDialogs()
+    {
+        AvaloniaApp.GetApp();
+        var owner = new Window {Width = 1400, Height = 1000};
+        using var dialog = new TableViewerDialog
+        {
+            DataContext = new TableViewerDialogViewModel(new SqliteDatabaseService())
+        };
+        var fixedDialog = new TextInputDialog {DataContext = new TextInputDialogViewModel()};
+        try
+        {
+            owner.Show();
+            dialog.Show(owner);
+            Assert.True(dialog.CanResize);
+            Assert.True(dialog.CanMaximize);
+            Assert.Equal(700, dialog.MinWidth);
+            Assert.Equal(420, dialog.MinHeight);
+            Assert.True(double.IsPositiveInfinity(dialog.MaxWidth));
+            Assert.True(double.IsPositiveInfinity(dialog.MaxHeight));
+            var tabs = dialog.FindControl<TabControl>("ViewerTabs");
+            dialog.UpdateLayout();
+            var initialContentSize = tabs.Bounds.Size;
+
+            dialog.Width = 1250;
+            dialog.Height = 900;
+            Assert.True(await WaitService.WaitForConditionAsync(() =>
+                dialog.ClientSize.Width == 1250 && dialog.ClientSize.Height == 900));
+            dialog.UpdateLayout();
+            Assert.True(tabs.Bounds.Width > initialContentSize.Width);
+            Assert.True(tabs.Bounds.Height > initialContentSize.Height);
+
+            dialog.WindowState = WindowState.Maximized;
+            Assert.True(await WaitService.WaitForConditionAsync(() => dialog.WindowState == WindowState.Maximized));
+            dialog.WindowState = WindowState.Normal;
+            Assert.True(await WaitService.WaitForConditionAsync(() => dialog.WindowState == WindowState.Normal));
+            dialog.Width = 800;
+            dialog.Height = 500;
+            Assert.True(await WaitService.WaitForConditionAsync(() =>
+                dialog.ClientSize.Width == 800 && dialog.ClientSize.Height == 500));
+
+            fixedDialog.Show(owner);
+            Assert.Equal(fixedDialog.Width, fixedDialog.MinWidth);
+            Assert.Equal(fixedDialog.Width, fixedDialog.MaxWidth);
+            Assert.Equal(fixedDialog.Height, fixedDialog.MinHeight);
+            Assert.Equal(fixedDialog.Height, fixedDialog.MaxHeight);
+        }
+        finally
+        {
+            fixedDialog.Close();
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [Fact]
+    public async Task ClickingColumnHeadersSortsWholeTableBeforePagingAndPreservesColumnLayout()
+    {
+        AvaloniaApp.GetApp();
+        var directory = Directory.CreateTempSubdirectory("riker-sqlite-sort-");
+        var path = Path.Combine(directory.FullName, "numbers.db");
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE numbers(id INTEGER PRIMARY KEY, value INTEGER);
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 451)
+                INSERT INTO numbers(id, value) SELECT i, 452-i FROM n;
+                """;
+            command.ExecuteNonQuery();
+        }
+        var before = File.ReadAllBytes(path);
+        using var viewer = new TableViewerDialogViewModel(new SqliteDatabaseService());
+        var owner = new Window {Width = 1100, Height = 800};
+        using var dialog = new TableViewerDialog {DataContext = viewer};
+        try
+        {
+            owner.Show();
+            dialog.Show(owner);
+            await viewer.ActivateAsync(new TableViewerNavigationParameter(path,
+                new DatabaseObjectInfo("numbers", DatabaseObjectKind.Table, "numbers", "CREATE TABLE numbers(id, value)")));
+            Assert.Equal("451", viewer.Rows[0][1]);
+            var grid = dialog.FindControl<DataGrid>("RowsDataGrid");
+            var valueColumn = grid.Columns[1];
+            valueColumn.Width = new DataGridLength(180);
+            valueColumn.DisplayIndex = 0;
+            dialog.UpdateLayout();
+            ClickHeader("value");
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.SortColumnIndex == 1));
+            Assert.Equal(Enumerable.Range(1, 200).Select(i => i.ToString()), viewer.Rows.Select(row => row[1]));
+            Assert.Equal("value [ASC]", valueColumn.Header);
+
+            viewer.NextPageCommand.Execute(null);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.HasPreviousPage));
+            Assert.Equal(Enumerable.Range(201, 200).Select(i => i.ToString()), viewer.Rows.Select(row => row[1]));
+            Assert.Same(valueColumn, grid.Columns[1]);
+            Assert.Equal(0, valueColumn.DisplayIndex);
+            Assert.Equal(180, valueColumn.Width.Value);
+            ClickHeader("value [ASC]");
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.IsSortDescending));
+            Assert.False(viewer.HasPreviousPage);
+            Assert.Equal(Enumerable.Range(252, 200).Reverse().Select(i => i.ToString()), viewer.Rows.Select(row => row[1]));
+            Assert.Equal("value [DESC]", valueColumn.Header);
+            viewer.NextPageCommand.Execute(null);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.HasPreviousPage));
+            Assert.Equal(Enumerable.Range(52, 200).Reverse().Select(i => i.ToString()), viewer.Rows.Select(row => row[1]));
+
+            ClickHeader("id");
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewer.IsBusy && viewer.SortColumnIndex == 0));
+            Assert.False(viewer.IsSortDescending);
+            Assert.Equal(Enumerable.Range(1, 200).Select(i => i.ToString()), viewer.Rows.Select(row => row[0]));
+            Assert.Equal("value", valueColumn.Header);
+            Assert.Equal("id [ASC]", grid.Columns[0].Header);
+            Assert.Equal(before, File.ReadAllBytes(path));
+
+            void ClickHeader(string name)
+            {
+                dialog.UpdateLayout();
+                var header = grid.GetVisualDescendants().OfType<DataGridColumnHeader>()
+                    .Single(item => Equals(item.Content, name));
+                var point = header.TranslatePoint(new Point(header.Bounds.Width / 2, header.Bounds.Height / 2), dialog);
+                Assert.True(point.HasValue);
+                dialog.MouseDown(point.Value, MouseButton.Left);
+                dialog.MouseUp(point.Value, MouseButton.Left);
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
             directory.Delete(true);
         }
     }

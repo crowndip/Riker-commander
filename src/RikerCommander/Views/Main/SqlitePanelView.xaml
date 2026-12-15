@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RikerCommander.Views.Main.SqlitePanelView"
+             Loaded="OnLoaded">
+    <DataGrid x:Name="SqliteDataGrid" ItemsSource="{Binding Entries}"
+              SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+              RowHeight="24" GridLinesVisibility="None" HeadersVisibility="Column"
+              CanUserReorderColumns="False" CanUserResizeColumns="True"
+              DoubleTapped="OnDoubleTapped" CellPointerPressed="OnCellPointerPressed">
+        <DataGrid.Styles>
+            <Style Selector="DataGridRow">
+                <Setter Property="Opacity" Value="1" />
+            </Style>
+            <Style Selector="DataGridRow:selected DataGridCell">
+                <Setter Property="Background" Value="{DynamicResource HighlightBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource HighlightForegroundBrush}" />
+            </Style>
+        </DataGrid.Styles>
+        <DataGrid.Columns>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+            <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="160" />
+        </DataGrid.Columns>
+    </DataGrid>
+</UserControl>

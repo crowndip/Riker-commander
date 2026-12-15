@@ -28,6 +28,9 @@
         <DataTemplate DataType="vmMain:ArchivePanelViewModel">
             <main:ArchivePanelView />
         </DataTemplate>
+        <DataTemplate DataType="vmMain:SqlitePanelViewModel">
+            <main:SqlitePanelView />
+        </DataTemplate>
     </UserControl.DataTemplates>
 
     <Grid>

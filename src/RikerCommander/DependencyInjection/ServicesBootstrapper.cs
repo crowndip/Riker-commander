@@ -6,6 +6,7 @@ using RikerCommander.Services;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
 using RikerCommander.Services.Abstractions.Archive;
+using RikerCommander.Services.Abstractions.Databases;
 using RikerCommander.Services.Abstractions.Drives;
 using RikerCommander.Services.Abstractions.Operations;
 using RikerCommander.Services.Abstractions.RecursiveSearch;
@@ -14,6 +15,7 @@ using RikerCommander.Services.Archive;
 using RikerCommander.Services.Archives;
 using RikerCommander.Services.Behaviors;
 using RikerCommander.Services.Configuration;
+using RikerCommander.Services.Databases;
 using RikerCommander.Services.Drives;
 using RikerCommander.Services.Environment.Enums;
 using RikerCommander.Services.Environment.Implementations;
@@ -183,6 +185,7 @@ public static class ServicesBootstrapper
         services.RegisterLazySingleton<IFileViewerService>(() => new FileViewerService(
             resolver.GetRequiredService<IFileService>()
         ));
+        services.RegisterLazySingleton<ISqliteDatabaseService>(() => new SqliteDatabaseService());
         services.RegisterLazySingleton<ITextEditorService>(() => new TextEditorService(
             resolver.GetRequiredService<IUnitOfWorkFactory>(),
             resolver.GetRequiredService<IPlatformService>(),

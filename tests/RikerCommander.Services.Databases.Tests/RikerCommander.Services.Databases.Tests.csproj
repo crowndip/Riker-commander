@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+	  <ProjectReference Include="..\..\src\RikerCommander.Services.Databases\RikerCommander.Services.Databases.csproj" />
+	</ItemGroup>
+
+</Project>

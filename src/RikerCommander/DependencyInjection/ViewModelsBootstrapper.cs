@@ -4,6 +4,7 @@ using RikerCommander.Services;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
 using RikerCommander.Services.Abstractions.Archive;
+using RikerCommander.Services.Abstractions.Databases;
 using RikerCommander.Services.Abstractions.Drives;
 using RikerCommander.Services.Abstractions.Operations;
 using RikerCommander.Services.Abstractions.RecursiveSearch;
@@ -77,6 +78,11 @@ public static class ViewModelsBootstrapper
         ));
         services.RegisterLazySingleton<IVirtualPanelProvider>(() => new ArchiveVirtualPanelProvider(
             resolver.GetRequiredService<IArchiveService>(),
+            resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>()
+        ));
+        services.RegisterLazySingleton<IVirtualPanelProvider>(() => new SqliteVirtualPanelProvider(
+            resolver.GetRequiredService<ISqliteDatabaseService>(),
+            resolver.GetRequiredService<IDialogService>(),
             resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>()
         ));
         services.RegisterLazySingleton<IDragAndDropOperationsMediator>(() => new DragAndDropOperationsMediator(
@@ -314,6 +320,9 @@ public static class ViewModelsBootstrapper
         ));
         services.Register(() => new FileViewerDialogViewModel(
             resolver.GetRequiredService<IFileViewerService>()
+        ));
+        services.Register(() => new TableViewerDialogViewModel(
+            resolver.GetRequiredService<ISqliteDatabaseService>()
         ));
         services.Register(() => new ExtractArchiveDialogViewModel());
         services.RegisterLazySingleton<IOperationsStateViewModel>(() => new OperationsStatesListViewModel(

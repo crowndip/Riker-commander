@@ -1,0 +1,25 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using RikerCommander.Services.Abstractions.Models.Databases;
+
+namespace RikerCommander.Services.Abstractions.Databases;
+
+/// <summary>
+/// Read-only access to SQLite database files. Implementations must never modify the database.
+/// </summary>
+public interface ISqliteDatabaseService
+{
+    /// <summary>Checks the file header, without opening the database.</summary>
+    bool IsSqliteDatabase(string databasePath);
+
+    Task<IReadOnlyList<DatabaseObjectInfo>> ListObjectsAsync(string databasePath,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads rows of a table or view. <paramref name="objectName"/> must name an existing table or view;
+    /// it is never interpolated into SQL unvalidated.
+    /// </summary>
+    Task<DatabaseTablePage> ReadPageAsync(string databasePath, string objectName, long offset, int pageSize,
+        CancellationToken cancellationToken = default);
+}

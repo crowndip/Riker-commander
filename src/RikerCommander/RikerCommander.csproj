@@ -192,6 +192,7 @@
     <ProjectReference Include="..\RikerCommander.DataAccess.LiteDb\RikerCommander.DataAccess.LiteDb.csproj" />
     <ProjectReference Include="..\RikerCommander.Services.Operations\RikerCommander.Services.Operations.csproj" />
     <ProjectReference Include="..\RikerCommander.Services.Archives\RikerCommander.Services.Archives.csproj" />
+    <ProjectReference Include="..\RikerCommander.Services.Databases\RikerCommander.Services.Databases.csproj" />
     <ProjectReference Include="..\RikerCommander.Services\RikerCommander.Services.csproj" />
     <ProjectReference Include="..\RikerCommander.ViewModels.Windows\RikerCommander.ViewModels.Windows.csproj" />
     <ProjectReference Include="..\RikerCommander.ViewModels\RikerCommander.ViewModels.csproj" />

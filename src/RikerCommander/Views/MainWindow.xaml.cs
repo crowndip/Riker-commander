@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -31,6 +32,8 @@ public partial class MainWindow : Window
     private readonly List<KeyBinding> _configuredKeyBindings = new();
     private readonly List<KeyBinding> _archiveSuspendedKeyBindings = new();
     private IFilesPanelViewModel _shortcutPanel;
+
+    public Task InitializationTask { get; private set; } = Task.CompletedTask;
 
     public MainWindow() : this(null)
     {
@@ -68,7 +71,7 @@ public partial class MainWindow : Window
 
     private async void OnOpened(object sender, EventArgs eventArgs)
     {
-        await UiExceptionGuard.RunAsync(async () =>
+        InitializationTask = UiExceptionGuard.RunAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel mainWindowViewModel ||
                 mainWindowViewModel.MenuViewModel is not MenuViewModel menuViewModel)
@@ -76,15 +79,48 @@ public partial class MainWindow : Window
                 return;
             }
 
+            mainWindowViewModel.PropertyChanged += MainWindowViewModelOnPropertyChanged;
+            ApplyBarVisibility(mainWindowViewModel);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            if (!IsVisible)
+            {
+                return;
+            }
+
             Locator.Current.GetService<IWindowPositionService>()?.Attach(this);
             await menuViewModel.RestoreSessionStateAsync();
-            mainWindowViewModel.PropertyChanged += MainWindowViewModelOnPropertyChanged;
+            var initialDirectory = Program.StartupOptions.InitialDirectory;
+            if (!string.IsNullOrWhiteSpace(initialDirectory) &&
+                await Task.Run(() => Directory.Exists(initialDirectory)))
+            {
+                mainWindowViewModel.ActiveFilesPanelViewModel.CurrentDirectory = Path.GetFullPath(initialDirectory);
+            }
             ApplyBarVisibility(mainWindowViewModel);
             ApplyPanelOrientation(mainWindowViewModel.ArePanelsVertical);
             LoadConfiguredHotkeys(menuViewModel);
             LoadButtonBar(menuViewModel);
             UpdateArchiveShortcuts();
+
+            var activePanel = mainWindowViewModel.ActiveFilesPanelViewModel;
+            var leftInitialization = mainWindowViewModel.LeftFilesPanelViewModel.InitializeAsync();
+            var rightInitialization = mainWindowViewModel.RightFilesPanelViewModel.InitializeAsync();
+            activePanel.Activate();
+            await Task.WhenAll(leftInitialization, rightInitialization);
+            if (!IsVisible)
+            {
+                return;
+            }
+            await mainWindowViewModel.DrivesListViewModel.InitializeAsync(new[]
+            {
+                mainWindowViewModel.LeftFilesPanelViewModel.CurrentDirectory,
+                mainWindowViewModel.RightFilesPanelViewModel.CurrentDirectory
+            });
+            if (Program.StartupOptions.OpenSearchOnStartup)
+            {
+                menuViewModel.MenuCommand.Execute(MenuCommandIds.FindFiles);
+            }
         }, "Opening the main window");
+        await InitializationTask;
     }
 
     private void OnClosed(object sender, EventArgs eventArgs)

@@ -68,6 +68,8 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     private HashSet<string> _visiblePathsFilter;
     private long _reloadVersion;
     private long _navigationVersion;
+    private bool _isInitialized;
+    private Task _initializationTask;
     private IVirtualPanelViewModel _virtualPanel;
 
     public IVirtualPanelViewModel VirtualPanel
@@ -91,7 +93,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private IEnumerable<IDirectoryViewModel> SelectedDirectories => _selectedFileSystemNodes.OfType<IDirectoryViewModel>();
 
-    private DirectoryModel ParentDirectory => CurrentDirectory is null
+    public DirectoryModel ParentDirectory => !_isInitialized || CurrentDirectory is null
         ? null
         : _directoryService.GetParentDirectory(CurrentDirectory);
 
@@ -163,7 +165,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public string CurrentDirectory
     {
-        get => _currentDirectory;
+        get => _isInitialized ? _currentDirectory : _filePanelDirectoryObserver.CurrentDirectory;
         set => _filePanelDirectoryObserver.CurrentDirectory = value;
     }
 
@@ -275,7 +277,8 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         IOperationsViewModel operationsViewModel,
         IDirectorySelectorViewModel directorySelectorViewModel,
         IDragAndDropOperationsMediator dragAndDropOperationsMediator,
-        IClipboardOperationsViewModel clipboardOperationsViewModel)
+        IClipboardOperationsViewModel clipboardOperationsViewModel,
+        bool deferInitialization = false)
     {
         _fileService = fileService;
         _directoryService = directoryService;
@@ -327,7 +330,21 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         ViewFileCommand = ReactiveCommand.CreateFromTask(ShowFileViewerAsync, canViewFile);
 
         SubscribeToEvents();
-        UpdateStateAsync().Forget();
+        if (!deferInitialization)
+        {
+            InitializeAsync().Forget();
+        }
+    }
+
+    public Task InitializeAsync()
+    {
+        if (_initializationTask is not null)
+        {
+            return _initializationTask;
+        }
+
+        _isInitialized = true;
+        return _initializationTask = UpdateStateAsync();
     }
 
     public void Activate()
@@ -649,6 +666,11 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private async Task UpdateStateAsync()
     {
+        if (!_isInitialized)
+        {
+            return;
+        }
+
         var navigationVersion = Interlocked.Increment(ref _navigationVersion);
         try
         {
@@ -675,8 +697,15 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         var previousCurrentDirectory = _currentDirectory;
         var newCurrentDirectory = _filePanelDirectoryObserver.CurrentDirectory;
 
-        if (!_permissionsService.CheckIfHasAccess(newCurrentDirectory))
+        IsLoading = true;
+        var hasAccess = await Task.Run(() => _permissionsService.CheckIfHasAccess(newCurrentDirectory));
+        if (navigationVersion != Volatile.Read(ref _navigationVersion))
         {
+            return;
+        }
+        if (!hasAccess)
+        {
+            IsLoading = false;
             var parameter = new AccessDeniedNavigationParameter(newCurrentDirectory);
             await _dialogService.ShowDialogAsync(nameof(AccessDeniedDialogViewModel), parameter);
             _filePanelDirectoryObserver.CurrentDirectory = previousCurrentDirectory;

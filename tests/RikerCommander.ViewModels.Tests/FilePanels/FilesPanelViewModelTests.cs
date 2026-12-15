@@ -35,6 +35,7 @@ public class FilesPanelViewModelTests
     public FilesPanelViewModelTests()
     {
         _autoMocker = new AutoMocker();
+        _autoMocker.Use(false);
 
         _autoMocker
             .Setup<ISearchViewModel, INodeSpecification>(m => m.GetSpecification())
@@ -66,6 +67,46 @@ public class FilesPanelViewModelTests
 
     private int CountCalls<TService>(string methodName) where TService : class =>
         _autoMocker.GetMock<TService>().Invocations.ToArray().Count(i => i.Method.Name == methodName);
+
+    [Fact]
+    public async Task DeferredInitializationLoadsOnlyTheFinalFolderOnce()
+    {
+        _autoMocker.Use(true);
+        var observer = _autoMocker.GetMock<IFilePanelDirectoryObserver>();
+        observer.SetupProperty(model => model.CurrentDirectory, AppRootDirectory);
+        _autoMocker.GetMock<ITabsListViewModel>().SetupGet(model => model.SelectedTab)
+            .Returns(Mock.Of<ITabViewModel>());
+        var file = Mock.Of<IFileViewModel>(model => model.FullPath == "New\\item.txt");
+        _autoMocker.GetMock<IFileService>()
+            .Setup(service => service.GetFiles(NewDirectory, It.IsAny<ISpecification<NodeModelBase>>()))
+            .Returns(new[] { new FileModel { FullPath = "New\\item.txt", Name = "item.txt" } });
+        _autoMocker.GetMock<IFileSystemNodeViewModelFactory>()
+            .Setup(factory => factory.Create(It.IsAny<FileModel>())).Returns(file);
+
+        var viewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
+        Assert.Equal(AppRootDirectory, viewModel.CurrentDirectory);
+        viewModel.CurrentDirectory = NewDirectory;
+        observer.Raise(model => model.CurrentDirectoryChanged += null, EventArgs.Empty);
+
+        _autoMocker.GetMock<IPermissionsService>()
+            .Verify(service => service.CheckIfHasAccess(It.IsAny<string>()), Times.Never);
+        _autoMocker.GetMock<IDirectoryService>()
+            .Verify(service => service.GetChildDirectories(It.IsAny<string>(), It.IsAny<ISpecification<DirectoryModel>>()), Times.Never);
+        Assert.Empty(viewModel.FileSystemNodes);
+
+        await viewModel.InitializeAsync();
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(NewDirectory, viewModel.CurrentDirectory);
+        Assert.Same(file, Assert.Single(viewModel.FileSystemNodes));
+        Assert.Null(viewModel.NavigationError);
+        _autoMocker.GetMock<IPermissionsService>()
+            .Verify(service => service.CheckIfHasAccess(NewDirectory), Times.Once);
+        _autoMocker.GetMock<IDirectoryService>()
+            .Verify(service => service.GetChildDirectories(NewDirectory, It.IsAny<ISpecification<DirectoryModel>>()), Times.Once);
+        _autoMocker.GetMock<IFileService>()
+            .Verify(service => service.GetFiles(AppRootDirectory, It.IsAny<ISpecification<NodeModelBase>>()), Times.Never);
+    }
 
     [Fact]
     public void TestProperties()
@@ -231,7 +272,7 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
-    public void TestDirectoryUpdatedNoAccess()
+    public async Task TestDirectoryUpdatedNoAccess()
     {
         var currentDirectory = AppRootDirectory;
         var tabViewModelMock = new Mock<ITabViewModel>();
@@ -265,6 +306,7 @@ public class FilesPanelViewModelTests
             .Verifiable();
 
         var filesPanelViewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
+        await filesPanelViewModel.InitializeAsync();
 
         _autoMocker
             .Verify<IDirectoryService, DirectoryModel>(m => m.GetParentDirectory(NewDirectory),
@@ -276,6 +318,9 @@ public class FilesPanelViewModelTests
             .GetMock<IFilePanelDirectoryObserver>()
             .Raise(m => m.CurrentDirectoryChanged += null, EventArgs.Empty);
 
+        await WaitUntilAsync(() => _autoMocker.GetMock<IFilePanelDirectoryObserver>().Invocations
+            .Any(invocation => invocation.Method.Name == "set_CurrentDirectory" &&
+                               Equals(invocation.Arguments[0], AppRootDirectory)));
         Assert.Equal(AppRootDirectory, filesPanelViewModel.CurrentDirectory);
 
         _autoMocker

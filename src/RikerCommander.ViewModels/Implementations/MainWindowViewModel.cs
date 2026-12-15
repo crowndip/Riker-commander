@@ -172,9 +172,6 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         rightFilesPanelViewModel.CurrentDirectoryChanged += FilesPanelOnCurrentDirectoryChanged;
         QuickViewViewModel.PropertyChanged += QuickViewViewModelOnPropertyChanged;
         SizeTreeViewModel.PropertyChanged += QuickViewViewModelOnPropertyChanged;
-        ApplyAutomaticViewMode(leftFilesPanelViewModel);
-        ApplyAutomaticViewMode(rightFilesPanelViewModel);
-        RefreshDirectoryTree();
     }
 
     private void Search() => _filesOperationsMediator.ToggleSearchPanelVisibility();
@@ -228,6 +225,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         this.RaisePropertyChanged(nameof(IsFunctionKeyBarVisible));
         this.RaisePropertyChanged(nameof(IsPlacesRowVisible));
         this.RaisePropertyChanged(nameof(IsCommandLineVisible));
+        RefreshDirectoryTree();
     }
 
     private void FilesOperationsMediatorOnRemotePanelChanged(object sender, EventArgs eventArgs)
@@ -243,6 +241,11 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         if (sender is IFilesPanelViewModel panel)
         {
             ApplyAutomaticViewMode(panel);
+            DrivesListViewModel.SetDirectories(new[]
+            {
+                LeftFilesPanelViewModel.CurrentDirectory,
+                RightFilesPanelViewModel.CurrentDirectory
+            });
         }
 
         if (ReferenceEquals(sender, ActiveFilesPanelViewModel))
@@ -281,6 +284,11 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     private void RefreshDirectoryTree()
     {
+        if (!IsSeparateTreeVisible)
+        {
+            return;
+        }
+
         var directory = ActiveFilesPanelViewModel?.CurrentDirectory;
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {

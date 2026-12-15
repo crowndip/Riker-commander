@@ -144,6 +144,8 @@ public interface IFilesPanelViewModel
 
     bool CanViewFile { get; }
 
+    Task InitializeAsync();
+
     void Activate();
 
     void Deactivate();

@@ -34,8 +34,8 @@
                            Text="{x:Static p:Resources.MountPointWithColon}" />
                 <TextBlock Grid.Column="1" Classes="mainWindowTextBlock"
                            Text="{Binding RootDirectory}" />
-                <TextBlock Grid.Row="1" Classes="mainWindowTextBlock" Text="{x:Static p:Resources.TotalSpaceWithColon}" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Classes="mainWindowTextBlock">
+                <TextBlock Grid.Row="1" Classes="mainWindowTextBlock" IsVisible="{Binding HasSpaceInformation}" Text="{x:Static p:Resources.TotalSpaceWithColon}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="mainWindowTextBlock" IsVisible="{Binding HasSpaceInformation}">
                     <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0} ({1})">
                             <Binding Path="TotalSizeAsNumber" />
@@ -44,8 +44,8 @@
                     </TextBlock.Text>
                 </TextBlock>
 
-                <TextBlock Grid.Row="2" Classes="mainWindowTextBlock" Text="{x:Static p:Resources.AvailableSpaceWithColon}" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Classes="mainWindowTextBlock">
+                <TextBlock Grid.Row="2" Classes="mainWindowTextBlock" IsVisible="{Binding HasSpaceInformation}" Text="{x:Static p:Resources.AvailableSpaceWithColon}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="mainWindowTextBlock" IsVisible="{Binding HasSpaceInformation}">
                     <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0} ({1})">
                             <Binding Path="AvailableSizeAsNumber" />

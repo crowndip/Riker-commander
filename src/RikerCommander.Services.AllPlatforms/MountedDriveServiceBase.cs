@@ -18,7 +18,16 @@ public abstract class MountedDriveServiceBase : IMountedDriveService
 
     private readonly List<DriveModel> _mountedDrives;
 
-    public IReadOnlyList<DriveModel> MountedDrives => _mountedDrives;
+    public IReadOnlyList<DriveModel> MountedDrives
+    {
+        get
+        {
+            lock (_mountedDrives)
+            {
+                return _mountedDrives.ToArray();
+            }
+        }
+    }
 
     public event EventHandler<MountedDriveEventArgs> DriveAdded;
 
@@ -27,25 +36,52 @@ public abstract class MountedDriveServiceBase : IMountedDriveService
     public event EventHandler<MountedDriveEventArgs> DriveUpdated;
 
     protected MountedDriveServiceBase(
-        IEnvironmentDriveService environmentDriveService)
+        IEnvironmentDriveService environmentDriveService,
+        bool initialize = true)
     {
         _environmentDriveService = environmentDriveService;
 
         _mountedDrives = new List<DriveModel>();
 
-        ReloadMountedDrives();
+        if (initialize)
+        {
+            ReloadMountedDrives();
+        }
     }
 
-    public DriveModel GetFileDrive(string filePath) =>
-        MountedDrives
-            .OrderByDescending(d => d.RootDirectory.Length)
-            .First(d => filePath.StartsWith(d.RootDirectory));
+    public DriveModel GetFileDrive(string filePath)
+    {
+        var drive = FindFileDrive(filePath);
+        if (drive is null)
+        {
+            ReloadMountedDrives(new[] { filePath });
+            drive = FindFileDrive(filePath);
+        }
 
-    public void ReloadMountedDrives()
+        return drive ?? throw new DriveNotFoundException($"No mounted drive contains '{filePath}'.");
+    }
+
+    private DriveModel FindFileDrive(string filePath) => MountedDrives
+        .OrderByDescending(d => d.RootDirectory.Length)
+        .FirstOrDefault(d => filePath.StartsWith(d.RootDirectory));
+
+    public void ReloadMountedDrives() => ApplyDrives(GetMountedDrives());
+
+    public void ReloadMountedDrives(IReadOnlyCollection<string> directories) =>
+        ApplyDrives(_environmentDriveService.GetMountedDrives(directories)
+            .Where(Filter).Select(CreateFrom).ToArray());
+
+    private void ApplyDrives(IReadOnlyList<DriveModel> drives)
+    {
+        lock (_mountedDrives)
+        {
+            ApplyDrivesCore(drives);
+        }
+    }
+
+    private void ApplyDrivesCore(IReadOnlyList<DriveModel> drives)
     {
         var oldRoots = _mountedDrives.Select(d => d.RootDirectory).ToHashSet();
-
-        var drives = GetMountedDrives();
         var newRoots = drives.Select(d => d.RootDirectory).ToHashSet();
 
         var addedDrives = drives
@@ -100,17 +136,19 @@ public abstract class MountedDriveServiceBase : IMountedDriveService
         Name = driveInfo.Name,
         RootDirectory = driveInfo.RootDirectory,
         FreeSpaceBytes = driveInfo.FreeSpaceBytes,
-        TotalSpaceBytes = driveInfo.TotalSpaceBytes
+        TotalSpaceBytes = driveInfo.TotalSpaceBytes,
+        HasSpaceInformation = driveInfo.HasSpaceInformation
     };
 
     private static bool Filter(DriveInfo driveInfo)
     {
         try
         {
-            return driveInfo.DriveType != DriveType.Ram
-                   && driveInfo.DriveType != DriveType.Unknown
-                   && driveInfo.TotalSpaceBytes > 0
-                   && !driveInfo.RootDirectory.StartsWith("/snap/");
+            return !driveInfo.RootDirectory.StartsWith("/snap/") &&
+                   (!driveInfo.HasSpaceInformation ||
+                    driveInfo.DriveType != DriveType.Ram &&
+                    driveInfo.DriveType != DriveType.Unknown &&
+                    driveInfo.TotalSpaceBytes > 0);
         }
         catch
         {
@@ -124,12 +162,14 @@ public abstract class MountedDriveServiceBase : IMountedDriveService
     private static bool CheckIfDiffer(DriveModel oldDriveModel, DriveModel newDriveModel) =>
         oldDriveModel.Name != newDriveModel.Name
         || oldDriveModel.FreeSpaceBytes != newDriveModel.FreeSpaceBytes
-        || oldDriveModel.TotalSpaceBytes != newDriveModel.TotalSpaceBytes;
+        || oldDriveModel.TotalSpaceBytes != newDriveModel.TotalSpaceBytes
+        || oldDriveModel.HasSpaceInformation != newDriveModel.HasSpaceInformation;
 
     private static void Update(DriveModel driveModel, DriveModel newDriveModel)
     {
         driveModel.Name = newDriveModel.Name;
         driveModel.FreeSpaceBytes = newDriveModel.FreeSpaceBytes;
         driveModel.TotalSpaceBytes = newDriveModel.TotalSpaceBytes;
+        driveModel.HasSpaceInformation = newDriveModel.HasSpaceInformation;
     }
 }

@@ -193,7 +193,7 @@ public static class ViewModelsBootstrapper
         ));
         services.RegisterLazySingleton<IFavouriteDirectoryViewModelFactory>(() => new FavouriteDirectoryViewModelFactory(
             resolver.GetRequiredService<IFilesOperationsMediator>(),
-            resolver.GetRequiredService<IDirectoryService>(),
+            resolver.GetRequiredService<IPathService>(),
             resolver.GetRequiredService<IFavouriteDirectoriesService>()
         ));
         services.RegisterLazySingleton<IFavouriteDirectoriesListViewModel>(() => new FavouriteDirectoriesListViewModel(
@@ -428,7 +428,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IFilesOperationsMediator>(),
             resolver.GetRequiredService<IHomeDirectoryProvider>(),
             observer,
-            resolver.GetRequiredService<TabsListConfiguration>()
+            resolver.GetRequiredService<TabsListConfiguration>(),
+            deferDirectoryValidation: true
         );
         var filesPanelViewModel = new FilesPanelViewModel(
             resolver.GetRequiredService<IFileService>(),
@@ -450,7 +451,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IOperationsViewModel>(),
             directorySelectorViewModel,
             resolver.GetRequiredService<IDragAndDropOperationsMediator>(),
-            resolver.GetRequiredService<IClipboardOperationsViewModel>()
+            resolver.GetRequiredService<IClipboardOperationsViewModel>(),
+            deferInitialization: true
         );
 
         return filesPanelViewModel;

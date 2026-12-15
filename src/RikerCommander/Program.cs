@@ -61,7 +61,6 @@ internal static class Program
             }
 
             RegisterDependencies(dataAccessConfig);
-            RunBackgroundTasks();
 
             BuildAvaloniaApp()
                 .StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
@@ -115,9 +114,6 @@ internal static class Program
 
     private static void RegisterDependencies(DataAccessConfiguration dataAccessConfig) =>
         Bootstrapper.Register(Locator.CurrentMutable, Locator.Current, dataAccessConfig);
-
-    private static void RunBackgroundTasks() =>
-        BackgroundTasksRunner.Start(Locator.Current);
 
     private static AppBuilder BuildAvaloniaApp()
         => AppBuilder

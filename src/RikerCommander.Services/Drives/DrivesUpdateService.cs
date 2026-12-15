@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
 using RikerCommander.Services.Abstractions.Drives;
@@ -13,7 +16,9 @@ public class DrivesUpdateService : IDrivesUpdateService
     private readonly IUnmountedDriveService _unmountedDriveService;
     private readonly ILogger _logger;
 
-    private readonly Timer _timer;
+    private readonly System.Timers.Timer _timer;
+    private string[] _directories = Array.Empty<string>();
+    private int _isRefreshing;
 
     public DrivesUpdateService(
         IMountedDriveService mountedDriveService,
@@ -27,11 +32,14 @@ public class DrivesUpdateService : IDrivesUpdateService
         _timer = CreateTimer(configuration);
     }
 
+    public void SetDirectories(IReadOnlyCollection<string> directories) =>
+        Volatile.Write(ref _directories, directories.ToArray());
+
     public void Start() => _timer.Start();
 
-    private Timer CreateTimer(DriveServiceConfiguration configuration)
+    private System.Timers.Timer CreateTimer(DriveServiceConfiguration configuration)
     {
-        var timer = new Timer(configuration.DrivesListRefreshIntervalMs);
+        var timer = new System.Timers.Timer(configuration.DrivesListRefreshIntervalMs);
         timer.Elapsed += TimerOnElapsed;
 
         return timer;
@@ -41,6 +49,11 @@ public class DrivesUpdateService : IDrivesUpdateService
 
     private async Task ReloadDrivesAsync()
     {
+        if (Interlocked.Exchange(ref _isRefreshing, 1) != 0)
+        {
+            return;
+        }
+
         try
         {
             ReloadMountedDrives();
@@ -50,9 +63,13 @@ public class DrivesUpdateService : IDrivesUpdateService
         {
             _logger.LogError($"Failed to update drives: {ex}");
         }
+        finally
+        {
+            Volatile.Write(ref _isRefreshing, 0);
+        }
     }
 
-    private void ReloadMountedDrives() => _mountedDriveService.ReloadMountedDrives();
+    private void ReloadMountedDrives() => _mountedDriveService.ReloadMountedDrives(Volatile.Read(ref _directories));
 
     private Task ReloadUnmountedDrivesAsync() => _unmountedDriveService.ReloadUnmountedDrivesAsync();
 }

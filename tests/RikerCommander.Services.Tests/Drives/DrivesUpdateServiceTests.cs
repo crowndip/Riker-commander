@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions.Drives;
@@ -44,8 +46,12 @@ public class DrivesUpdateServiceTests
         _autoMocker
             .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.Never);
         _autoMocker
+            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(It.IsAny<IReadOnlyCollection<string>>()), Times.Never);
+        _autoMocker
             .Verify<IUnmountedDriveService>(m => m.ReloadUnmountedDrivesAsync(), Times.Never);
 
+        var folders = new[] { "C:\\left", "D:\\right" };
+        service.SetDirectories(folders);
         service.Start();
 
         var task = await Task.WhenAny(Task.Delay(2000), taskCompletionSource.Task);
@@ -58,7 +64,10 @@ public class DrivesUpdateServiceTests
         Assert.True(result);
 
         _autoMocker
-            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.AtLeastOnce);
+            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(
+                It.Is<IReadOnlyCollection<string>>(paths => paths.SequenceEqual(folders))), Times.AtLeastOnce);
+        _autoMocker
+            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.Never);
         _autoMocker
             .Verify<IUnmountedDriveService>(m => m.ReloadUnmountedDrivesAsync(), Times.AtLeastOnce);
     }
@@ -68,7 +77,7 @@ public class DrivesUpdateServiceTests
     {
         _autoMocker.MockLogError();
         _autoMocker
-            .Setup<IMountedDriveService>(m => m.ReloadMountedDrives())
+            .Setup<IMountedDriveService>(m => m.ReloadMountedDrives(It.IsAny<IReadOnlyCollection<string>>()))
             .Throws(new InvalidOperationException());
 
         var service = _autoMocker.CreateInstance<DrivesUpdateService>();
@@ -77,7 +86,7 @@ public class DrivesUpdateServiceTests
         await Task.Delay(1500);
 
         _autoMocker
-            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.AtLeastOnce);
+            .Verify<IMountedDriveService>(m => m.ReloadMountedDrives(It.IsAny<IReadOnlyCollection<string>>()), Times.AtLeastOnce);
         _autoMocker
             .Verify<IUnmountedDriveService>(m => m.ReloadUnmountedDrivesAsync(), Times.Never);
         _autoMocker.VerifyLogError(Times.AtLeastOnce());

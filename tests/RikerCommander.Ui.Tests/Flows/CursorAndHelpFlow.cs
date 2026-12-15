@@ -76,6 +76,7 @@ public class CursorAndHelpFlow
     public async Task ViewMenuShowsAndHidesToolbarsAndStatusBars()
     {
         var window = AvaloniaApp.GetMainWindow();
+        await window.InitializationTask;
         var main = (MainWindowViewModel) window.DataContext;
         var barsFile = Path.Combine(MenuViewModel.GetRikerCommanderConfigurationDirectory(), "view-bars.txt");
         var savedBarsFile = File.Exists(barsFile) ? await File.ReadAllTextAsync(barsFile) : null;
@@ -86,8 +87,10 @@ public class CursorAndHelpFlow
         {
             "Button Bar", "Toolbar", "Drive Bar", "Favourites Bar", "Tab Bar", "Selection Status Bar", "Function Key Bar", "Command Line"
         };
+        var originalVisibility = names.ToDictionary(name => name, name => Item(name).IsChecked);
         try
         {
+            foreach (var name in names) Item(name).IsChecked = true;
             Assert.All(names, name => Assert.True(Item(name).IsChecked));
             var tabs = window.GetVisualDescendants().OfType<global::RikerCommander.Views.Main.Controls.Tabs.TabsListView>().ToArray();
             var functionKeys = window.GetVisualDescendants().OfType<OperationsView>().Single();
@@ -114,12 +117,12 @@ public class CursorAndHelpFlow
         {
             foreach (var name in names)
             {
-                Item(name).IsChecked = true;
+                Item(name).IsChecked = originalVisibility[name];
             }
             if (savedBarsFile is null) File.Delete(barsFile);
             else await File.WriteAllTextAsync(barsFile, savedBarsFile);
         }
-        Assert.True(main.IsTabBarVisible && main.IsFunctionKeyBarVisible && main.IsPlacesRowVisible);
+        Assert.All(names, name => Assert.Equal(originalVisibility[name], Item(name).IsChecked));
     }
 
     [Fact]

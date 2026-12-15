@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -29,24 +28,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             DataContext = GetRequiredService<IMainWindowViewModel>();
-            if (DataContext is RikerCommander.ViewModels.Implementations.MainWindowViewModel mainWindowViewModel)
-            {
-                var startup = Program.StartupOptions;
-                if (!string.IsNullOrWhiteSpace(startup.InitialDirectory) && Directory.Exists(startup.InitialDirectory))
-                {
-                    mainWindowViewModel.ActiveFilesPanelViewModel.CurrentDirectory = Path.GetFullPath(startup.InitialDirectory);
-                }
-                    }
-                    desktop.MainWindow = new MainWindow(DataContext);
-                    if (Program.StartupOptions.OpenSearchOnStartup &&
-                        DataContext is RikerCommander.ViewModels.Implementations.MainWindowViewModel searchWindowViewModel)
-                    {
-                        desktop.MainWindow.Opened += (_, _) =>
-                            searchWindowViewModel.MenuViewModel.MenuCommand.Execute(MenuCommandIds.FindFiles);
-                    }
-                }
+            desktop.MainWindow = new MainWindow(DataContext);
+        }
 
-                base.OnFrameworkInitializationCompleted();
+        base.OnFrameworkInitializationCompleted();
     }
 
     private void LoadSettings()

@@ -20,6 +20,8 @@ public interface IMountedDriveService
 
     void ReloadMountedDrives();
 
+    void ReloadMountedDrives(IReadOnlyCollection<string> directories);
+
     void Unmount(string driveRootDirectory);
 
     Task EjectAsync(string driveRootDirectory);

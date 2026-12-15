@@ -23,7 +23,7 @@ public class LinuxMountedDriveService : MountedDriveServiceBase
         IProcessService processService,
         IDriveNameService driveNameService,
         ILogger logger)
-        : base(environmentDriveService)
+        : base(environmentDriveService, initialize: false)
     {
         _processService = processService;
         _driveNameService = driveNameService;

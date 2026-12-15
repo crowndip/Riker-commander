@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using RikerCommander.Avalonia.Interfaces;
 using RikerCommander.Services.Abstractions.Drives;
 using RikerCommander.Services.Abstractions.Models;
@@ -24,10 +25,12 @@ public class DrivesListViewModelTests
     public DrivesListViewModelTests()
     {
         _autoMocker = new AutoMocker();
+        _autoMocker.Setup<IApplicationDispatcher>(dispatcher => dispatcher.Dispatch(It.IsAny<Action>()))
+            .Callback<Action>(action => action());
     }
 
     [Fact]
-    public void TestInitialization()
+    public async Task TestInitialization()
     {
         _autoMocker
             .Setup<IMountedDriveService, IReadOnlyList<DriveModel>>(m => m.MountedDrives)
@@ -40,9 +43,22 @@ public class DrivesListViewModelTests
 
         Assert.NotNull(viewModel.Drives);
         Assert.Empty(viewModel.Drives);
+        _autoMocker.Verify<IDrivesUpdateService>(m => m.Start(), Times.Never);
+        _autoMocker.Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.Never);
+        _autoMocker.Verify<IMountedDriveService>(m => m.ReloadMountedDrives(It.IsAny<IReadOnlyCollection<string>>()), Times.Never);
 
-        _autoMocker
-            .Verify<IDrivesUpdateService>(m => m.Start(), Times.Once);
+        var folders = new[] { "C:\\left", "D:\\right" };
+        await viewModel.InitializeAsync(folders);
+        await viewModel.InitializeAsync(folders);
+
+        _autoMocker.Verify<IMountedDriveService>(m => m.ReloadMountedDrives(
+            It.Is<IReadOnlyCollection<string>>(paths => paths.SequenceEqual(folders))), Times.Once);
+        _autoMocker.Verify<IMountedDriveService>(m => m.ReloadMountedDrives(), Times.Never);
+        _autoMocker.Verify<IDrivesUpdateService>(m => m.Start(), Times.Once);
+
+        var changedFolders = new[] { "E:\\new", "D:\\right" };
+        viewModel.SetDirectories(changedFolders);
+        _autoMocker.Verify<IDrivesUpdateService>(m => m.SetDirectories(changedFolders), Times.Once);
     }
 
     [Fact]

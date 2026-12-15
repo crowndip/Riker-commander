@@ -26,10 +26,38 @@ public class TabsListViewModelTests
     public TabsListViewModelTests()
     {
         _autoMocker = new AutoMocker();
+        _autoMocker.Use(false);
         _autoMocker.Use(new TabsListConfiguration
         {
             SavedClosedTabsLimit = 5
         });
+    }
+
+    [Fact]
+    public void DeferredRestorationKeepsInactiveTabsWithoutProbingTheirFolders()
+    {
+        _autoMocker.Use(true);
+        _autoMocker.Setup<IFilesPanelStateService, PanelStateModel>(service => service.GetPanelState())
+            .Returns(new PanelStateModel
+            {
+                SelectedTabIndex = 0,
+                Tabs = new List<TabStateModel>
+                {
+                    new() { Directory = "C:\\visible" },
+                    new() { Directory = "Z:\\offline\\inactive" }
+                }
+            });
+        var tab = Mock.Of<ITabViewModel>(model => model.SortingViewModel == Mock.Of<IFileSystemNodesSortingViewModel>());
+        _autoMocker.Setup<ITabViewModelFactory, ITabViewModel>(factory => factory.Create(
+            It.IsAny<IFilePanelDirectoryObserver>(), It.IsAny<TabStateModel>())).Returns(tab);
+
+        var viewModel = _autoMocker.CreateInstance<TabsListViewModel>();
+
+        Assert.Equal(2, viewModel.Tabs.Count);
+        Assert.Same(tab, viewModel.SelectedTab);
+        _autoMocker.GetMock<IDirectoryService>().Verify(service => service.CheckIfExists(It.IsAny<string>()), Times.Never);
+        _autoMocker.Verify<ITabViewModelFactory, ITabViewModel>(factory => factory.Create(
+            It.IsAny<IFilePanelDirectoryObserver>(), It.Is<TabStateModel>(state => state.Directory == "Z:\\offline\\inactive")), Times.Once);
     }
 
     [Fact]

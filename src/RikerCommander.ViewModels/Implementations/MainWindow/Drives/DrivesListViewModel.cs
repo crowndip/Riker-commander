@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using RikerCommander.Avalonia.Interfaces;
 using RikerCommander.Extensions;
 using RikerCommander.Services.Abstractions.Drives;
@@ -17,6 +18,8 @@ public class DrivesListViewModel : ViewModelBase, IDrivesListViewModel
     private readonly IUnmountedDriveService _unmountedDriveService;
     private readonly IDriveViewModelFactory _driveViewModelFactory;
     private readonly IApplicationDispatcher _applicationDispatcher;
+    private readonly IDrivesUpdateService _drivesUpdateService;
+    private Task _initializationTask;
 
     private readonly Dictionary<DriveModel, IDriveViewModel> _mountedDrivesDictionary;
     private readonly Dictionary<UnmountedDriveModel, IDriveViewModel> _unmountedDrivesDictionary;
@@ -35,15 +38,29 @@ public class DrivesListViewModel : ViewModelBase, IDrivesListViewModel
         _unmountedDriveService = unmountedDriveService;
         _driveViewModelFactory = driveViewModelFactory;
         _applicationDispatcher = applicationDispatcher;
+        _drivesUpdateService = drivesUpdateService;
 
         _mountedDrivesDictionary = new Dictionary<DriveModel, IDriveViewModel>();
         _unmountedDrivesDictionary = new Dictionary<UnmountedDriveModel, IDriveViewModel>();
 
         SubscribeToEvents();
         LoadDrives();
-
-        drivesUpdateService.Start();
     }
+
+    public Task InitializeAsync(IReadOnlyCollection<string> directories)
+    {
+        SetDirectories(directories);
+        return _initializationTask ??= InitializeCoreAsync(directories.ToArray());
+    }
+
+    private async Task InitializeCoreAsync(string[] directories)
+    {
+        await Task.Run(() => _mountedDriveService.ReloadMountedDrives(directories));
+        _drivesUpdateService.Start();
+    }
+
+    public void SetDirectories(IReadOnlyCollection<string> directories) =>
+        _drivesUpdateService.SetDirectories(directories);
 
     private void LoadDrives()
     {
@@ -71,19 +88,19 @@ public class DrivesListViewModel : ViewModelBase, IDrivesListViewModel
     }
 
     private void MountedDriveServiceOnDriveAdded(object sender, MountedDriveEventArgs e) =>
-        AddDrive(e.DriveModel);
+        _applicationDispatcher.Dispatch(() => AddDrive(e.DriveModel));
 
     private void MountedDriveServiceOnDriveRemoved(object sender, MountedDriveEventArgs e) =>
-        RemoveDrive(e.DriveModel);
+        _applicationDispatcher.Dispatch(() => RemoveDrive(e.DriveModel));
 
     private void MountedDriveServiceOnDriveUpdated(object sender, MountedDriveEventArgs e) =>
-        UpdateDrive(e.DriveModel);
+        _applicationDispatcher.Dispatch(() => UpdateDrive(e.DriveModel));
 
     private void UnmountedDriveServiceOnDriveAdded(object sender, UnmountedDriveEventArgs e) =>
-        AddDrive(e.UnmountedDriveModel);
+        _applicationDispatcher.Dispatch(() => AddDrive(e.UnmountedDriveModel));
 
     private void UnmountedDriveServiceOnDriveRemoved(object sender, UnmountedDriveEventArgs e) =>
-        RemoveDrive(e.UnmountedDriveModel);
+        _applicationDispatcher.Dispatch(() => RemoveDrive(e.UnmountedDriveModel));
 
     private void AddDrive(DriveModel driveModel)
     {
@@ -107,6 +124,7 @@ public class DrivesListViewModel : ViewModelBase, IDrivesListViewModel
             viewModel.Name = driveModel.Name;
             viewModel.FreeSpaceBytes = driveModel.FreeSpaceBytes;
             viewModel.TotalSpaceBytes = driveModel.TotalSpaceBytes;
+            viewModel.HasSpaceInformation = driveModel.HasSpaceInformation;
         }
     }
 

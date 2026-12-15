@@ -21,6 +21,13 @@ public class DriveViewModel : ViewModelBase, IDriveViewModel, IMountedDriveViewM
     private string _name;
     private long _freeSpaceBytes;
     private long _totalSpaceBytes;
+    private bool _hasSpaceInformation;
+
+    public bool HasSpaceInformation
+    {
+        get => _hasSpaceInformation;
+        set => this.RaiseAndSetIfChanged(ref _hasSpaceInformation, value);
+    }
 
     public string RootDirectory { get; }
 
@@ -91,6 +98,7 @@ public class DriveViewModel : ViewModelBase, IDriveViewModel, IMountedDriveViewM
         Name = driveModel.Name;
         FreeSpaceBytes = driveModel.FreeSpaceBytes;
         TotalSpaceBytes = driveModel.TotalSpaceBytes;
+        HasSpaceInformation = driveModel.HasSpaceInformation;
         IsEjectAvailable = CheckIfEjectAvailable(platformService);
 
         OpenCommand = ReactiveCommand.Create(Open);

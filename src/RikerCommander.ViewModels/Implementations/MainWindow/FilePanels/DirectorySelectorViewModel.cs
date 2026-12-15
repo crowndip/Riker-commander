@@ -97,7 +97,14 @@ public partial class DirectorySelectorViewModel : ViewModelBase, IDirectorySelec
         _favouriteDirectoriesService.DirectoryAdded += (_, _) => UpdateFavouriteDirectoryStatus();
         _favouriteDirectoriesService.DirectoryRemoved += (_, _) => UpdateFavouriteDirectoryStatus();
         _filePanelDirectoryObserver.CurrentDirectoryChanged += (_, _) =>
-            CurrentDirectory = _filePanelDirectoryObserver.CurrentDirectory;
+        {
+            var directory = _filePanelDirectoryObserver.CurrentDirectory;
+            _currentDirectorySearchText = directory;
+            this.RaiseAndSetIfChanged(ref _currentDirectory, directory, nameof(CurrentDirectory));
+            ClearSuggestions();
+            ShouldShowSuggestions = false;
+            UpdateFavouriteDirectoryStatus();
+        };
     }
 
     private void ToggleFavouriteStatus()

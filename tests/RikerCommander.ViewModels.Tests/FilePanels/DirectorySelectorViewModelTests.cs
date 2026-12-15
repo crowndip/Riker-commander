@@ -175,6 +175,22 @@ public class DirectorySelectorViewModelTests
     }
 
     [Fact]
+    public void RestoredDirectoryDoesNotProbeTheFilesystemOrLoadSuggestions()
+    {
+        var viewModel = _autoMocker.CreateInstance<DirectorySelectorViewModel>();
+        _autoMocker.GetMock<IFilePanelDirectoryObserver>().SetupGet(observer => observer.CurrentDirectory)
+            .Returns("Z:\\offline\\saved-tab");
+
+        _autoMocker.GetMock<IFilePanelDirectoryObserver>()
+            .Raise(observer => observer.CurrentDirectoryChanged += null, System.EventArgs.Empty);
+
+        Assert.Equal("Z:\\offline\\saved-tab", viewModel.CurrentDirectory);
+        Assert.False(viewModel.ShouldShowSuggestions);
+        _autoMocker.GetMock<IDirectoryService>().VerifyNoOtherCalls();
+        _autoMocker.GetMock<ISuggestionsService>().VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public void TestActivation()
     {
         var viewModel = _autoMocker.CreateInstance<DirectorySelectorViewModel>();

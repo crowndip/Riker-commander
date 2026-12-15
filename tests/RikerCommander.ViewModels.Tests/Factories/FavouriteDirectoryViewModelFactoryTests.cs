@@ -23,11 +23,11 @@ public class FavouriteDirectoryViewModelFactoryTests
     public void TestCreate()
     {
         _autoMocker
-            .Setup<IDirectoryService, DirectoryModel>(m => m.GetDirectory(DirPath))
-            .Returns(new DirectoryModel
-            {
-                Name = DirName
-            });
+            .Setup<IPathService, string>(service => service.RightTrimPathSeparators(DirPath))
+            .Returns(DirPath);
+        _autoMocker
+            .Setup<IPathService, string>(service => service.GetFileName(DirPath))
+            .Returns(DirName);
 
         var factory = _autoMocker.CreateInstance<FavouriteDirectoryViewModelFactory>();
 
@@ -37,5 +37,7 @@ public class FavouriteDirectoryViewModelFactoryTests
         var favDirViewModel = (FavouriteDirectoryViewModel) viewModel;
 
         Assert.Equal(DirName, favDirViewModel.DirectoryName);
+        Assert.Equal(DirPath, favDirViewModel.FullPath);
+        _autoMocker.GetMock<IDirectoryService>().VerifyNoOtherCalls();
     }
 }

@@ -9,4 +9,6 @@ public class DriveModel
     public long FreeSpaceBytes { get; set; }
 
     public long TotalSpaceBytes { get; set; }
+
+    public bool HasSpaceInformation { get; set; } = true;
 }

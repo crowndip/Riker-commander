@@ -16,7 +16,7 @@ public class MacMountedDriveService : MountedDriveServiceBase
     public MacMountedDriveService(
         IEnvironmentDriveService environmentDriveService,
         IProcessService processService)
-        : base(environmentDriveService)
+        : base(environmentDriveService, initialize: false)
     {
         _processService = processService;
     }

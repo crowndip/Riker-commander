@@ -7,4 +7,6 @@ public interface IMountedDriveViewModel
     long FreeSpaceBytes { get; set; }
 
     long TotalSpaceBytes { get; set; }
+
+    bool HasSpaceInformation { get; set; }
 }

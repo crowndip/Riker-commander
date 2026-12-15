@@ -15,4 +15,6 @@ public class DriveInfo
     public DriveType DriveType { get; set; }
 
     public string DriveFormat { get; set; }
+
+    public bool HasSpaceInformation { get; set; } = true;
 }

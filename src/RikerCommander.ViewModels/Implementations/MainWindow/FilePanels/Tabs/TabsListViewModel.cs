@@ -60,7 +60,8 @@ public partial class TabsListViewModel : ViewModelBase, ITabsListViewModel
         IFilesOperationsMediator filesOperationsMediator,
         IHomeDirectoryProvider homeDirectoryProvider,
         IFilePanelDirectoryObserver filePanelDirectoryObserver,
-        TabsListConfiguration tabsListConfiguration)
+        TabsListConfiguration tabsListConfiguration,
+        bool deferDirectoryValidation = false)
     {
         _filesPanelStateService = filesPanelStateService;
         _directoryService = directoryService;
@@ -69,7 +70,7 @@ public partial class TabsListViewModel : ViewModelBase, ITabsListViewModel
         _homeDirectoryProvider = homeDirectoryProvider;
         _filePanelDirectoryObserver = filePanelDirectoryObserver;
 
-        _tabs = SetupTabs();
+        _tabs = SetupTabs(deferDirectoryValidation);
         _closedTabs = new LimitedSizeStack<(ITabViewModel ViewModel, int Index)>(tabsListConfiguration.SavedClosedTabsLimit);
 
         SelectTabToTheLeftCommand = ReactiveCommand.Create(SelectTabToTheLeft);
@@ -111,7 +112,7 @@ public partial class TabsListViewModel : ViewModelBase, ITabsListViewModel
 
     private void GoToLastTab() => SelectTab(Tabs[^1]);
 
-    private ObservableCollection<ITabViewModel> SetupTabs()
+    private ObservableCollection<ITabViewModel> SetupTabs(bool deferDirectoryValidation)
     {
         var state = _filesPanelStateService.GetPanelState();
         if (!state.Tabs.Any())
@@ -119,7 +120,7 @@ public partial class TabsListViewModel : ViewModelBase, ITabsListViewModel
             state.Tabs = GetDefaultTabs();
         }
 
-        var tabs = GetInitialTabs(state.Tabs);
+        var tabs = GetInitialTabs(state.Tabs, deferDirectoryValidation);
         tabs.CollectionChanged += TabsOnCollectionChanged;
 
         var index = state.SelectedTabIndex >= tabs.Count || state.SelectedTabIndex < 0
@@ -176,10 +177,12 @@ public partial class TabsListViewModel : ViewModelBase, ITabsListViewModel
         SelectedTabChanged.Raise(this, EventArgs.Empty);
     }
 
-    private ObservableCollection<ITabViewModel> GetInitialTabs(IEnumerable<TabStateModel> tabModels)
+    private ObservableCollection<ITabViewModel> GetInitialTabs(IEnumerable<TabStateModel> tabModels,
+        bool deferDirectoryValidation)
     {
         var tabs = tabModels
-            .Where(tm => _directoryService.CheckIfExists(tm.Directory))
+            .Where(tm => !string.IsNullOrWhiteSpace(tm.Directory) &&
+                         (deferDirectoryValidation || _directoryService.CheckIfExists(tm.Directory)))
             .ToList();
         if (!tabs.Any())
         {

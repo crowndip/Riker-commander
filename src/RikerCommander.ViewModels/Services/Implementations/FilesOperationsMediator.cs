@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RikerCommander.Extensions;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Models.EventArgs;
@@ -112,6 +113,19 @@ public class FilesOperationsMediator : IFilesOperationsMediator
     {
         IsTransferManagerVisible = !IsTransferManagerVisible;
         PanelLayoutChanged.Raise(this, EventArgs.Empty);
+    }
+
+    private readonly HashSet<ViewBar> _hiddenBars = new();
+
+    public bool IsBarVisible(ViewBar bar) => !_hiddenBars.Contains(bar);
+
+    public void SetBarVisible(ViewBar bar, bool visible)
+    {
+        var changed = visible ? _hiddenBars.Remove(bar) : _hiddenBars.Add(bar);
+        if (changed)
+        {
+            PanelLayoutChanged.Raise(this, EventArgs.Empty);
+        }
     }
 
     public void SetZoomLevel(double zoomLevel)

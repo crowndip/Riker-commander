@@ -5,6 +5,7 @@ using RikerCommander.Services.Abstractions.Models.EventArgs;
 using RikerCommander.ViewModels.Implementations.MainWindow;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
 using RikerCommander.ViewModels.Services.Implementations;
+using RikerCommander.ViewModels.Services.Interfaces;
 using Moq;
 using Xunit;
 
@@ -180,6 +181,26 @@ public class FilesOperationsMediatorTests
 
         mediator.ToggleTransferManager();
         Assert.False(mediator.IsTransferManagerVisible);
+        Assert.Equal(2, callbackCount);
+    }
+
+    [Fact]
+    public void TestSetBarVisibleRaisesLayoutChangedOnlyOnChange()
+    {
+        var directoryServiceMock = new Mock<IDirectoryService>();
+        var mediator = new FilesOperationsMediator(directoryServiceMock.Object);
+        var callbackCount = 0;
+        mediator.PanelLayoutChanged += (_, _) => callbackCount++;
+
+        Assert.All(Enum.GetValues<ViewBar>(), bar => Assert.True(mediator.IsBarVisible(bar)));
+
+        mediator.SetBarVisible(ViewBar.TabBar, false);
+        mediator.SetBarVisible(ViewBar.TabBar, false);
+        Assert.False(mediator.IsBarVisible(ViewBar.TabBar));
+        Assert.True(mediator.IsBarVisible(ViewBar.ButtonBar));
+
+        mediator.SetBarVisible(ViewBar.TabBar, true);
+        Assert.True(mediator.IsBarVisible(ViewBar.TabBar));
         Assert.Equal(2, callbackCount);
     }
 

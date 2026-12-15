@@ -79,6 +79,7 @@ public partial class MainWindow : Window
             Locator.Current.GetService<IWindowPositionService>()?.Attach(this);
             await menuViewModel.RestoreSessionStateAsync();
             mainWindowViewModel.PropertyChanged += MainWindowViewModelOnPropertyChanged;
+            ApplyBarVisibility(mainWindowViewModel);
             ApplyPanelOrientation(mainWindowViewModel.ArePanelsVertical);
             LoadConfiguredHotkeys(menuViewModel);
             LoadButtonBar(menuViewModel);
@@ -110,6 +111,12 @@ public partial class MainWindow : Window
 
     private void MainWindowViewModelOnPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
     {
+        if (eventArgs.PropertyName is nameof(MainWindowViewModel.IsTabBarVisible) or
+                nameof(MainWindowViewModel.IsSelectionStatusBarVisible) &&
+            sender is MainWindowViewModel barsViewModel)
+        {
+            ApplyBarVisibility(barsViewModel);
+        }
         if (eventArgs.PropertyName == nameof(MainWindowViewModel.ArePanelsVertical) &&
             sender is MainWindowViewModel viewModel)
         {
@@ -119,6 +126,13 @@ public partial class MainWindow : Window
         {
             UpdateArchiveShortcuts();
         }
+    }
+
+    // Panel-level bars live inside per-panel views, so the window toggles style classes for them.
+    private void ApplyBarVisibility(MainWindowViewModel viewModel)
+    {
+        Classes.Set("hide-tab-bar", !viewModel.IsTabBarVisible);
+        Classes.Set("hide-selection-bar", !viewModel.IsSelectionStatusBarVisible);
     }
 
     private void ShortcutPanelOnPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)

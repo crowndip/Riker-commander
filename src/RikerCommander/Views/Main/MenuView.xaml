@@ -168,6 +168,15 @@
                 <MenuItem Header="Decrease Font Size (Ctrl+- / Ctrl+Wheel Down)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomOut}" />
                 <Separator />
                 <MenuItem Header="Reset Font Size" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ResetZoom}" />
+                <Separator />
+                <MenuItem Header="Button Bar" ToggleType="CheckBox" IsChecked="{Binding IsButtonBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Toolbar" ToggleType="CheckBox" IsChecked="{Binding IsToolbarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Drive Bar" ToggleType="CheckBox" IsChecked="{Binding IsDriveBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Favourites Bar" ToggleType="CheckBox" IsChecked="{Binding IsFavouritesBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Tab Bar" ToggleType="CheckBox" IsChecked="{Binding IsTabBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Selection Status Bar" ToggleType="CheckBox" IsChecked="{Binding IsSelectionStatusBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Function Key Bar" ToggleType="CheckBox" IsChecked="{Binding IsFunctionKeyBarVisible, Mode=TwoWay}" />
+                <MenuItem Header="Command Line" ToggleType="CheckBox" IsChecked="{Binding IsCommandLineVisible, Mode=TwoWay}" />
             </MenuItem>
 
             <MenuItem Header="{x:Static p:Resources.ConfigurationHeader}">

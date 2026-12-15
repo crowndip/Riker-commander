@@ -73,6 +73,56 @@ public class CursorAndHelpFlow
         }
     }
     [Fact]
+    public async Task ViewMenuShowsAndHidesToolbarsAndStatusBars()
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        var main = (MainWindowViewModel) window.DataContext;
+        var barsFile = Path.Combine(MenuViewModel.GetRikerCommanderConfigurationDirectory(), "view-bars.txt");
+        var savedBarsFile = File.Exists(barsFile) ? await File.ReadAllTextAsync(barsFile) : null;
+        var items = window.GetVisualDescendants().OfType<Menu>().SelectMany(menu => menu.Items.OfType<MenuItem>())
+            .Single(item => item.Header?.ToString() == "View").Items.OfType<MenuItem>().ToArray();
+        MenuItem Item(string header) => items.Single(item => item.Header?.ToString() == header);
+        var names = new[]
+        {
+            "Button Bar", "Toolbar", "Drive Bar", "Favourites Bar", "Tab Bar", "Selection Status Bar", "Function Key Bar", "Command Line"
+        };
+        try
+        {
+            Assert.All(names, name => Assert.True(Item(name).IsChecked));
+            var tabs = window.GetVisualDescendants().OfType<global::RikerCommander.Views.Main.Controls.Tabs.TabsListView>().ToArray();
+            var functionKeys = window.GetVisualDescendants().OfType<OperationsView>().Single();
+            Assert.All(tabs, view => Assert.True(view.IsEffectivelyVisible));
+            Assert.True(functionKeys.IsEffectivelyVisible);
+
+            Item("Tab Bar").IsChecked = false;
+            Item("Function Key Bar").IsChecked = false;
+            Assert.False(main.IsTabBarVisible);
+            Assert.False(main.IsFunctionKeyBarVisible);
+            Assert.All(tabs, view => Assert.False(view.IsEffectivelyVisible));
+            Assert.False(functionKeys.IsEffectivelyVisible);
+            Assert.Contains("TabBar=false", await File.ReadAllTextAsync(barsFile));
+            Assert.True(main.IsPlacesRowVisible);
+
+            foreach (var name in new[] {"Toolbar", "Drive Bar", "Favourites Bar"})
+            {
+                Item(name).IsChecked = false;
+            }
+            Assert.False(main.IsPlacesRowVisible);
+            Assert.False(Item("Toolbar").IsChecked);
+        }
+        finally
+        {
+            foreach (var name in names)
+            {
+                Item(name).IsChecked = true;
+            }
+            if (savedBarsFile is null) File.Delete(barsFile);
+            else await File.WriteAllTextAsync(barsFile, savedBarsFile);
+        }
+        Assert.True(main.IsTabBarVisible && main.IsFunctionKeyBarVisible && main.IsPlacesRowVisible);
+    }
+
+    [Fact]
     public async Task HelpShowsHighLevelBacklogInsteadOfExternalWebsite()
     {
         var window = AvaloniaApp.GetMainWindow();

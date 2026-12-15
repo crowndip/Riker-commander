@@ -453,7 +453,7 @@
             <TextBlock Foreground="White" Text="{Binding NavigationError}" TextWrapping="Wrap" />
         </Border>
 
-        <Grid Grid.Row="3" ColumnDefinitions="Auto,*">
+        <Grid Grid.Row="3" Classes="selectionStatusBar" ColumnDefinitions="Auto,*">
             <Border Classes="selectionBorder" IsVisible="{Binding AreAnyFileSystemNodesSelected}">
                 <TextBlock Classes="selectionInfoTextBlock">
                     <TextBlock.Text>

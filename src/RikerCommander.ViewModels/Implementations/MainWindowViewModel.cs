@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.ViewModels.Implementations.MainWindow;
@@ -25,6 +26,7 @@ namespace RikerCommander.ViewModels.Implementations;
 public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 {
     private readonly IFilesOperationsMediator _filesOperationsMediator;
+    private string _commandLineText = string.Empty;
 
     public ITabsListViewModel ActiveTabsListViewModel =>
         _filesOperationsMediator.ActiveFilesPanelViewModel.TabsListViewModel;
@@ -93,6 +95,36 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     public double ZoomLevel => _filesOperationsMediator.ZoomLevel;
 
+    public bool IsButtonBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.ButtonBar);
+
+    public bool IsDriveBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.DriveBar);
+
+    public bool IsFavouritesBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.FavouritesBar);
+
+    public bool IsToolbarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.Toolbar);
+
+    public bool IsTabBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.TabBar);
+
+    public bool IsSelectionStatusBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.SelectionStatusBar);
+
+    public bool IsFunctionKeyBarVisible => _filesOperationsMediator.IsBarVisible(ViewBar.FunctionKeyBar);
+
+    public bool IsPlacesRowVisible => IsDriveBarVisible || IsFavouritesBarVisible || IsToolbarVisible;
+
+    public bool IsCommandLineVisible => _filesOperationsMediator.IsBarVisible(ViewBar.CommandLine);
+
+    public string CommandLinePrompt => (ActiveFilesPanelViewModel?.CurrentDirectory ?? string.Empty) + ">";
+
+    public string CommandLineText
+    {
+        get => _commandLineText;
+        set => this.RaiseAndSetIfChanged(ref _commandLineText, value);
+    }
+
+    public ICommand RunCommandLineCommand { get; }
+
+    public ICommand ClearCommandLineCommand { get; }
+
     public ObservableCollection<DirectoryTreeNodeViewModel> DirectoryTreeRoots { get; } = new();
 
     public ICommand SearchCommand { get; }
@@ -129,6 +161,8 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         SearchCommand = ReactiveCommand.Create(Search);
         SwitchPanelCommand = ReactiveCommand.Create(SwitchPanel);
         FocusDirectorySelectorCommand = ReactiveCommand.Create(FocusDirectorySelector);
+        RunCommandLineCommand = ReactiveCommand.CreateFromTask(RunCommandLineAsync);
+        ClearCommandLineCommand = ReactiveCommand.Create(() => { CommandLineText = string.Empty; });
 
         filesOperationsMediator.Register(leftFilesPanelViewModel, rightFilesPanelViewModel);
         filesOperationsMediator.ActiveFilesPanelChanged += FilesOperationsMediatorOnActiveFilesPanelChanged;
@@ -149,11 +183,24 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     private void FocusDirectorySelector() => ActiveDirectorySelectorViewModel.Activate();
 
+    private async Task RunCommandLineAsync()
+    {
+        var command = CommandLineText;
+        if (string.IsNullOrWhiteSpace(command) || ActiveFilesPanelViewModel?.HasVirtualPanel == true)
+        {
+            return;
+        }
+
+        CommandLineText = string.Empty;
+        await MenuViewModel.RunCommandLineAsync(command.Trim());
+    }
+
     private void FilesOperationsMediatorOnActiveFilesPanelChanged(object sender, EventArgs e)
     {
         this.RaisePropertyChanged(nameof(ActiveTabsListViewModel));
         this.RaisePropertyChanged(nameof(ActiveDirectorySelectorViewModel));
         this.RaisePropertyChanged(nameof(ActiveFilesPanelViewModel));
+        this.RaisePropertyChanged(nameof(CommandLinePrompt));
         RefreshDirectoryTree();
         RaiseQuickViewLayoutProperties();
     }
@@ -172,6 +219,15 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         this.RaisePropertyChanged(nameof(IsSeparateTreeVisible));
         this.RaisePropertyChanged(nameof(IsTransferManagerVisible));
         this.RaisePropertyChanged(nameof(ZoomLevel));
+        this.RaisePropertyChanged(nameof(IsButtonBarVisible));
+        this.RaisePropertyChanged(nameof(IsDriveBarVisible));
+        this.RaisePropertyChanged(nameof(IsFavouritesBarVisible));
+        this.RaisePropertyChanged(nameof(IsToolbarVisible));
+        this.RaisePropertyChanged(nameof(IsTabBarVisible));
+        this.RaisePropertyChanged(nameof(IsSelectionStatusBarVisible));
+        this.RaisePropertyChanged(nameof(IsFunctionKeyBarVisible));
+        this.RaisePropertyChanged(nameof(IsPlacesRowVisible));
+        this.RaisePropertyChanged(nameof(IsCommandLineVisible));
     }
 
     private void FilesOperationsMediatorOnRemotePanelChanged(object sender, EventArgs eventArgs)
@@ -191,6 +247,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
         if (ReferenceEquals(sender, ActiveFilesPanelViewModel))
         {
+            this.RaisePropertyChanged(nameof(CommandLinePrompt));
             RefreshDirectoryTree();
         }
     }

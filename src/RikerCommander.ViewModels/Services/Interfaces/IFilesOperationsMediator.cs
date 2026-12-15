@@ -54,6 +54,10 @@ public interface IFilesOperationsMediator
 
     void SetZoomLevel(double zoomLevel);
 
+    bool IsBarVisible(ViewBar bar);
+
+    void SetBarVisible(ViewBar bar, bool visible);
+
     void ShowRemotePanel(FtpRemotePanelViewModel remotePanelViewModel, IFilesPanelViewModel owner);
 
     void CloseRemotePanel();

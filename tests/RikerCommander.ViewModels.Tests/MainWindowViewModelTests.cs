@@ -82,6 +82,45 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task TestCommandLineRunsTrimmedTextAndClearsIt()
+    {
+        var panelMock = new Mock<IFilesPanelViewModel>();
+        panelMock.SetupGet(panel => panel.CurrentDirectory).Returns("C:\\work");
+        panelMock.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(new List<IFileSystemNodeViewModel>());
+        var otherPanelMock = new Mock<IFilesPanelViewModel>();
+        otherPanelMock.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(new List<IFileSystemNodeViewModel>());
+        var menuMock = new Mock<IMenuViewModel>();
+        var mediator = new FilesOperationsMediator(Mock.Of<IDirectoryService>());
+        var viewModel = new MainWindowViewModel(
+            mediator,
+            Mock.Of<IOperationsViewModel>(),
+            panelMock.Object,
+            otherPanelMock.Object,
+            menuMock.Object,
+            Mock.Of<IOperationsStateViewModel>(),
+            Mock.Of<ITopOperationsViewModel>(),
+            Mock.Of<IDrivesListViewModel>(),
+            Mock.Of<IFavouriteDirectoriesListViewModel>(),
+            Mock.Of<IFileViewerService>());
+
+        Assert.Equal("C:\\work>", viewModel.CommandLinePrompt);
+        Assert.True(viewModel.IsCommandLineVisible);
+
+        viewModel.RunCommandLineCommand.Execute(null);
+        menuMock.Verify(menu => menu.RunCommandLineAsync(It.IsAny<string>()), Times.Never);
+
+        viewModel.CommandLineText = "  dir /b  ";
+        viewModel.RunCommandLineCommand.Execute(null);
+        await System.Threading.Tasks.Task.Delay(200);
+
+        menuMock.Verify(menu => menu.RunCommandLineAsync("dir /b"), Times.Once);
+        Assert.Equal(string.Empty, viewModel.CommandLineText);
+
+        mediator.SetBarVisible(ViewBar.CommandLine, false);
+        Assert.False(viewModel.IsCommandLineVisible);
+    }
+
+    [Fact]
     public void TestQuickViewUsesInactivePanelAndFollowsPanelActivation()
     {
         var leftFilePanelViewModelMock = new Mock<IFilesPanelViewModel>();

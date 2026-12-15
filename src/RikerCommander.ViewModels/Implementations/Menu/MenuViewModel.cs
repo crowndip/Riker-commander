@@ -2447,6 +2447,130 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
     private const double ZoomStep = 0.1;
     private const string ZoomFileName = "zoom.txt";
+    private const string BarsFileName = "view-bars.txt";
+
+    public bool IsButtonBarVisible
+    {
+        get => GetBarVisible(ViewBar.ButtonBar);
+        set => SetBarVisible(ViewBar.ButtonBar, value, nameof(IsButtonBarVisible));
+    }
+
+    public bool IsDriveBarVisible
+    {
+        get => GetBarVisible(ViewBar.DriveBar);
+        set => SetBarVisible(ViewBar.DriveBar, value, nameof(IsDriveBarVisible));
+    }
+
+    public bool IsFavouritesBarVisible
+    {
+        get => GetBarVisible(ViewBar.FavouritesBar);
+        set => SetBarVisible(ViewBar.FavouritesBar, value, nameof(IsFavouritesBarVisible));
+    }
+
+    public bool IsToolbarVisible
+    {
+        get => GetBarVisible(ViewBar.Toolbar);
+        set => SetBarVisible(ViewBar.Toolbar, value, nameof(IsToolbarVisible));
+    }
+
+    public bool IsTabBarVisible
+    {
+        get => GetBarVisible(ViewBar.TabBar);
+        set => SetBarVisible(ViewBar.TabBar, value, nameof(IsTabBarVisible));
+    }
+
+    public bool IsSelectionStatusBarVisible
+    {
+        get => GetBarVisible(ViewBar.SelectionStatusBar);
+        set => SetBarVisible(ViewBar.SelectionStatusBar, value, nameof(IsSelectionStatusBarVisible));
+    }
+
+    public bool IsFunctionKeyBarVisible
+    {
+        get => GetBarVisible(ViewBar.FunctionKeyBar);
+        set => SetBarVisible(ViewBar.FunctionKeyBar, value, nameof(IsFunctionKeyBarVisible));
+    }
+
+    public bool IsCommandLineVisible
+    {
+        get => GetBarVisible(ViewBar.CommandLine);
+        set => SetBarVisible(ViewBar.CommandLine, value, nameof(IsCommandLineVisible));
+    }
+
+    private bool GetBarVisible(ViewBar bar) => _filesOperationsMediator?.IsBarVisible(bar) ?? true;
+
+    private void SetBarVisible(ViewBar bar, bool visible, string propertyName)
+    {
+        if (_filesOperationsMediator is null || _filesOperationsMediator.IsBarVisible(bar) == visible)
+        {
+            return;
+        }
+
+        _filesOperationsMediator.SetBarVisible(bar, visible);
+        this.RaisePropertyChanged(propertyName);
+        SaveBars();
+    }
+
+    private void SaveBars()
+    {
+        try
+        {
+            var lines = Enum.GetValues<ViewBar>()
+                .Select(bar => $"{bar}={GetBarVisible(bar).ToString().ToLowerInvariant()}");
+            File.WriteAllLines(Path.Combine(GetRikerCommanderConfigurationDirectory(), BarsFileName), lines);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception, "Could not save bar visibility");
+            }
+        }
+    }
+
+    private void RestoreBars(string configurationDirectory)
+    {
+        if (_filesOperationsMediator is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var path = Path.Combine(configurationDirectory, BarsFileName);
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var parts = line.Split('=', 2);
+                if (parts.Length == 2 && Enum.TryParse<ViewBar>(parts[0].Trim(), out var bar) &&
+                    Enum.IsDefined(bar) && bool.TryParse(parts[1].Trim(), out var visible))
+                {
+                    _filesOperationsMediator.SetBarVisible(bar, visible);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (_logger is not null)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception, "Could not read bar visibility");
+            }
+        }
+
+        foreach (var name in new[]
+                 {
+                     nameof(IsButtonBarVisible), nameof(IsDriveBarVisible), nameof(IsFavouritesBarVisible),
+                     nameof(IsToolbarVisible), nameof(IsTabBarVisible), nameof(IsSelectionStatusBarVisible),
+                     nameof(IsFunctionKeyBarVisible), nameof(IsCommandLineVisible)
+                 })
+        {
+            this.RaisePropertyChanged(name);
+        }
+    }
 
     private void ChangeZoom(double delta)
     {
@@ -2546,6 +2670,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         var configurationDirectory = GetRikerCommanderConfigurationDirectory();
         RestoreWindowGeometry(configurationDirectory);
         RestoreZoom(configurationDirectory);
+        RestoreBars(configurationDirectory);
         var path = Path.Combine(configurationDirectory, "session-state.txt");
         if (!File.Exists(path))
         {
@@ -2638,6 +2763,46 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(_logger, exception,
                     "Could not read saved window geometry from '{Path}'", file);
             }
+        }
+    }
+
+    public async Task RunCommandLineAsync(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return;
+        }
+
+        var directory = ActivePanel?.CurrentDirectory;
+        if (!Directory.Exists(directory))
+        {
+            await OpenReportAsync("command-line",
+                $"Command: {command}\n\nThe active panel has no local folder to run the command in. Nothing was started.");
+            return;
+        }
+
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            await ExecuteConfiguredShellCommandAsync(command);
+            return;
+        }
+
+        try
+        {
+            // /k keeps the console window open so the output can be read.
+            var startInfo = new ProcessStartInfo("cmd.exe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = false,
+                WorkingDirectory = directory,
+                Arguments = $"/d /s /k \"{command}\""
+            };
+            startInfo.Environment["CAM_DIR"] = directory;
+            using var process = Process.Start(startInfo);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            await OpenReportAsync("command-line", $"Command: {command}\n\nUnable to start cmd.exe: {exception.Message}");
         }
     }
 

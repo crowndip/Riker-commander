@@ -6,6 +6,7 @@
         xmlns:implementations="clr-namespace:RikerCommander.ViewModels.Implementations;assembly=RikerCommander.ViewModels"
         xmlns:operationsStates="clr-namespace:RikerCommander.Views.Main.OperationsStates"
         xmlns:drives="clr-namespace:RikerCommander.Views.Main.Drives"
+        xmlns:tabs="clr-namespace:RikerCommander.Views.Main.Controls.Tabs"
         xmlns:favouriteDirectories="clr-namespace:RikerCommander.Views.Main.FavouriteDirectories"
         xmlns:menu="clr-namespace:RikerCommander.ViewModels.Implementations.Menu;assembly=RikerCommander.ViewModels"
         xmlns:system="clr-namespace:System;assembly=System.Runtime"
@@ -190,28 +191,42 @@
         <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomOut}" />
     </Window.KeyBindings>
 
+    <Window.Styles>
+        <Style Selector="Window.hide-tab-bar tabs|TabsListView">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Window.hide-selection-bar Grid.selectionStatusBar">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </Window.Styles>
+
     <LayoutTransformControl x:Name="ZoomHost">
         <LayoutTransformControl.LayoutTransform>
             <ScaleTransform ScaleX="{Binding ZoomLevel}" ScaleY="{Binding ZoomLevel}" />
         </LayoutTransformControl.LayoutTransform>
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
         <Grid Classes="topPanelGrid" ColumnDefinitions="Auto,Auto,*" MinHeight="28">
             <Panel IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
                 <main:MenuView Classes="compactMenu" DataContext="{Binding MenuViewModel}" />
             </Panel>
             <operationsStates:OperationsStatesListView Grid.Column="1" DataContext="{Binding OperationsStateViewModel}" />
             <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding IsButtonBarVisible}"
                           IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
                 <StackPanel x:Name="ButtonBarPanel" Orientation="Horizontal" Margin="2,0" />
             </ScrollViewer>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" MinHeight="28">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" MinHeight="28" IsVisible="{Binding IsPlacesRowVisible}">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding IsDriveBarVisible}">
                 <drives:DrivesListView Classes="compactPlaces" DataContext="{Binding DrivesListViewModel}" />
             </ScrollViewer>
-            <favouriteDirectories:FavouriteDirectoriesListView Grid.Column="1" Classes="compactPlaces" DataContext="{Binding FavouriteDirectoriesListViewModel}" />
-            <Panel Grid.Column="2" IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
+            <Panel Grid.Column="1" IsVisible="{Binding IsFavouritesBarVisible}">
+                <favouriteDirectories:FavouriteDirectoriesListView Classes="compactPlaces" DataContext="{Binding FavouriteDirectoriesListViewModel}" />
+            </Panel>
+            <Panel Grid.Column="2" IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}"
+                   IsVisible="{Binding IsToolbarVisible}">
                 <main:TopOperationsView DataContext="{Binding TopOperationsViewModel}" />
             </Panel>
         </Grid>
@@ -307,11 +322,26 @@
             </Grid>
         </Border>
 
-        <Panel Grid.Row="4" IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*" Margin="4,1" IsVisible="{Binding IsCommandLineVisible}"
+              IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
+            <TextBlock Text="{Binding CommandLinePrompt}" VerticalAlignment="Center" Margin="2,0,4,0"
+                       MaxWidth="420" TextTrimming="PrefixCharacterEllipsis" FontFamily="monospace" />
+            <TextBox x:Name="CommandLineTextBox" Grid.Column="1" MinHeight="0" Padding="4,2"
+                     FontFamily="monospace" Text="{Binding CommandLineText, Mode=TwoWay}"
+                     ToolTip.Tip="Run a command in the active panel folder (Enter). Esc clears.">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding RunCommandLineCommand}" />
+                    <KeyBinding Gesture="Escape" Command="{Binding ClearCommandLineCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+        </Grid>
+
+        <Panel Grid.Row="5" IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}"
+               IsVisible="{Binding IsFunctionKeyBarVisible}">
             <main:OperationsView DataContext="{Binding OperationsViewModel}" />
         </Panel>
 
-        <Grid x:Name="OverlayGrid" Grid.Row="0" Grid.RowSpan="5" />
+        <Grid x:Name="OverlayGrid" Grid.Row="0" Grid.RowSpan="6" />
     </Grid>
     </LayoutTransformControl>
 </Window>

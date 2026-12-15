@@ -31,6 +31,7 @@ public class DialogWindowBase<TResult> : Window
         {
             LockSize();
         }
+        Icon ??= ParentWindow.Icon;
         CenterDialog();
 
         OnOpened();

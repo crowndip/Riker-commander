@@ -119,6 +119,34 @@ public class VirtualPanelActionsFlow
         }
     }
 
+    [Theory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void VirtualPaneBlocksEditorAndDesktopAssociationShortcuts(RawInputModifiers modifiers)
+    {
+        var localCommand = CreateCommand();
+        var panel = new Mock<IVirtualPanelViewModel>();
+        panel.SetupGet(value => value.Actions).Returns(Array.Empty<VirtualPanelAction>());
+        var host = new VirtualPanelHost { DataContext = panel.Object };
+        var window = new Window { Content = host, Width = 600, Height = 300 };
+        window.KeyDown += (_, _) => localCommand.Object.Execute(null);
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Assert.True(host.GetVisualDescendants().OfType<TextBox>().Single().Focus());
+
+            Keyboard.PressKey(window, Key.F4, modifiers);
+
+            panel.Verify(value => value.ExplainReadOnly(), Times.Once);
+            localCommand.Verify(value => value.Execute(null), Times.Never);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Mock<ICommand> CreateCommand()
     {
         var command = new Mock<ICommand>();

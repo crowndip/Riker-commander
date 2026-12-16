@@ -54,6 +54,7 @@ public sealed partial class VirtualPanelHost : UserControl
         }
 
         if (args.Key == Key.Delete ||
+            args.KeyModifiers == KeyModifiers.Shift && args.Key == Key.F4 ||
             args.KeyModifiers == KeyModifiers.None &&
             args.Key is Key.F3 or Key.F4 or Key.F5 or Key.F6 or Key.F7 or Key.F8 ||
             (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 &&

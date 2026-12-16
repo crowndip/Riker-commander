@@ -29,6 +29,8 @@ public class OperationsViewModel : ViewModelBase, IOperationsViewModel
 
     public ICommand OpenInDefaultEditorCommand { get; }
 
+    public ICommand OpenInAssociatedApplicationCommand { get; }
+
     public ICommand CopyCommand { get; }
 
     public ICommand MoveCommand { get; }
@@ -59,6 +61,7 @@ public class OperationsViewModel : ViewModelBase, IOperationsViewModel
         _textEditorService = textEditorService;
 
         OpenInDefaultEditorCommand = ReactiveCommand.Create(OpenInDefaultEditor);
+        OpenInAssociatedApplicationCommand = ReactiveCommand.Create(OpenInAssociatedApplication);
         CopyCommand = ReactiveCommand.CreateFromTask(CopyAsync);
         MoveCommand = ReactiveCommand.CreateFromTask(MoveAsync);
         CreateNewDirectoryCommand = ReactiveCommand.CreateFromTask(CreateNewDirectoryAsync);
@@ -71,6 +74,12 @@ public class OperationsViewModel : ViewModelBase, IOperationsViewModel
     {
         EnsureLocalPanels();
         _textEditorService.OpenFiles(GetSelectedNodes());
+    }
+
+    private void OpenInAssociatedApplication()
+    {
+        EnsureLocalPanels();
+        _textEditorService.OpenAssociatedFiles(GetSelectedNodes());
     }
 
     private async Task CopyAsync()

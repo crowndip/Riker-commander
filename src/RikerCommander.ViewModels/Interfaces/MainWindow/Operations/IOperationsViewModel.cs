@@ -6,6 +6,8 @@ public interface IOperationsViewModel
 {
     ICommand OpenInDefaultEditorCommand { get; }
 
+    ICommand OpenInAssociatedApplicationCommand { get; }
+
     ICommand CopyCommand { get; }
 
     ICommand MoveCommand { get; }

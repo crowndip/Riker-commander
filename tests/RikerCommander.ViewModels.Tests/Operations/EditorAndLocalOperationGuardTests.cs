@@ -24,8 +24,8 @@ public class EditorAndLocalOperationGuardTests
     {
         foreach (var command in new[]
                  {
-                     "OpenInDefaultEditorCommand", "CopyCommand", "MoveCommand", "CreateNewDirectoryCommand",
-                     "CreateNewFileCommand", "RemoveCommand", "MoveToTrashCommand"
+                     "OpenInDefaultEditorCommand", "OpenInAssociatedApplicationCommand", "CopyCommand", "MoveCommand",
+                     "CreateNewDirectoryCommand", "CreateNewFileCommand", "RemoveCommand", "MoveToTrashCommand"
                  })
         {
             yield return new object[] { command, false, false };
@@ -154,6 +154,7 @@ public class EditorAndLocalOperationGuardTests
 
     [Theory]
     [InlineData("OpenInDefaultEditorCommand", false)]
+    [InlineData("OpenInAssociatedApplicationCommand", false)]
     [InlineData("MoveCommand", false)]
     [InlineData("CreateNewFileCommand", false)]
     [InlineData("CopyCommand", true)]
@@ -184,6 +185,32 @@ public class EditorAndLocalOperationGuardTests
         Assert.Contains(target ? "cannot target" : "cannot run", exception.Message);
         Assert.Equal(0, activations);
         AssertNoLocalOperations(mocks);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditAndDesktopOpenDispatchToSeparateServices(bool associated)
+    {
+        var mocks = new AutoMocker();
+        var paths = new[] { "one.txt", "two.xml" };
+        mocks.Setup<INodesSelectionService, IReadOnlyList<string>>(value => value.SelectedNodes).Returns(paths);
+        var viewModel = mocks.CreateInstance<OperationsViewModel>();
+        var command = Assert.IsType<ReactiveCommand<Unit, Unit>>(associated
+            ? viewModel.OpenInAssociatedApplicationCommand : viewModel.OpenInDefaultEditorCommand);
+
+        await command.Execute().ToTask();
+
+        if (associated)
+        {
+            mocks.GetMock<ITextEditorService>().Verify(value => value.OpenAssociatedFiles(paths), Times.Once);
+        }
+        else
+        {
+            mocks.GetMock<ITextEditorService>().Verify(value => value.OpenFiles(paths), Times.Once);
+        }
+        mocks.GetMock<ITextEditorService>().VerifyNoOtherCalls();
+        mocks.GetMock<IOperationsService>().VerifyNoOtherCalls();
     }
 
     private static FtpRemotePanelViewModel CreateRemote(Action activate,

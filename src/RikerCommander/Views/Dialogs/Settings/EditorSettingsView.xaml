@@ -1,13 +1,27 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="RikerCommander.Views.Dialogs.Settings.EditorSettingsView">
-    <StackPanel Margin="10" Spacing="10">
-        <TextBlock Classes="settingsTabTextBlock" Text="Text editor executable (F4 / Edit)" />
-        <TextBox Classes="settingsTextBox" Text="{Binding EditorExecutable}"
+    <Grid Margin="10" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+        <TextBlock Classes="settingsTabTextBlock" Text="Default editor (F4 / Edit)" />
+        <TextBox Grid.Row="1" Classes="settingsTextBox" Text="{Binding EditorExecutable}"
                  PlaceholderText="Executable path or command name" />
-        <TextBlock TextWrapping="Wrap"
-                   Text="Enter only the executable path or command name, without quotes or arguments. Each selected file is passed separately as one argument; folders are ignored." />
-        <TextBlock TextWrapping="Wrap"
-                   Text="Leave blank to use Notepad on Windows. On other platforms an editor must be configured. This setting does not change normal Open or file associations." />
-    </StackPanel>
+        <TextBlock Grid.Row="2" Margin="0,8" TextWrapping="Wrap"
+                   Text="Enter executable paths or command names without quotes or arguments. Blank default uses Notepad++ on Windows, or gedit then kate on Linux/macOS. Folders are ignored." />
+        <TextBlock Grid.Row="3" Margin="0,0,0,6" TextWrapping="Wrap"
+                   Text="Editors by extension (case-insensitive, e.g. .txt or xml). Unlisted extensions use the default above." />
+        <DataGrid Grid.Row="4" MinHeight="100" ItemsSource="{Binding ExtensionEditors}"
+                  SelectedItem="{Binding SelectedEditor}" AutoGenerateColumns="False"
+                  CanUserReorderColumns="False" GridLinesVisibility="All">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="*" Header="Extension" Binding="{Binding Extension}" />
+                <DataGridTextColumn Width="3*" Header="Editor executable" Binding="{Binding Executable}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="5" Margin="0,8" Orientation="Horizontal" Spacing="8">
+            <Button Content="Add" Command="{Binding AddEditorCommand}" />
+            <Button Content="Remove" Command="{Binding RemoveEditorCommand}" />
+        </StackPanel>
+        <TextBlock Grid.Row="6" TextWrapping="Wrap"
+                   Text="F3: viewer. F4: configured editor. Shift+F4: desktop-associated application, ignoring these editor settings and internal associations." />
+    </Grid>
 </UserControl>

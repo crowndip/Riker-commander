@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when an enabled menu leaf has no command or a command id is unhandled."""
+"""Require enabled menu leaves to have commands or two-way toggle bindings."""
 
 from pathlib import Path
 import re
@@ -13,6 +13,16 @@ COMMAND_IDS = ROOT / "src/RikerCommander.ViewModels/Implementations/Menu/MenuCom
 DISPATCHER = ROOT / "src/RikerCommander.ViewModels/Implementations/Menu/MenuViewModel.cs"
 AVALONIA_NS = "{https://github.com/avaloniaui}"
 
+
+def has_toggle_binding(item: ET.Element) -> bool:
+    return item.attrib.get("ToggleType") in {"CheckBox", "Radio"} and bool(
+        re.fullmatch(
+            r"\{Binding\s+\w+(?:\.\w+)*\s*,\s*Mode\s*=\s*TwoWay\s*\}",
+            item.attrib.get("IsChecked", ""),
+        )
+    )
+
+
 root = ET.parse(MENU_XAML).getroot()
 leaves = []
 for item in root.iter(AVALONIA_NS + "MenuItem"):
@@ -22,7 +32,9 @@ for item in root.iter(AVALONIA_NS + "MenuItem"):
 missing_bindings = [
     item.attrib.get("Header", "<unnamed>")
     for item in leaves
-    if item.attrib.get("IsEnabled") != "False" and "Command" not in item.attrib
+    if item.attrib.get("IsEnabled") != "False"
+    and "Command" not in item.attrib
+    and not has_toggle_binding(item)
 ]
 
 def text(path: Path) -> str:
@@ -40,14 +52,20 @@ enabled = sum(
     item.attrib.get("IsEnabled") != "False" and "Command" in item.attrib
     for item in leaves
 )
+toggles = sum(
+    item.attrib.get("IsEnabled") != "False"
+    and "Command" not in item.attrib
+    and has_toggle_binding(item)
+    for item in leaves
+)
 disabled = sum(item.attrib.get("IsEnabled") == "False" for item in leaves)
 
 print(
     f"Menu leaves: {len(leaves)}; command-bound: {enabled}; "
-    f"explicitly disabled: {disabled}"
+    f"toggle-bound: {toggles}; explicitly disabled: {disabled}"
 )
 if missing_bindings:
-    print("Enabled leaves without a command:", *missing_bindings, sep="\n  - ")
+    print("Enabled leaves without a command or two-way toggle binding:", *missing_bindings, sep="\n  - ")
 if undefined_ids:
     print("Undefined command ids:", *undefined_ids, sep="\n  - ")
 if unhandled_ids:

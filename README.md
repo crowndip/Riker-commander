@@ -11,6 +11,8 @@
 - Network access to restore NuGet packages on the first build
 - Platform-native tools are optional for printing, network-drive management, and packaging
 
+CI also uses Python 3 to verify that enabled menu leaves have commands or explicit two-way `IsChecked` toggle bindings, and that referenced command IDs are defined and dispatched. Run `python -m unittest discover -s scripts -p test_verify_menu_bindings.py` and `python scripts/verify_menu_bindings.py` to check this locally.
+
 ## First build
 
 ```bash

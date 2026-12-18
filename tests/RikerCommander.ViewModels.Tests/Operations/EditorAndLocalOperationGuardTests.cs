@@ -119,12 +119,17 @@ public class EditorAndLocalOperationGuardTests
         var viewModel = mocks.CreateInstance<OperationsViewModel>();
         var command = Assert.IsType<ReactiveCommand<Unit, Unit>>(viewModel.CreateNewDirectoryCommand);
 
+        await remoteCommand.Execute().ToTask();
+        Assert.Equal(1, prompts);
         await command.Execute().ToTask();
         completion.SetResult(null);
         await pending;
 
         Assert.Equal(1, prompts);
         AssertNoLocalOperations(mocks);
+
+        await remoteCommand.Execute().ToTask();
+        Assert.Equal(2, prompts);
     }
 
     [Fact]

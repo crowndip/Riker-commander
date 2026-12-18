@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reactive;
+using System.Reactive.Threading.Tasks;
 using System.Threading;
 using System.Threading.Tasks;
 using Moq;
+using ReactiveUI.Reactive;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
 using RikerCommander.Services.Abstractions.Models.Databases;
@@ -63,11 +66,8 @@ public class FindFilesDialogTests : IDisposable
                 return Task.FromResult(summary);
             });
 
-    private Task Execute(System.Windows.Input.ICommand command)
-    {
-        command.Execute(null);
-        return Task.Delay(150);
-    }
+    private static Task Execute(System.Windows.Input.ICommand command) =>
+        Assert.IsType<ReactiveCommand<Unit, Unit>>(command).Execute().ToTask();
 
     [Fact]
     public void ActivationUsesStartDirectory() => Assert.Equal(_root, _dialog.RootDirectory);

@@ -13,6 +13,8 @@
 
 CI also uses Python 3 to verify that enabled menu leaves have commands or explicit two-way `IsChecked` toggle bindings, and that referenced command IDs are defined and dispatched. Run `python -m unittest discover -s scripts -p test_verify_menu_bindings.py` and `python scripts/verify_menu_bindings.py` to check this locally.
 
+**Build App** runs independently on Linux, macOS and Windows; a failure on one platform does not cancel the others.
+
 ## First build
 
 ```bash
@@ -115,6 +117,15 @@ All 138 main-menu leaves are command-bound. Historical screenshot trackers recor
 ## Packaging
 
 Platform scripts are under [`scripts/`](scripts/). The macOS bundle uses `logo.icns`; Windows and Avalonia use `logo.ico`/`logo.png`; Linux uses `riker-commander.desktop`.
+
+Linux workflows and the Debian/RPM scripts use the project's existing `Packaging.Targets` MSBuild targets, without installing `dotnet-deb`/`dotnet-rpm` or generating local build-property files. From `src/RikerCommander` on Linux, run:
+
+```bash
+dotnet publish --configuration Release --framework net10.0 -t:CreateDeb
+dotnet publish --configuration Release --framework net10.0 -t:CreateRpm
+```
+
+The explicit framework is required because the project declares `TargetFrameworks`. Packages are written to `bin/Release/net10.0`.
 
 ## Licensing and provenance
 

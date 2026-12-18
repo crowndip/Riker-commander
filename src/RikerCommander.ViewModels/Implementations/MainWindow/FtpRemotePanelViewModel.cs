@@ -33,6 +33,7 @@ public sealed partial class FtpRemotePanelViewModel : ViewModelBase, IDisposable
     private readonly Action _disconnectRequested;
     private readonly List<FtpRemoteEntry> _allEntries = new();
     private CancellationTokenSource _operationCancellation;
+    private int _creatingDirectory;
 
     public ObservableCollection<FtpRemoteEntry> Entries { get; } = new();
 
@@ -279,31 +280,44 @@ public sealed partial class FtpRemotePanelViewModel : ViewModelBase, IDisposable
 
     private async Task CreateDirectoryAsync()
     {
-        ActivateOwner();
-        var value = await PromptAsync("Create remote directory", "Directory name:", "New folder");
-        if (value is null)
+        if (Interlocked.CompareExchange(ref _creatingDirectory, 1, 0) != 0)
         {
+            StatusMessage = "A remote directory creation is already in progress.";
             return;
         }
 
-        string name;
         try
         {
-            name = RemoteMutationPlanner.NormalizeEntryName(value);
-            RemoteMutationPlanner.EnsureNameAvailable(_allEntries, name);
-        }
-        catch (Exception exception) when (exception is InvalidDataException or IOException)
-        {
-            StatusMessage = exception.Message;
-            return;
-        }
+            ActivateOwner();
+            var value = await PromptAsync("Create remote directory", "Directory name:", "New folder");
+            if (value is null)
+            {
+                return;
+            }
 
-        var uri = FtpRemoteClient.GetChildUri(CurrentUri, name, true);
-        await RunMutationAsync($"Creating {name}…", async cancellationToken =>
+            string name;
+            try
+            {
+                name = RemoteMutationPlanner.NormalizeEntryName(value);
+                RemoteMutationPlanner.EnsureNameAvailable(_allEntries, name);
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException)
+            {
+                StatusMessage = exception.Message;
+                return;
+            }
+
+            var uri = FtpRemoteClient.GetChildUri(CurrentUri, name, true);
+            await RunMutationAsync($"Creating {name}…", async cancellationToken =>
+            {
+                await FtpRemoteClient.CreateDirectoryAsync(uri, _credential, _hostKeyFingerprint, cancellationToken);
+                return $"Created directory {name}.";
+            });
+        }
+        finally
         {
-            await FtpRemoteClient.CreateDirectoryAsync(uri, _credential, _hostKeyFingerprint, cancellationToken);
-            return $"Created directory {name}.";
-        });
+            Interlocked.Exchange(ref _creatingDirectory, 0);
+        }
     }
 
     private async Task RenameSelectedAsync()

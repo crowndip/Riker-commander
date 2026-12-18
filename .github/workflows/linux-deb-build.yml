@@ -19,14 +19,10 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
-    - name: Install dotnet-deb
-      run: dotnet tool install --tool-path src/RikerCommander dotnet-deb
     - name: Build Debian Package
       run: |
         cd src/RikerCommander
-        ./dotnet-deb install
-        rm Directory.Build.props
-        ./dotnet-deb --configuration Release
+        dotnet publish --configuration Release --framework net10.0 -t:CreateDeb
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:

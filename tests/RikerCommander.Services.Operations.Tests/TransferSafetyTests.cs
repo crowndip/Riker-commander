@@ -135,6 +135,52 @@ public sealed class TransferSafetyTests : IDisposable
     }
 
     [Fact]
+    public void CaseOnlyRenameDoesNotAliasDistinctExistingFiles()
+    {
+        var source = Path.Combine(_root, "case.txt");
+        var destination = Path.Combine(_root, "CASE.txt");
+        File.WriteAllText(source, "source");
+
+        Assert.True(PhysicalPath.IsCaseOnlyRename(source, destination));
+        if (File.Exists(destination))
+        {
+            Assert.True(PhysicalPath.AreSame(source, destination));
+        }
+        else
+        {
+            File.WriteAllText(destination, "destination");
+            Assert.False(PhysicalPath.IsCaseOnlyRename(source, destination));
+            Assert.Equal("source", File.ReadAllText(source));
+            Assert.Equal("destination", File.ReadAllText(destination));
+        }
+    }
+
+    [Fact]
+    public void CaseOnlyRenameDoesNotAliasDistinctExistingDirectories()
+    {
+        var source = Path.Combine(_root, "folder");
+        var destination = Path.Combine(_root, "FOLDER");
+        Directory.CreateDirectory(source);
+
+        Assert.True(PhysicalPath.IsCaseOnlyRename(source, destination));
+        if (Directory.Exists(destination))
+        {
+            Assert.True(PhysicalPath.AreSame(source, destination));
+        }
+        else
+        {
+            Directory.CreateDirectory(destination);
+            Assert.False(PhysicalPath.IsCaseOnlyRename(source, destination));
+            Assert.True(Directory.Exists(source));
+            Assert.True(Directory.Exists(destination));
+        }
+
+        var otherParent = Path.Combine(_root, "other");
+        Directory.CreateDirectory(otherParent);
+        Assert.False(PhysicalPath.IsCaseOnlyRename(source, Path.Combine(otherParent, "FOLDER")));
+    }
+
+    [Fact]
     public void PhysicalPathResolvesDirectoryLinksToTheirTarget()
     {
         var target = Path.Combine(_root, "target");

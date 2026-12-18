@@ -123,7 +123,7 @@ public class AdvancedSearchServiceTests : IDisposable
         Write("a2.txt", "x");
         Write("a10.txt", "x");
         Write("b.log", "x");
-        Write("sub\\c.txt", "x");
+        Write(Path.Combine("sub", "c.txt"), "x");
 
         var (results, _) = await RunAsync(Criteria("a?.txt;*.log|a2.*"));
 
@@ -134,7 +134,7 @@ public class AdvancedSearchServiceTests : IDisposable
     public async Task NonRecursiveSearchStaysInRoot()
     {
         Write("top.txt", "x");
-        Write("sub\\deep.txt", "x");
+        Write(Path.Combine("sub", "deep.txt"), "x");
         var criteria = new AdvancedSearchCriteria {RootDirectory = _root, IncludeSubdirectories = false};
 
         var (results, _) = await RunAsync(criteria);
@@ -257,7 +257,7 @@ public class AdvancedSearchServiceTests : IDisposable
     public async Task DirectoryLinksAreNotTraversed()
     {
         var target = Path.Combine(_root, "target");
-        Write("target\\inside.txt", "needle");
+        Write(Path.Combine("target", "inside.txt"), "needle");
         var link = Path.Combine(_root, "link");
         try
         {

@@ -1,7 +1,5 @@
 cd ../src/RikerCommander
 
-dotnet tool install --global dotnet-rpm
-dotnet rpm install
-dotnet rpm --configuration Release
+dotnet publish --configuration Release --framework net10.0 -t:CreateRpm
 
 cd -

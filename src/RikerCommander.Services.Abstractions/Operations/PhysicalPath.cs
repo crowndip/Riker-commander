@@ -39,8 +39,8 @@ public static class PhysicalPath
     }
 
     /// <summary>
-    /// True when both paths name the same existing item in the same folder and only the
-    /// letter case of the name differs, i.e. a rename that must never be executed as copy + delete.
+    /// True when only the letter case of the name changes within the same physical folder,
+    /// and the destination is absent or aliases the source rather than a distinct existing item.
     /// </summary>
     public static bool IsCaseOnlyRename(string source, string destination)
     {
@@ -58,7 +58,9 @@ public static class PhysicalPath
         var sourceParent = Path.GetDirectoryName(sourceFull);
         var destinationParent = Path.GetDirectoryName(destinationFull);
         return sourceParent is not null && destinationParent is not null &&
-               AreSame(sourceParent, destinationParent) && AreSame(sourceFull, destinationFull);
+               AreSame(sourceParent, destinationParent) &&
+               (AreSame(sourceFull, destinationFull) ||
+                !File.Exists(destinationFull) && !Directory.Exists(destinationFull));
     }
 
     private static string Resolve(string path, int depth)

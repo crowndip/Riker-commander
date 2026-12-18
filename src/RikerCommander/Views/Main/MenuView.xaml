@@ -180,16 +180,16 @@
             </MenuItem>
 
             <MenuItem Header="{x:Static p:Resources.ConfigurationHeader}">
-                <MenuItem Header="Options…" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Settings}" />
+                <MenuItem Header="Options…" Command="{Binding OpenSettingsCommand}" Tag="{x:Static menu:MenuCommandIds.Settings}" />
                 <MenuItem Header="Button Bar…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureButtonBar}" />
                 <MenuItem Header="Change Main Menu…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureMainMenu}" />
                 <MenuItem Header="Edit Settings Files Directly" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EditSettingsFiles}" />
                 <MenuItem Header="Save Position" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SavePosition}" />
                 <MenuItem Header="Save Settings" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SaveSettings}" />
-                <MenuItem Header="Layout / Display Options" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Settings}" />
+                <MenuItem Header="Layout / Display Options" Command="{Binding OpenSettingsCommand}" Tag="{x:Static menu:MenuCommandIds.Settings}" />
                 <MenuItem Header="Configure Hotkeys" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigureHotkeys}" />
                 <MenuItem Header="Configure Plugins" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ConfigurePlugins}" />
-                <MenuItem Header="{x:Static p:Resources.SettingsHeader}" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Settings}" />
+                <MenuItem Header="{x:Static p:Resources.SettingsHeader}" Command="{Binding OpenSettingsCommand}" Tag="{x:Static menu:MenuCommandIds.Settings}" />
             </MenuItem>
 
             <MenuItem Header="Start">

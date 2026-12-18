@@ -132,7 +132,7 @@ public partial class MenuView : UserControl
 
     private bool UpdateLeaf(MenuItem item, MenuImplementationFilter? filter)
     {
-        var commandId = item.CommandParameter as string;
+        var commandId = item.CommandParameter as string ?? item.Tag as string;
         var configured = commandId is null || !_configuredVisibility.TryGetValue(commandId, out var value) || value;
 
         if (!_originalHeaders.TryGetValue(item, out var originalHeader))

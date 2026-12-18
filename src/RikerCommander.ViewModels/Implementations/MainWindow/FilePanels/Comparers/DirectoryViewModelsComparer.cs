@@ -29,8 +29,7 @@ public class DirectoryViewModelsComparer : FileSystemNodesComparerBase<Directory
         var sortingByNameColumns = new[] {SortingMode.Extension, SortingMode.Name};
         var result = sortingColumn switch
         {
-            _ when sortingByNameColumns.Contains(sortingColumn) =>
-                string.Compare(PreprocessFileName(x.Name), PreprocessFileName(y.Name), StringComparison.Ordinal),
+            _ when sortingByNameColumns.Contains(sortingColumn) => CompareNaturalFileNames(x.Name, y.Name),
             SortingMode.Date => x.LastModifiedDateTime.CompareTo(y.LastModifiedDateTime),
             SortingMode.Size when x.CalculatedSize.HasValue && y.CalculatedSize.HasValue =>
                 x.CalculatedSize.Value.CompareTo(y.CalculatedSize.Value),

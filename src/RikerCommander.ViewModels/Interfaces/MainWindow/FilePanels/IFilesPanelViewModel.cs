@@ -128,6 +128,8 @@ public interface IFilesPanelViewModel
 
     ICommand ShowAllFilesCommand { get; }
 
+    ICommand ShowProgramsOnlyCommand { get; }
+
     ICommand ShowSelectedFilesOnlyCommand { get; }
 
     ICommand ReverseSortOrderCommand { get; }
@@ -159,4 +161,6 @@ public interface IFilesPanelViewModel
     void ShowOnlyPaths(IEnumerable<string> fullPaths);
 
     Task ShowOnlyPathsAsync(IEnumerable<string> fullPaths);
+
+    Task ShowOnlyPathsAndSelectAsync(IEnumerable<string> visiblePaths, IEnumerable<string> selectedPaths);
 }

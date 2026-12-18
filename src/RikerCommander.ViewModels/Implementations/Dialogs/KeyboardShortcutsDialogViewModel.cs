@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+
+namespace RikerCommander.ViewModels.Implementations.Dialogs;
+
+public sealed class KeyboardShortcutsDialogViewModel : DialogViewModelBase
+{
+    public IReadOnlyList<KeyboardShortcutItem> Shortcuts { get; } = new[]
+    {
+        new KeyboardShortcutItem("F1", "Open the Riker Commander home page"),
+        new KeyboardShortcutItem("F2", "Open settings"),
+        new KeyboardShortcutItem("F3", "View selected file"),
+        new KeyboardShortcutItem("F4", "Edit selected file"),
+        new KeyboardShortcutItem("Shift+F4", "Open with the desktop-associated application"),
+        new KeyboardShortcutItem("F5", "Copy selected items"),
+        new KeyboardShortcutItem("F6", "Move selected items"),
+        new KeyboardShortcutItem("F7", "Create directory"),
+        new KeyboardShortcutItem("F8", "Move selected items to trash"),
+        new KeyboardShortcutItem("F9", "Open terminal"),
+        new KeyboardShortcutItem("F10 / Alt+F5", "Pack selected items"),
+        new KeyboardShortcutItem("F11 / Alt+F9", "Extract selected archive"),
+        new KeyboardShortcutItem("Alt+Enter", "Show selected item properties"),
+        new KeyboardShortcutItem("Shift+Alt+Enter", "Show occupied space for panel entries"),
+        new KeyboardShortcutItem("Alt+F2", "Equalize panels"),
+        new KeyboardShortcutItem("Alt+F7", "Find files"),
+        new KeyboardShortcutItem("Alt+Shift+F7", "Search in a separate process"),
+        new KeyboardShortcutItem("Alt+F10", "Show directory tree"),
+        new KeyboardShortcutItem("Ctrl+A", "Select all"),
+        new KeyboardShortcutItem("Numpad + / - / * / /", "Select group / unselect group including folders / invert files / restore selection"),
+        new KeyboardShortcutItem("Shift+Numpad + / - / *", "Select with folders / unselect files only / invert files and folders"),
+        new KeyboardShortcutItem("Ctrl+Numpad + / -", "Select all / unselect all"),
+        new KeyboardShortcutItem("Alt+Numpad +", "Select by extension"),
+        new KeyboardShortcutItem("Ctrl/Command+F", "Connect FTP/SFTP profile"),
+        new KeyboardShortcutItem("Ctrl+N", "Create or edit FTP/SFTP profile"),
+        new KeyboardShortcutItem("Ctrl+Shift+F", "Disconnect remote session"),
+        new KeyboardShortcutItem("Ctrl/Command+M", "Multi-rename"),
+        new KeyboardShortcutItem("Ctrl/Command+L", "Calculate occupied space"),
+        new KeyboardShortcutItem("Ctrl/Command+D", "Open directory hotlist"),
+        new KeyboardShortcutItem("Ctrl+B", "Branch view"),
+        new KeyboardShortcutItem("Ctrl+Q", "Quick View"),
+        new KeyboardShortcutItem("Ctrl+R", "Refresh panel"),
+        new KeyboardShortcutItem("Ctrl+U", "Swap panels"),
+        new KeyboardShortcutItem("Shift+F5", "Copy within the same panel"),
+        new KeyboardShortcutItem("Shift+F6", "Rename inline"),
+        new KeyboardShortcutItem("Shift+Alt+F3", "View selected file"),
+        new KeyboardShortcutItem("Alt+Shift+F9", "Test archives"),
+        new KeyboardShortcutItem("Ctrl+F3 / F4 / F5 / F6 / F7", "Sort by name / extension / date / size / unsorted"),
+        new KeyboardShortcutItem("Ctrl+F1 / F2", "Brief / full view"),
+        new KeyboardShortcutItem("Ctrl+Shift+F1", "Thumbnails view"),
+        new KeyboardShortcutItem("Ctrl+Shift+F2", "Comments view"),
+        new KeyboardShortcutItem("Ctrl+F8 / Ctrl+Shift+F8", "Toggle directory tree"),
+        new KeyboardShortcutItem("Alt+Shift+F8", "Size tree"),
+        new KeyboardShortcutItem("Ctrl+F9", "Print selected file"),
+        new KeyboardShortcutItem("Ctrl+F10 / F11 / F12", "Show all files / programs / custom filter"),
+        new KeyboardShortcutItem("Ctrl+PageDown", "Open ZIP-compatible self-extracting archive"),
+        new KeyboardShortcutItem("Alt+Left / Right", "Navigate backward / forward"),
+        new KeyboardShortcutItem("Ctrl+Plus / Minus", "Zoom in / out"),
+        new KeyboardShortcutItem("Alt+D", "Focus the current-directory selector"),
+        new KeyboardShortcutItem("Tab", "Switch panels"),
+        new KeyboardShortcutItem("Ctrl+Tab / Ctrl+Shift+Tab", "Switch tabs right / left"),
+        new KeyboardShortcutItem("Ctrl+PageUp", "Switch to the previous tab"),
+        new KeyboardShortcutItem("Ctrl+1-9 / Ctrl+NumPad1-9", "Switch to tab 1-9"),
+        new KeyboardShortcutItem("Ctrl+0 / Ctrl+NumPad0", "Switch to the last tab"),
+        new KeyboardShortcutItem("Ctrl/Command+T", "Open a new tab"),
+        new KeyboardShortcutItem("Ctrl/Command+W", "Close current tab"),
+        new KeyboardShortcutItem("Ctrl+Shift+T", "Reopen closed tab"),
+        new KeyboardShortcutItem("Archive pane: F3 / F5", "View / extract selected items"),
+        new KeyboardShortcutItem("SQLite pane: F3 / Ctrl+R", "View / refresh")
+    };
+}
+
+public sealed record KeyboardShortcutItem(string Gesture, string Description);

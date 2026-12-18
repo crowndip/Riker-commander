@@ -45,6 +45,7 @@ public static class MenuCommandIds
     public const string SelectAll = nameof(SelectAll);
     public const string UnselectAll = nameof(UnselectAll);
     public const string InvertSelection = nameof(InvertSelection);
+    public const string InvertSelectionWithDirectories = nameof(InvertSelectionWithDirectories);
     public const string SelectByExtension = nameof(SelectByExtension);
     public const string SaveSelection = nameof(SaveSelection);
     public const string RestoreSelection = nameof(RestoreSelection);
@@ -99,6 +100,8 @@ public static class MenuCommandIds
     public const string CopySamePanel = nameof(CopySamePanel);
     public const string SelectGroup = nameof(SelectGroup);
     public const string UnselectGroup = nameof(UnselectGroup);
+    public const string SelectGroupWithDirectories = nameof(SelectGroupWithDirectories);
+    public const string UnselectGroupFilesOnly = nameof(UnselectGroupFilesOnly);
     public const string CompareDirectories = nameof(CompareDirectories);
     public const string MarkNewerDifferent = nameof(MarkNewerDifferent);
     public const string DirectoryTree = nameof(DirectoryTree);

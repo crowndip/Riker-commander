@@ -24,6 +24,20 @@ namespace RikerCommander.Ui.Tests.Flows;
 public class CursorAndHelpFlow
 {
     [Fact]
+    public void ShowMenuKeepsTreeAndHidesSeparateTree()
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        var showMenu = window.GetVisualDescendants().OfType<Menu>()
+            .SelectMany(menu => menu.Items.OfType<MenuItem>())
+            .Single(item => item.Header?.ToString() == "Show");
+        var showItems = showMenu.Items.OfType<MenuItem>().ToArray();
+
+        var tree = Assert.Single(showItems, item => Equals(item.CommandParameter, MenuCommandIds.TreeView));
+        Assert.Equal("Tree (Ctrl+F8)", tree.Header?.ToString());
+        Assert.DoesNotContain(showItems, item => Equals(item.CommandParameter, MenuCommandIds.SeparateTree));
+    }
+
+    [Fact]
     public async Task ViewMenuAndCtrlWheelZoomWholeWindow()
     {
         var window = AvaloniaApp.GetMainWindow();
@@ -273,6 +287,54 @@ public class CursorAndHelpFlow
         }
         finally
         {
+            owner.CurrentDirectory = previous;
+            await WaitService.WaitForConditionAsync(() => !owner.IsLoading && owner.CurrentDirectory == previous);
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task ProgramsFilterRemainsLiveForFilesystemChanges()
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        var panel = window.GetVisualDescendants().OfType<FilesPanelView>().First();
+        var owner = (IFilesPanelViewModel) panel.DataContext;
+        var previous = owner.CurrentDirectory;
+        var root = Directory.CreateTempSubdirectory("riker-programs-");
+        var programName = OperatingSystem.IsWindows() ? "run.exe" : "run.sh";
+        var newProgramName = OperatingSystem.IsWindows() ? "new-tool.cmd" : "new-tool.sh";
+        try
+        {
+            var programPath = Path.Combine(root.FullName, programName);
+            await File.WriteAllTextAsync(programPath, "program");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(programPath, UnixFileMode.UserExecute | UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "notes.txt"), "document");
+            owner.CurrentDirectory = root.FullName;
+            Assert.True(await WaitService.WaitForConditionAsync(() => owner.CurrentDirectory == root.FullName &&
+                !owner.IsLoading && owner.FileSystemNodes.OfType<IFileViewModel>().Count() == 2));
+            owner.Activate();
+
+            owner.ShowProgramsOnlyCommand.Execute(null);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !owner.IsLoading &&
+                owner.FileSystemNodes.OfType<IFileViewModel>().Select(file => file.FullName)
+                    .SequenceEqual(new[] {programName})));
+
+            var newProgramPath = Path.Combine(root.FullName, newProgramName);
+            await File.WriteAllTextAsync(newProgramPath, "program");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(newProgramPath, UnixFileMode.UserExecute | UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Assert.True(await WaitService.WaitForConditionAsync(() =>
+                owner.FileSystemNodes.OfType<IFileViewModel>().Any(file => file.FullName == newProgramName)));
+            Assert.DoesNotContain(owner.FileSystemNodes.OfType<IFileViewModel>(), file => file.FullName == "notes.txt");
+
+            owner.ShowAllFilesCommand.Execute(null);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !owner.IsLoading &&
+                owner.FileSystemNodes.OfType<IFileViewModel>().Count() == 3));
+        }
+        finally
+        {
+            owner.ShowAllFilesCommand.Execute(null);
             owner.CurrentDirectory = previous;
             await WaitService.WaitForConditionAsync(() => !owner.IsLoading && owner.CurrentDirectory == previous);
             root.Delete(true);

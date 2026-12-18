@@ -247,6 +247,7 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IResourceOpeningService>(),
             resolver.GetRequiredService<AboutDialogConfiguration>()
         ));
+        services.Register(() => new KeyboardShortcutsDialogViewModel());
         services.Register(() => new CreateArchiveDialogViewModel(
             resolver.GetRequiredService<INodeService>(),
             resolver.GetRequiredService<IArchiveTypeViewModelFactory>(),

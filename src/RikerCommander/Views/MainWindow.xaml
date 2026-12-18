@@ -153,8 +153,11 @@
         <KeyBinding Gesture="Alt+F9" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Extract}" />
         <KeyBinding Gesture="Ctrl+A" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectAll}" />
         <KeyBinding Gesture="Add" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectGroup}" />
+        <KeyBinding Gesture="Shift+Add" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectGroupWithDirectories}" />
         <KeyBinding Gesture="Subtract" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnselectGroup}" />
+        <KeyBinding Gesture="Shift+Subtract" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnselectGroupFilesOnly}" />
         <KeyBinding Gesture="Multiply" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.InvertSelection}" />
+        <KeyBinding Gesture="Shift+Multiply" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.InvertSelectionWithDirectories}" />
         <KeyBinding Gesture="Ctrl+Add" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectAll}" />
         <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.UnselectAll}" />
         <KeyBinding Gesture="Alt+Add" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SelectByExtension}" />
@@ -185,7 +188,7 @@
         <KeyBinding Gesture="Ctrl+F2" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FullView}" />
         <KeyBinding Gesture="Ctrl+Shift+F2" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CommentsView}" />
         <KeyBinding Gesture="Ctrl+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
-        <KeyBinding Gesture="Ctrl+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
+        <KeyBinding Gesture="Ctrl+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
         <KeyBinding Gesture="Alt+Shift+F8" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SizeTree}" />
         <KeyBinding Gesture="Ctrl+Shift+F1" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
         <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ZoomIn}" />

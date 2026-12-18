@@ -344,12 +344,15 @@ public class FilesPanelViewModelTests
         fileViewModelMock
             .SetupGet(m => m.Size)
             .Returns(size);
+        fileViewModelMock.SetupGet(m => m.FullPath).Returns(File);
+        var directoryViewModelMock = new Mock<IDirectoryViewModel>();
+        directoryViewModelMock.SetupGet(m => m.FullPath).Returns(NewDirectory);
         _autoMocker
             .Setup<IFileSystemNodeViewModelFactory, IFileSystemNodeViewModel>(m => m.Create(It.IsAny<FileModel>()))
             .Returns(fileViewModelMock.Object);
         _autoMocker
             .Setup<IFileSystemNodeViewModelFactory, IFileSystemNodeViewModel>(m => m.Create(It.IsAny<DirectoryModel>(), It.IsAny<bool>()))
-            .Returns(new Mock<IDirectoryViewModel>().Object);
+            .Returns(directoryViewModelMock.Object);
         var tabViewModelMock = new Mock<ITabViewModel>();
         tabViewModelMock
             .SetupGet(m => m.CurrentDirectory)
@@ -414,6 +417,17 @@ public class FilesPanelViewModelTests
 
         filesPanelViewModel.SelectedFileSystemNodes.RemoveAt(0);
         CheckSelection(0, 0);
+
+        filesPanelViewModel.SelectionAdded += (_, args) => filesPanelViewModel.SelectedFileSystemNodes.Add(
+            filesPanelViewModel.FileSystemNodes.Single(node => node.FullPath == args.NodePath));
+        filesPanelViewModel.SelectionRemoved += (_, args) => filesPanelViewModel.SelectedFileSystemNodes.Remove(
+            filesPanelViewModel.SelectedFileSystemNodes.Single(node => node.FullPath == args.NodePath));
+        filesPanelViewModel.InvertSelectionCommand.Execute(null);
+        CheckSelection(1, 0);
+        filesPanelViewModel.InvertSelection(includeDirectories: true);
+        CheckSelection(0, 1);
+        filesPanelViewModel.InvertSelectionCommand.Execute(null);
+        CheckSelection(1, 1);
     }
 
     [Fact]

@@ -8,12 +8,18 @@ public class MenuImplementationCatalogTests
 {
     [Theory]
     [InlineData(MenuCommandIds.SelectAll, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.SelectGroup, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.UnselectGroup, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.Delete, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.NotYetImplemented, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.FindFiles, MenuImplementationStatus.Partial)]
     [InlineData(MenuCommandIds.Settings, MenuImplementationStatus.Partial)]
     [InlineData(MenuCommandIds.SendEmail, MenuImplementationStatus.Missing)]
     [InlineData(MenuCommandIds.ArchiveSettings, MenuImplementationStatus.Missing)]
+    [InlineData(MenuCommandIds.TreeView, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.ShowPrograms, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.SortName, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.SortExtension, MenuImplementationStatus.Full)]
     [InlineData(null, MenuImplementationStatus.Full)]
     public void GetStatusReturnsTrackerRating(string commandId, MenuImplementationStatus expected) =>
         Assert.Equal(expected, MenuImplementationCatalog.GetStatus(commandId));

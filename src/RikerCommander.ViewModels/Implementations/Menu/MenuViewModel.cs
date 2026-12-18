@@ -36,7 +36,8 @@ namespace RikerCommander.ViewModels.Implementations.Menu;
 
 public class MenuViewModel : ViewModelBase, IMenuViewModel
 {
-    private const string DefaultRepositoryUrl = "https://github.com/IngvarX/Camelot";
+    private const string DefaultRepositoryUrl = "https://github.com/crowndip/Riker-commander";
+    private const string GnuGeneralPublicLicenseUrl = "https://www.gnu.org/licenses/gpl-3.0.html";
     private const string ButtonBarTemplate =
         "# RikerCommander button bar. One label|command entry per line.\n" +
         "# Commands run in the active directory with CAM_DIR exported.\n" +
@@ -210,6 +211,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.InvertSelection:
                 Execute(ActivePanel?.InvertSelectionCommand);
                 break;
+            case MenuCommandIds.InvertSelectionWithDirectories:
+                ActivePanel?.InvertSelection(includeDirectories: true);
+                break;
             case MenuCommandIds.SelectByExtension:
                 Execute(ActivePanel?.SelectByExtensionCommand);
                 break;
@@ -305,13 +309,13 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await ShowSettingsDialogAsync();
                 break;
             case MenuCommandIds.Help:
-                OpenUrl($"{_repositoryUrl.TrimEnd('/')}/blob/master/README.md");
+                OpenUrl(_repositoryUrl);
                 break;
             case MenuCommandIds.KeyboardShortcuts:
                 await ShowKeyboardShortcutsAsync();
                 break;
             case MenuCommandIds.License:
-                OpenUrl($"{_repositoryUrl.TrimEnd('/')}/blob/master/LICENSE.md");
+                OpenUrl(GnuGeneralPublicLicenseUrl);
                 break;
             case MenuCommandIds.NotYetImplemented:
                 await _dialogService.ShowDialogAsync(nameof(MissingFeaturesDialogViewModel));
@@ -362,6 +366,12 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.UnselectGroup:
                 await SelectGroupAsync(false);
                 break;
+            case MenuCommandIds.SelectGroupWithDirectories:
+                await SelectGroupAsync(true, includeDirectories: true);
+                break;
+            case MenuCommandIds.UnselectGroupFilesOnly:
+                await SelectGroupAsync(false, includeDirectories: false);
+                break;
             case MenuCommandIds.CompareDirectories:
                 await ComparePanelFilesAsync();
                 break;
@@ -396,7 +406,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 _filesOperationsMediator?.ToggleQuickView();
                 break;
             case MenuCommandIds.ShowPrograms:
-                ShowProgramsOnly();
+                Execute(ActivePanel?.ShowProgramsOnlyCommand);
                 break;
             case MenuCommandIds.ShowV5Preset:
                 ShowV5Preset();
@@ -1348,7 +1358,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     {
         var panel = ActivePanel;
         if (panel is null) return;
-        var mask = await PromptAsync("Custom filter", "Include masks separated by ; then optional | excludes (example: *.txt;*.log|temp*):", "*.*");
+        var mask = await PromptAsync("Custom filter", "Include masks separated by spaces (or ;), then optional | excludes (example: *.txt *.log|temp*):", "*.*");
         if (string.IsNullOrWhiteSpace(mask)) return;
         _ = new FileNameFilter(mask);
         panel.SearchViewModel.IsRegexSearchEnabled = false;
@@ -1357,7 +1367,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         panel.SearchViewModel.IsSearchEnabled = true;
     }
 
-    private async Task SelectGroupAsync(bool select)
+    private async Task SelectGroupAsync(bool select, bool? includeDirectories = null)
     {
         var panel = ActivePanel;
         if (panel is null)
@@ -1366,7 +1376,8 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
 
         var parameter = new TextInputNavigationParameter(select ? "Select group" : "Unselect group",
-            "Include masks separated by ; then optional | excludes (example: *.txt;*.log|temp*):", "*.*", showSelectionOptions: true);
+            "Enter masks separated by spaces (or ;), then optional | excludes (example: *.txt *.log|temp*):", "*.*",
+            showSelectionOptions: true, includeDirectories: includeDirectories ?? !select);
         var options = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
             nameof(TextInputDialogViewModel), parameter);
         if (string.IsNullOrWhiteSpace(options?.Text))
@@ -1431,21 +1442,52 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     {
         var source = ActivePanel;
         var target = InactivePanel;
-        if (source is null || target is null || source.HasVirtualPanel || target.HasVirtualPanel)
+        if (source is null || target is null || source.HasVirtualPanel || target.HasVirtualPanel ||
+            _filesOperationsMediator.RemotePanelViewModel is not null)
         {
             throw new InvalidOperationException("Two local file listings are required to mark newer files.");
         }
 
-        var targetByName = target.FileSystemNodes.OfType<IFileViewModel>()
-            .ToLookup(file => file.FullName, StringComparer.OrdinalIgnoreCase);
-        var paths = source.FileSystemNodes.OfType<IFileViewModel>()
-            .Where(file => !targetByName[file.FullName].Any(opposite =>
-                opposite.LastModifiedDateTime > file.LastModifiedDateTime ||
-                opposite.LastModifiedDateTime == file.LastModifiedDateTime && opposite.Size == file.Size))
-            .Select(file => file.FullPath)
-            .ToArray();
-        await source.ShowOnlyPathsAsync(paths);
-        source.SetSelectedPaths(paths);
+        var sourceFiles = source.FileSystemNodes.OfType<IFileViewModel>().ToArray();
+        var targetFiles = target.FileSystemNodes.OfType<IFileViewModel>().ToArray();
+        var sourceChanges = FindMarkNewerFiles(sourceFiles, targetFiles);
+        var targetChanges = FindMarkNewerFiles(targetFiles, sourceFiles);
+        await Task.WhenAll(
+            source.ShowOnlyPathsAndSelectAsync(sourceChanges.VisiblePaths, sourceChanges.SelectedPaths),
+            target.ShowOnlyPathsAndSelectAsync(targetChanges.VisiblePaths, targetChanges.SelectedPaths));
+    }
+
+    private static (string[] VisiblePaths, string[] SelectedPaths) FindMarkNewerFiles(
+        IFileViewModel[] files, IFileViewModel[] oppositeFiles)
+    {
+        var oppositeByName = oppositeFiles.ToLookup(file => file.FullName, StringComparer.OrdinalIgnoreCase);
+        var visiblePaths = new List<string>();
+        var selectedPaths = new List<string>();
+
+        foreach (var file in files)
+        {
+            var counterparts = oppositeByName[file.FullName].ToArray();
+            if (counterparts.Length == 0)
+            {
+                visiblePaths.Add(file.FullPath);
+                selectedPaths.Add(file.FullPath);
+                continue;
+            }
+
+            if (counterparts.Any(opposite => opposite.Size == file.Size &&
+                                             opposite.LastModifiedDateTime == file.LastModifiedDateTime))
+            {
+                continue;
+            }
+
+            visiblePaths.Add(file.FullPath);
+            if (file.LastModifiedDateTime > counterparts.Max(opposite => opposite.LastModifiedDateTime))
+            {
+                selectedPaths.Add(file.FullPath);
+            }
+        }
+
+        return (visiblePaths.ToArray(), selectedPaths.ToArray());
     }
 
     private async Task CalculateOccupiedSpaceAsync(bool currentDirectoryContents)
@@ -1588,46 +1630,8 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
     }
 
-    private Task ShowKeyboardShortcutsAsync()
-    {
-        var customPath = Path.Combine(GetRikerCommanderConfigurationDirectory(), "hotkeys.txt");
-        var report = new StringBuilder()
-            .AppendLine("RikerCommander / Total Commander-style keyboard shortcuts")
-            .AppendLine()
-            .AppendLine("F1\tHelp")
-            .AppendLine("F3\tView selected file")
-            .AppendLine("F4\tEdit selected file using extension/default editor settings")
-            .AppendLine("Shift+F4\tOpen selected file in the desktop-associated application")
-            .AppendLine("F5\tCopy")
-            .AppendLine("F6\tMove / rename")
-            .AppendLine("F7\tCreate directory")
-            .AppendLine("F8\tDelete to trash")
-            .AppendLine("Alt+Enter\tProperties")
-            .AppendLine("Shift+Alt+Enter\tShow occupied space for panel entries")
-            .AppendLine("Alt+F5\tPack")
-            .AppendLine("Alt+F7\tFind files")
-            .AppendLine("Alt+F9\tExtract")
-            .AppendLine("Alt+F10\tDirectory tree and navigation")
-            .AppendLine("Ctrl+L\tCalculate occupied space")
-            .AppendLine("Ctrl+M\tMulti-rename")
-            .AppendLine("Ctrl+Q\tQuick View")
-            .AppendLine("Ctrl+R\tRefresh")
-            .AppendLine("Ctrl+U\tSwap panels")
-            .AppendLine("Ctrl+B\tBranch view")
-            .AppendLine("Ctrl+F\tConnect FTP/SFTP profile")
-             .AppendLine("Ctrl+N\tCreate/edit FTP/SFTP profile")
-             .AppendLine("Ctrl+Shift+F\tDisconnect FTP/SFTP/PORT session")
-            .AppendLine("Ctrl+F1 / Ctrl+F2\tBrief / full view")
-            .AppendLine("Ctrl+F8\tDirectory tree")
-            .AppendLine("Ctrl+Shift+F1\tThumbnails")
-            .AppendLine("Ctrl+Shift+F2\tComments")
-            .AppendLine("Ctrl+PageDown\tOpen ZIP-compatible self-extracting archive")
-            .AppendLine("Alt+D\tFocus the current-directory selector")
-            .AppendLine()
-            .AppendLine("Custom shortcuts (gesture|command-id) are loaded at startup from:")
-            .AppendLine(customPath);
-        return OpenReportAsync("keyboard-shortcuts", report.ToString());
-    }
+    private Task ShowKeyboardShortcutsAsync() =>
+        _dialogService.ShowDialogAsync(nameof(KeyboardShortcutsDialogViewModel));
 
     private Task ShowSystemInformationAsync()
     {
@@ -1750,47 +1754,6 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         var subject = WebUtility.UrlEncode("Files from RikerCommander");
         var body = WebUtility.UrlEncode("Selected files:" + Environment.NewLine + string.Join(Environment.NewLine, files));
         _resourceOpeningService?.Open($"mailto:?subject={subject}&body={body}");
-    }
-
-    private void ShowProgramsOnly()
-    {
-        if (ActivePanel is null)
-        {
-            return;
-        }
-
-        var visiblePaths = ActivePanel.FileSystemNodes
-            .Where(node => node is IDirectoryViewModel || IsExecutableProgram(node.FullPath))
-            .Select(node => node.FullPath)
-            .ToArray();
-        ActivePanel.ShowOnlyPaths(visiblePaths);
-    }
-
-    private static bool IsExecutableProgram(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return false;
-        }
-
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-        {
-            var extension = Path.GetExtension(path);
-            return new[] {".exe", ".com", ".bat", ".cmd", ".msi", ".ps1"}
-                .Contains(extension, StringComparer.OrdinalIgnoreCase);
-        }
-
-        try
-        {
-            const UnixFileMode executableBits = UnixFileMode.UserExecute |
-                                                UnixFileMode.GroupExecute |
-                                                UnixFileMode.OtherExecute;
-            return (File.GetUnixFileMode(path) & executableBits) != 0;
-        }
-        catch (Exception)
-        {
-            return string.Equals(Path.GetExtension(path), ".sh", StringComparison.OrdinalIgnoreCase);
-        }
     }
 
     private void ShowV5Preset()

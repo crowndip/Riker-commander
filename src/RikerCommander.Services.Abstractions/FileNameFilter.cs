@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace RikerCommander.Services.Abstractions;
 
-/// <summary>Semicolon-separated include masks followed by optional | exclude masks.</summary>
+/// <summary>Total Commander-style include masks followed by optional | exclude masks.</summary>
 public sealed class FileNameFilter
 {
     private readonly Regex[] _includes;
@@ -26,7 +26,7 @@ public sealed class FileNameFilter
         !_excludes.Any(mask => mask.IsMatch(name));
 
     private static Regex[] Compile(string value, bool caseSensitive) => value
-        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Split(new[] {';', ' ', '\t', '\r', '\n'}, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(mask => mask == "*.*" ? "*" : mask)
         .Select(mask => new Regex("\\A" + Regex.Escape(mask).Replace(@"\*", ".*").Replace(@"\?", ".") + "\\z",
             RegexOptions.CultureInvariant | RegexOptions.NonBacktracking |

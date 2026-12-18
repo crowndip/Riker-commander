@@ -66,6 +66,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     private IReadOnlyList<CustomColumnProviderDefinition> _customColumnProviders =
         Array.Empty<CustomColumnProviderDefinition>();
     private HashSet<string> _visiblePathsFilter;
+    private bool _showProgramsOnly;
     private long _reloadVersion;
     private long _navigationVersion;
     private bool _isInitialized;
@@ -247,6 +248,8 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public ICommand ShowAllFilesCommand { get; }
 
+    public ICommand ShowProgramsOnlyCommand { get; }
+
     public ICommand ShowSelectedFilesOnlyCommand { get; }
 
     public ICommand ReverseSortOrderCommand { get; }
@@ -313,13 +316,14 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         SortFilesCommand = ReactiveCommand.CreateFromTask<SortingMode>(SortFilesAsync);
         SelectAllCommand = ReactiveCommand.Create(SelectAll);
         UnselectAllCommand = ReactiveCommand.Create(UnselectAll);
-        InvertSelectionCommand = ReactiveCommand.Create(() => InvertSelection(true));
+        InvertSelectionCommand = ReactiveCommand.Create(() => InvertSelection(false));
         SelectByExtensionCommand = ReactiveCommand.Create(SelectByExtension);
         SaveSelectionCommand = ReactiveCommand.Create(SaveSelection);
         RestoreSelectionCommand = ReactiveCommand.Create(RestoreSelection);
         GoToRootDirectoryCommand = ReactiveCommand.Create(GoToRootDirectory);
         ToggleBranchViewCommand = ReactiveCommand.Create(ToggleBranchView);
         ShowAllFilesCommand = ReactiveCommand.Create(ShowAllFiles);
+        ShowProgramsOnlyCommand = ReactiveCommand.Create(ShowProgramsOnly);
         ShowSelectedFilesOnlyCommand = ReactiveCommand.Create(ShowSelectedFilesOnly);
         ReverseSortOrderCommand = ReactiveCommand.Create(ReverseSortOrder);
         var canMultiRename = this.WhenAnyValue(viewModel => viewModel.CanMultiRename);
@@ -528,10 +532,15 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         }
     }
 
-    public void SetSelectedPaths(IEnumerable<string> fullPaths)
+    public void SetSelectedPaths(IEnumerable<string> fullPaths) => SetSelectedPaths(fullPaths, savePreviousSelection: true);
+
+    private void SetSelectedPaths(IEnumerable<string> fullPaths, bool savePreviousSelection)
     {
-        var paths = fullPaths.ToHashSet(StringComparer.Ordinal);
-        SaveSelection();
+        var paths = (fullPaths ?? Array.Empty<string>()).ToHashSet(StringComparer.Ordinal);
+        if (savePreviousSelection)
+        {
+            SaveSelection();
+        }
         ClearSelection();
         foreach (var node in SelectableNodes.Where(node => paths.Contains(node.FullPath)).ToArray())
         {
@@ -601,10 +610,22 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     private void ShowAllFiles()
     {
         _visiblePathsFilter = null;
+        _showProgramsOnly = false;
         this.RaisePropertyChanged(nameof(IsSelectedFilesView));
         SearchViewModel.SearchText = string.Empty;
         SearchViewModel.IsRecursiveSearchEnabled = false;
         SearchViewModel.IsSearchEnabled = false;
+        ReloadFilesAsync().Forget();
+    }
+
+    private void ShowProgramsOnly()
+    {
+        _visiblePathsFilter = null;
+        _showProgramsOnly = true;
+        SearchViewModel.SearchText = string.Empty;
+        SearchViewModel.IsRecursiveSearchEnabled = false;
+        SearchViewModel.IsSearchEnabled = false;
+        this.RaisePropertyChanged(nameof(IsSelectedFilesView));
         ReloadFilesAsync().Forget();
     }
 
@@ -616,12 +637,22 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public Task ShowOnlyPathsAsync(IEnumerable<string> fullPaths)
     {
+        _showProgramsOnly = false;
         _visiblePathsFilter = (fullPaths ?? Array.Empty<string>())
             .Where(path => !string.IsNullOrWhiteSpace(path))
             .Select(Path.GetFullPath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         this.RaisePropertyChanged(nameof(IsSelectedFilesView));
         return ReloadFilesAsync();
+    }
+
+    public async Task ShowOnlyPathsAndSelectAsync(IEnumerable<string> visiblePaths, IEnumerable<string> selectedPaths)
+    {
+        var pathsToShow = (visiblePaths ?? Array.Empty<string>()).ToArray();
+        var pathsToSelect = (selectedPaths ?? Array.Empty<string>()).ToArray();
+        SaveSelection();
+        await ShowOnlyPathsAsync(pathsToShow);
+        SetSelectedPaths(pathsToSelect, savePreviousSelection: false);
     }
 
     private void ReverseSortOrder()
@@ -875,7 +906,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
                     .Select(item => _fileSystemNodeViewModelFactory.Create(item))
                     .Concat(files.Select(_fileSystemNodeViewModelFactory.Create))
                     .Where(model => model is not null)
-                    .Where(model => IsPathVisible(model.FullPath))
+                    .Where(model => IsPathVisible(model.FullPath) && IsProgramVisible(model.FullPath))
                     .OrderBy(model => model, comparer)
                     .ToArray();
             }, token);
@@ -1188,8 +1219,37 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     private void ExecuteInUiThread(Action action) => _applicationDispatcher.Dispatch(action);
 
     private bool CheckIfShouldShowNode(string nodePath) =>
-        IsPathVisible(nodePath) && (_specification?.IsSatisfiedBy(_nodeService.GetNode(nodePath)) ?? true);
+        IsPathVisible(nodePath) && IsProgramVisible(nodePath) &&
+        (_specification?.IsSatisfiedBy(_nodeService.GetNode(nodePath)) ?? true);
 
     private bool IsPathVisible(string nodePath) =>
         _visiblePathsFilter is null || _visiblePathsFilter.Contains(Path.GetFullPath(nodePath));
+
+    private bool IsProgramVisible(string path)
+    {
+        if (!_showProgramsOnly || Directory.Exists(path)) return true;
+        if (!File.Exists(path)) return false;
+
+        if (OperatingSystem.IsWindows())
+        {
+            return new[] {".exe", ".com", ".bat", ".cmd", ".msi", ".ps1"}
+                .Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+        }
+
+        try
+        {
+            const UnixFileMode executableBits = UnixFileMode.UserExecute |
+                                                UnixFileMode.GroupExecute |
+                                                UnixFileMode.OtherExecute;
+            return (File.GetUnixFileMode(path) & executableBits) != 0;
+        }
+        catch (IOException)
+        {
+            return string.Equals(Path.GetExtension(path), ".sh", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return string.Equals(Path.GetExtension(path), ".sh", StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

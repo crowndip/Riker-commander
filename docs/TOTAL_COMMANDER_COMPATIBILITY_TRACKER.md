@@ -4,7 +4,7 @@ Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 
 
 ## Scope and meaning of the ratings
 
-This is a **compatibility assessment and implementation tracker**, not another command-binding checklist. It inventories all **138 executable leaves** in the current `MenuView.xaml`, including duplicate entry points and submenu actions. It compares their observable workflows with the Windows Total Commander 10.50-style reference already used by this project, supplemented by the references below. It does not claim coverage of every menu or feature in later Total Commander versions.
+This is a **compatibility assessment and implementation tracker**, not another command-binding checklist. It inventories the executable leaves in `MenuView.xaml`, including duplicate entry points and submenu actions. After hiding the duplicate Separate Tree entry, 137 leaves are visible; the historical S05 row remains documented as hidden. It compares their observable workflows with the Windows Total Commander 10.50-style reference already used by this project, supplemented by the references below. It does not claim coverage of every menu or feature in later Total Commander versions.
 
 | Status | Meaning |
 |---|---|
@@ -30,11 +30,11 @@ The older trackers' **138/138 command-bound** and **83/83 implemented screenshot
 | Mark | 16 | 12 | 4 | 0 |
 | Commands | 19 | 7 | 12 | 0 |
 | Net | 13 | 1 | 9 | 3 |
-| Show | 23 | 12 | 10 | 1 |
+| Show | 22 | 16 | 6 | 0 |
 | Configuration | 10 | 1 | 9 | 0 |
 | Start | 3 | 0 | 3 | 0 |
 | Help | 5 | 2 | 3 | 0 |
-| **Total** | **138** | **52** | **79** | **7** |
+| **Total** | **137** | **56** | **75** | **6** |
 
 Counts are menu leaves, not unique handlers. For example, both packer-configuration leaves use `ArchiveSettings`, and Compare Directories appears in two menus. Container headings and separators are excluded. Ellipses, accelerators and shortcut suffixes are omitted from table labels; submenu paths are retained. The route column identifies `MenuCommandIds` values unless it names a direct command property.
 
@@ -146,11 +146,11 @@ Evidence: MENU, PANEL, GRID, COMPARE.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| M01 | Select Group | `SelectGroup` | Partial | Shared include/exclude masks (`*.txt;*.log|temp*`), optional directory inclusion and case sensitivity visibly mark through `SetSelectedPaths`; captures previous selection/source pane. Saved TC filter definitions and full legacy syntax remain unsupported. |
-| M02 | Unselect Group | `UnselectGroup` | Partial | Same include/exclude, directory and case policy as M01; synchronized visible unmarking. Saved TC filter definitions/full legacy syntax remain differences. |
+| M01 | Select Group | `SelectGroup` | Full | TC whitespace-separated include/exclude masks plus semicolon compatibility; Num+ defaults to files, Shift+Num+ includes directories, and case sensitivity is selectable. Visible marks update through `SetSelectedPaths` and previous selection is restorable. |
+| M02 | Unselect Group | `UnselectGroup` | Full | Same mask and case behavior as M01; Num− defaults to files and folders while Shift+Num− limits unmarking to files. Visible marks update synchronously and prior selection is restorable. |
 | M03 | Select All | `SelectAll` | Full | Selects all eligible visible entries through selection events, excluding the parent entry. Scoped to this all-entry action; configurable TC directory-selection policies are not claimed. |
 | M04 | Unselect All | `UnselectAll` | Full | Clears current visible marks through the grid-facing selection events. |
-| M05 | Invert Selection | `InvertSelection` | Full | Inverts visible file marks without changing folder marks; Shift+Num* explicitly includes directories. Parent entry is excluded and previous marks remain restorable. Scoped to local visible entries. |
+| M05 | Invert Selection | `InvertSelection` | Full | Num* inverts visible file marks without changing folder marks; Shift+Num* explicitly includes directories. Parent entry is excluded and previous marks remain restorable. Scoped to local visible entries. |
 | M06 | Select All With Same Extension | `SelectByExtension` | Full | Uses the tracked focused local file before marked-file fallback, not the current-directory model. Adds same-extension file marks case-insensitively while retaining other marks; focused-file-versus-first-mark behavior is UI-tested. |
 | M07 | Save Selection | `SaveSelection` | Full | Stores an explicit in-memory snapshot for the current pane, for subsequent Restore Selection. A later bulk marking action records its own preceding selection. |
 | M08 | Restore Selection | `RestoreSelection` | Full | Restores available paths from the saved/previous mark snapshot. Bulk select, clear, invert, extension, group/load and comparison actions capture prior marks automatically. Scoped to local bulk-selection history, not every TC file-operation history rule. |
@@ -160,8 +160,8 @@ Evidence: MENU, PANEL, GRID, COMPARE.
 | M12 | Copy Names With Path To Clipboard | `CopyFullPath` | Full | Plain text absolute-path export, equivalent to F29. |
 | M13 | Copy To Clipboard With All Details | `CopyNameColumns` | Full | Same complete enabled-column and calculated-directory-size export as F31. |
 | M14 | Copy To Clipboard With Path+Details | `CopyFullPathColumns` | Full | Same complete enabled-column and calculated-directory-size export as F32. |
-| M15 | Compare Directories | `CompareDirectories` | Partial | New dialog marks missing/name-or-size-different files in both listings; exact byte sizes and optional case sensitivity work by design. Dates are ignored. This satisfies the latest user request, but is not TC's default newer-file/timestamp selection policy or its complete comparison option set. |
-| M16 | Mark Newer, Hide Same Files | `MarkNewerDifferent` | Partial | Active listing marks missing/newer files or equal-time size differences after awaiting the reversible filter; older size differences and directories are excluded. No report opens. Complete TC timestamp-resolution/options and directory policies remain open. |
+| M15 | Compare Directories | `CompareDirectories` | Partial | Marks missing/name-or-size-different files in both local listings; exact byte sizes and optional case sensitivity are supported. Dates and content are ignored. Remote and virtual listings remain unsupported. |
+| M16 | Mark Newer, Hide Same Files | `MarkNewerDifferent` | Partial | Both local listings hide files matching by case-insensitive name, size, and modification timestamp. Differing files remain visible; only the newer side and files missing from the opposite pane are marked. Selection history is preserved across each reversible filter. Remote and virtual listings remain unsupported. |
 
 ## Commands
 
@@ -218,8 +218,8 @@ Evidence: PANEL, GRID, TREE, PREVIEW, COLUMNS, SORT, MENU.
 | S01 | Brief | `BriefView` | Partial | Hides detail columns in the existing single-column filename grid. Does not implement TC's multi-column brief layout. |
 | S02 | Full | `FullView` | Full | Restores local name/extension/size/date columns. This rating is for the standard detailed local listing. |
 | S03 | Comments | `CommentsView` | Full | Shows parsed local `descript.ion` descriptions in a comment column. Editing and description preservation are separate partial workflows. |
-| S04 | Tree | `TreeView` | Not complete | Routes to the same global separate-tree toggle as S05/C01. Does not switch the selected file pane itself into TC's Tree view. |
-| S05 | Separate Tree | `SeparateTree` | Partial | Lazy local recursive tree is integrated. One shared tree only; no full TC separate-tree layout/mode and per-pane behavior. |
+| S04 | Tree | `TreeView` | Full (product-scoped) | Toggles the implemented shared directory-tree panel. The separate duplicate menu entry is hidden; the existing Ctrl+Shift+F8 shortcut remains an alias for Tree. |
+| S05 | Separate Tree | `SeparateTree` | Hidden | Duplicate entry for the same shared directory-tree panel; removed from the Show menu. |
 | S06 | Quick View Panel | `QuickView` | Partial | Opposite-pane text/hex/image/modern-document preview plus executable providers. No WLX binary-plugin compatibility or complete TC preview/rendering options. |
 | S07 | Thumbnail View | `ThumbnailsView` | Partial | Enlarges file rows and decodes images/provider thumbnails with limits/cache. Retains the row grid, not a TC-style thumbnail tile grid or TC plugin ecosystem. |
 | S08 | New Folder Tab | `NewFolderTab` | Full | Creates a folder tab at the current local directory. This does not certify all TC tab-locking/persistence options. |
@@ -227,12 +227,12 @@ Evidence: PANEL, GRID, TREE, PREVIEW, COLUMNS, SORT, MENU.
 | S10 | Custom Columns Mode | `CustomColumns` | Partial | Comma-separated field prompt, four built-ins and up to four executable-provider fields. No TC column-set editor, full formatting or WDX binary fields. |
 | S11 | Custom View Modes | `CustomViewModes` | Partial | Named built-in-column layouts and ordered directory masks exist. No complete TC view-mode/filter/sort/tab-color option model or config interchange. |
 | S12 | All Files | `ShowAllFiles` | Full | Clears the pane's temporary path/search filters and returns to a normal nonrecursive listing. |
-| S13 | Programs | `ShowPrograms` | Partial | Snapshots currently listed executable paths using a fixed extension/permission policy. It is not a persistent live program filter for newly created matching files. |
+| S13 | Programs | `ShowPrograms` | Full (product-scoped) | Applies a live, current-directory filter that retains directories and platform-executable files; refreshes and filesystem changes keep the filter active until All Files is selected. |
 | S14 | *v5* | `ShowV5Preset` | Full | Applies the literal case-insensitive current-directory name preset. This preset is user-specific, not a universal TC feature. |
 | S15 | Custom | `CustomFilter` | Partial | Prompts for shared wildcard include/exclude masks, then filters the captured local pane. Saved TC filter definitions and plugin conditions remain unsupported. |
 | S16 | Only Selected Files | `ShowSelectedFilesOnly` | Full | Snapshots marked paths into the active local listing's reversible visibility filter. |
-| S17 | Name | `SortName` | Partial | Sorts normalized filename stems using ordinal comparison; no TC natural-number/collation options or complete name/extension tie behavior. |
-| S18 | Extension | `SortExtension` | Partial | Compares extensions using invariant culture, without a filename secondary sort or TC sorting-option model. |
+| S17 | Name | `SortName` | Full (product-scoped) | Sorts filenames naturally by numeric runs using the current culture, with deterministic case tie-breaking. |
+| S18 | Extension | `SortExtension` | Full (product-scoped) | Sorts extensions case-insensitively using the current culture, then filenames naturally as a secondary key. |
 | S19 | Size | `SortSize` | Full | Sorts local files by exact numeric byte size and calculated directory sizes when available. Configurable tie-breaking is not included in this scoped rating. |
 | S20 | Time | `SortDate` | Full | Sorts local entries by modification time. Additional timestamp-column selection is outside this action's scope. |
 | S21 | Unsorted | `SortUnsorted` | Full | Removes within-type sorting and retains enumeration order, with the existing directory-first grouping. |

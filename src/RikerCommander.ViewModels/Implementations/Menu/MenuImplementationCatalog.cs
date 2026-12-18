@@ -48,8 +48,6 @@ public static class MenuImplementationCatalog
         MenuCommandIds.Copy,
         MenuCommandIds.CopySamePanel,
         MenuCommandIds.Move,
-        MenuCommandIds.SelectGroup,
-        MenuCommandIds.UnselectGroup,
         MenuCommandIds.CompareDirectories,
         MenuCommandIds.MarkNewerDifferent,
         MenuCommandIds.DirectoryTree,
@@ -76,10 +74,7 @@ public static class MenuImplementationCatalog
         MenuCommandIds.ThumbnailsView,
         MenuCommandIds.CustomColumns,
         MenuCommandIds.CustomViewModes,
-        MenuCommandIds.ShowPrograms,
         MenuCommandIds.CustomFilter,
-        MenuCommandIds.SortName,
-        MenuCommandIds.SortExtension,
         MenuCommandIds.ConfigureButtonBar,
         MenuCommandIds.ConfigureMainMenu,
         MenuCommandIds.EditSettingsFiles,
@@ -101,8 +96,7 @@ public static class MenuImplementationCatalog
         MenuCommandIds.ArchiveSettings,
         MenuCommandIds.ShowAdminShares,
         MenuCommandIds.PortConnection,
-        MenuCommandIds.SendEmail,
-        MenuCommandIds.TreeView
+        MenuCommandIds.SendEmail
     };
 
     public static MenuImplementationStatus GetStatus(string commandId)

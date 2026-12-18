@@ -141,7 +141,6 @@
                 <MenuItem Header="Full (Ctrl+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FullView}" />
                 <MenuItem Header="Comments (Ctrl+Shift+F2)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CommentsView}" />
                 <MenuItem Header="Tree (Ctrl+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.TreeView}" />
-                <MenuItem Header="Separate Tree (Ctrl+Shift+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SeparateTree}" />
                 <MenuItem Header="Size Tree (Alt+Shift+F8)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SizeTree}" />
                 <MenuItem Header="Quick View Panel (Ctrl+Q)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.QuickView}" />
                 <MenuItem Header="Thumbnail View (Ctrl+Shift+F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ThumbnailsView}" />
@@ -199,7 +198,7 @@
             </MenuItem>
 
             <MenuItem Header="{x:Static p:Resources.HelpHeader}">
-                <MenuItem Header="Contents / Help (F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Help}" />
+                <MenuItem Header="Home page (F1)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.Help}" />
                 <MenuItem Header="Keyboard Shortcuts" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.KeyboardShortcuts}" />
                 <MenuItem Header="{x:Static p:Resources.AboutHeader}" Command="{Binding AboutCommand}" />
                 <MenuItem Header="Registration / License Information" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.License}" />

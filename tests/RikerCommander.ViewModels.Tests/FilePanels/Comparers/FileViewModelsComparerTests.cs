@@ -53,6 +53,32 @@ public class FileViewModelsComparerTests
     }
 
     [Fact]
+    public void NameSortUsesNaturalNumericOrdering()
+    {
+        var comparer = new FileViewModelsComparer(true, SortingMode.Name);
+        var file2 = _autoMocker.CreateInstance<FileViewModel>();
+        file2.Name = "file2.txt";
+        var file10 = _autoMocker.CreateInstance<FileViewModel>();
+        file10.Name = "file10.txt";
+
+        Assert.True(comparer.Compare(file2, file10) < 0);
+    }
+
+    [Fact]
+    public void ExtensionSortUsesNaturalNameAsSecondaryKey()
+    {
+        var comparer = new FileViewModelsComparer(true, SortingMode.Extension);
+        var file2 = _autoMocker.CreateInstance<FileViewModel>();
+        file2.Name = "file2.txt";
+        file2.Extension = "txt";
+        var file10 = _autoMocker.CreateInstance<FileViewModel>();
+        file10.Name = "file10.txt";
+        file10.Extension = "TXT";
+
+        Assert.True(comparer.Compare(file2, file10) < 0);
+    }
+
+    [Fact]
     public void TestUnsortedModePreservesEnumerationOrder()
     {
         var comparer = new FileViewModelsComparer(true, SortingMode.None);

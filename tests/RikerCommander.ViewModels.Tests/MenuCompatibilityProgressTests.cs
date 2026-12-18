@@ -281,26 +281,53 @@ public class MenuCompatibilityProgressTests
     }
 
     [Fact]
-    public async Task MarkNewerWaitsForFilterAndNeverSelectsOlderSizeDifferences()
+    public async Task MarkNewerHidesIdenticalFilesAndMarksNewerOrMissingFilesInBothPanes()
     {
-        var source = new[] {FileNode("same.txt", 1, 0), FileNode("newer.txt", 1, 1),
-            FileNode("older.txt", 100, -1), FileNode("size.txt", 2, 0), FileNode("missing.txt", 1, 0)};
-        _source.SetupGet(panel => panel.FileSystemNodes).Returns(source);
-        _target.SetupGet(panel => panel.FileSystemNodes).Returns(new[] {FileNode("same.txt"), FileNode("newer.txt"),
-            FileNode("older.txt"), FileNode("size.txt")});
-        var filtered = new TaskCompletionSource();
-        string[] paths = null;
-        _source.Setup(panel => panel.ShowOnlyPathsAsync(It.IsAny<IEnumerable<string>>()))
-            .Callback<IEnumerable<string>>(values => paths = values.ToArray()).Returns(filtered.Task);
-        var pending = ExecuteAsync(MenuCommandIds.MarkNewerDifferent);
-        _source.Verify(panel => panel.SetSelectedPaths(It.IsAny<IEnumerable<string>>()), Times.Never());
+        _source.SetupGet(panel => panel.FileSystemNodes).Returns(new[]
+        {
+            FileNode("same.txt", 1, 0), FileNode("source-newer.txt", 1, 1), FileNode("target-newer.txt", 1, -1),
+            FileNode("size-diff.txt", 2, 0), FileNode("source-only.txt")
+        });
+        _target.SetupGet(panel => panel.FileSystemNodes).Returns(new[]
+        {
+            FileNode("same.txt", 1, 0), FileNode("source-newer.txt", 1, 0), FileNode("target-newer.txt", 1, 0),
+            FileNode("size-diff.txt", 1, 0), FileNode("target-only.txt")
+        });
+        _source.Setup(panel => panel.ShowOnlyPathsAndSelectAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>()))
+            .Returns(Task.CompletedTask);
+        _target.Setup(panel => panel.ShowOnlyPathsAndSelectAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>()))
+            .Returns(Task.CompletedTask);
 
-        filtered.SetResult();
-        await pending;
+        await ExecuteAsync(MenuCommandIds.MarkNewerDifferent);
 
-        Assert.Equal(new[] {"newer.txt", "size.txt", "missing.txt"}, paths);
-        _source.Verify(panel => panel.SetSelectedPaths(It.Is<IEnumerable<string>>(values => values.SequenceEqual(paths))), Times.Once());
+        _source.Verify(panel => panel.ShowOnlyPathsAndSelectAsync(
+            It.Is<IEnumerable<string>>(paths => paths.OrderBy(path => path).SequenceEqual(
+                new[] {"size-diff.txt", "source-newer.txt", "source-only.txt", "target-newer.txt"}.OrderBy(path => path))),
+            It.Is<IEnumerable<string>>(paths => paths.OrderBy(path => path).SequenceEqual(
+                new[] {"source-newer.txt", "source-only.txt"}.OrderBy(path => path)))), Times.Once());
+        _target.Verify(panel => panel.ShowOnlyPathsAndSelectAsync(
+            It.Is<IEnumerable<string>>(paths => paths.OrderBy(path => path).SequenceEqual(
+                new[] {"size-diff.txt", "source-newer.txt", "target-newer.txt", "target-only.txt"}.OrderBy(path => path))),
+            It.Is<IEnumerable<string>>(paths => paths.OrderBy(path => path).SequenceEqual(
+                new[] {"target-newer.txt", "target-only.txt"}.OrderBy(path => path)))), Times.Once());
         _opening.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(MenuCommandIds.SelectGroup, false)]
+    [InlineData(MenuCommandIds.SelectGroupWithDirectories, true)]
+    [InlineData(MenuCommandIds.UnselectGroup, true)]
+    [InlineData(MenuCommandIds.UnselectGroupFilesOnly, false)]
+    public async Task GroupSelectionUsesDirectoryDefaultsAndShiftOverrides(string route, bool includesDirectories)
+    {
+        _source.SetupGet(panel => panel.FileSystemNodes).Returns(Array.Empty<IFileSystemNodeViewModel>());
+        Prompt("*.*");
+
+        await ExecuteAsync(route);
+
+        _dialogs.Verify(service => service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+            nameof(TextInputDialogViewModel), It.Is<TextInputNavigationParameter>(parameter =>
+                parameter.IncludeDirectories == includesDirectories)), Times.Once());
     }
 
     private void Prompt(string text) => _dialogs.Setup(service =>

@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RikerCommander.Views.Dialogs.KeyboardShortcutsDialog"
+        Width="760" Height="680" MinWidth="620" MinHeight="420"
+        CanResize="True" Title="Keyboard Shortcuts">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <TextBlock Text="Built-in keyboard shortcuts. User-configured hotkeys may override these gestures."
+                   TextWrapping="Wrap" Margin="0,0,0,12" />
+        <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Shortcuts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="220,*" Margin="0,3">
+                            <TextBlock Text="{Binding Gesture}" FontFamily="monospace" />
+                            <TextBlock Grid.Column="1" Text="{Binding Description}" TextWrapping="Wrap" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <Button Grid.Row="2" Content="Close" Command="{Binding CloseCommand}"
+                HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Margin="0,12,0,0" />
+    </Grid>
+</Window>

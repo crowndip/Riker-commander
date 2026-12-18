@@ -36,8 +36,8 @@ public sealed partial class TextInputDialogViewModel : ParameterizedDialogViewMo
         Prompt = parameter.Prompt;
         Text = parameter.InitialValue;
         ShowSelectionOptions = parameter.ShowSelectionOptions;
-        IncludeDirectories = false;
-        CaseSensitive = false;
+        IncludeDirectories = parameter.IncludeDirectories;
+        CaseSensitive = parameter.CaseSensitive;
         DialogHeight = ShowSelectionOptions ? 260 : 210;
     }
 }

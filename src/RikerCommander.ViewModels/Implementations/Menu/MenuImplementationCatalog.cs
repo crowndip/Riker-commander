@@ -22,6 +22,7 @@ public static class MenuImplementationCatalog
     {
         MenuCommandIds.ChangeAttributes,
         MenuCommandIds.ShowProperties,
+        MenuCommandIds.AssociateWindows,
         MenuCommandIds.OpenWith,
         MenuCommandIds.ConfigureInternalAssociations,
         MenuCommandIds.CalculateOccupiedSpace,
@@ -86,7 +87,6 @@ public static class MenuImplementationCatalog
 
     private static readonly HashSet<string> MissingIds = new(StringComparer.OrdinalIgnoreCase)
     {
-        MenuCommandIds.AssociateWindows,
         MenuCommandIds.ArchiveSettings,
         MenuCommandIds.ShowAdminShares,
         MenuCommandIds.PortConnection,

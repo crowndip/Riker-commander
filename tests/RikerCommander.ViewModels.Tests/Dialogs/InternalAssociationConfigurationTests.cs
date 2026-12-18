@@ -16,7 +16,7 @@ public class InternalAssociationConfigurationTests
             "# comment",
             "*.log | notepad.exe",
             "malformed",
-            "*.png|/usr/bin/viewer"
+            "*.png|/usr/bin/viewer|--open;{file}"
         });
 
         Assert.Collection(rules,
@@ -25,7 +25,11 @@ public class InternalAssociationConfigurationTests
                 Assert.Equal("*.log", rule.Pattern);
                 Assert.Equal("notepad.exe", rule.Executable);
             },
-            rule => Assert.Equal("*.png", rule.Pattern));
+            rule =>
+            {
+                Assert.Equal("*.png", rule.Pattern);
+                Assert.Equal("--open;{file}", rule.Arguments);
+            });
     }
 
     [Fact]
@@ -37,7 +41,7 @@ public class InternalAssociationConfigurationTests
         {
             var expected = new[]
             {
-                new InternalAssociationRule("*.txt", "editor.exe"),
+                new InternalAssociationRule("*.txt", "editor.exe", "--edit;{file}"),
                 new InternalAssociationRule("README*", "/usr/bin/less")
             };
 
@@ -51,6 +55,44 @@ public class InternalAssociationConfigurationTests
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
+    }
+
+    [Fact]
+    public void BuildArgumentsExpandsFileMacrosAsSeparateArguments()
+    {
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "--open;{file};{name};{directory}");
+        var path = Path.Combine("some folder", "notes.txt");
+
+        var arguments = InternalAssociationConfiguration.BuildArguments(rule, path);
+
+        Assert.Equal(new[] {"--open", path, "notes.txt", "some folder"}, arguments);
+    }
+
+    [Fact]
+    public void CommanderPathMacrosExpandInCommandsAndArguments()
+    {
+        var rule = new InternalAssociationRule("*.txt", "%commander_path%\\editor.exe",
+            "--root;%commander_path%;%commander_drive%;{file}");
+        var path = Path.Combine("some folder", "notes.txt");
+        var installPath = Path.Combine(Path.GetTempPath(), "portable", "commander");
+        var expectedDrive = Path.GetPathRoot(installPath) ?? string.Empty;
+
+        var executable = InternalAssociationConfiguration.ExpandCommanderPathMacros(rule.Executable, installPath);
+        var arguments = InternalAssociationConfiguration.BuildArguments(rule, path, installPath);
+
+        Assert.Equal(Path.Combine(installPath, "editor.exe"), executable);
+        Assert.Equal(new[] {"--root", installPath, expectedDrive, path}, arguments);
+    }
+
+    [Fact]
+    public void LegacyRuleDefaultsToPassingTheFileAsOneArgument()
+    {
+        var path = Path.Combine("some folder", "notes.txt");
+
+        var arguments = InternalAssociationConfiguration.BuildArguments(
+            new InternalAssociationRule("*.txt", "editor.exe"), path);
+
+        Assert.Equal(new[] {path}, arguments);
     }
 
     [Fact]

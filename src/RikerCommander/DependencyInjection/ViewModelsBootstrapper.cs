@@ -26,6 +26,7 @@ using RikerCommander.ViewModels.Implementations.MainWindow.FilePanels.Tabs;
 using RikerCommander.ViewModels.Implementations.MainWindow.Operations;
 using RikerCommander.ViewModels.Implementations.MainWindow.OperationsStates;
 using RikerCommander.ViewModels.Implementations.Menu;
+using RikerCommander.ViewModels.Implementations.Services;
 using RikerCommander.ViewModels.Implementations.Settings;
 using RikerCommander.ViewModels.Implementations.Settings.General;
 using RikerCommander.ViewModels.Interfaces;
@@ -125,6 +126,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IPathService>(),
             resolver.GetRequiredService<IShellLinkResolver>()
         ));
+        services.RegisterLazySingleton<IShellPropertiesService>(() => new WindowsShellPropertiesService());
+        services.RegisterLazySingleton<IShellOpenWithService>(() => new WindowsShellOpenWithService());
         services.RegisterLazySingleton<IShellIconsCacheService>(() => new ShellIconsCacheService(
             resolver.GetRequiredService<IPlatformService>(),
             resolver.GetRequiredService<IShellLinksService>(),
@@ -137,6 +140,8 @@ public static class ViewModelsBootstrapper
 
     private static void RegisterNonWindowsServices(IMutableDependencyResolver services, IReadonlyDependencyResolver resolver)
     {
+        services.RegisterLazySingleton<IShellPropertiesService>(() => new UnsupportedShellPropertiesService());
+        services.RegisterLazySingleton<IShellOpenWithService>(() => new UnsupportedShellOpenWithService());
         services.RegisterLazySingleton<IShellIconsCacheService>(() => new ShellIconsCacheService(
             resolver.GetRequiredService<IPlatformService>()
         ));
@@ -237,10 +242,12 @@ public static class ViewModelsBootstrapper
         ));
 
         services.RegisterLazySingleton(() => new FilePropertiesBehavior(
-            resolver.GetRequiredService<IDialogService>()
+            resolver.GetRequiredService<IDialogService>(),
+            resolver.GetRequiredService<IShellPropertiesService>()
         ));
         services.RegisterLazySingleton(() => new DirectoryPropertiesBehavior(
-            resolver.GetRequiredService<IDialogService>()
+            resolver.GetRequiredService<IDialogService>(),
+            resolver.GetRequiredService<IShellPropertiesService>()
         ));
         services.Register(() => new AboutDialogViewModel(
             resolver.GetRequiredService<IApplicationVersionProvider>(),
@@ -364,7 +371,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IWindowPositionService>(),
             resolver.GetRequiredService<IPathService>(),
             resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>(),
-            resolver.GetRequiredService<IOperationsService>()
+            resolver.GetRequiredService<IOperationsService>(),
+            resolver.GetRequiredService<IShellOpenWithService>()
         ));
         services.Register(() => new OpenWithDialogViewModel(
             resolver.GetRequiredService<IApplicationService>(),

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:p="clr-namespace:RikerCommander.Properties"
         x:Class="RikerCommander.Views.Dialogs.ChangeAttributesDialog"
-        Width="620" Height="520" MinWidth="520" MinHeight="440"
+        Width="620" Height="640" MinWidth="520" MinHeight="560"
         CanResize="True" Title="Change Attributes">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="16">
         <StackPanel Margin="0,0,0,10">
@@ -29,8 +29,12 @@
         <StackPanel Grid.Row="2" Spacing="8">
             <CheckBox Content="Apply recursively to subdirectories (do not follow symbolic links)"
                       IsChecked="{Binding IncludeSubdirectories}" />
-            <TextBlock Text="Last modified (optional, local time; yyyy-MM-dd HH:mm:ss):" />
-            <TextBox Text="{Binding ModifiedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing times" />
+            <TextBlock Text="Creation time (optional, local time; yyyy-MM-dd HH:mm:ss):" />
+            <TextBox Text="{Binding CreatedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing time" />
+            <TextBlock Text="Last access time (optional, local time; yyyy-MM-dd HH:mm:ss):" />
+            <TextBox Text="{Binding AccessedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing time" />
+            <TextBlock Text="Last modified time (optional, local time; yyyy-MM-dd HH:mm:ss):" />
+            <TextBox Text="{Binding ModifiedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing time" />
             <TextBlock Text="{Binding ValidationMessage}" Foreground="Red" TextWrapping="Wrap" />
         </StackPanel>
         <TextBlock Grid.Row="3" Margin="0,8,0,0" TextWrapping="Wrap"

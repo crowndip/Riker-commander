@@ -9,16 +9,22 @@ namespace RikerCommander.ViewModels.Implementations.Behaviors;
 public class FilePropertiesBehavior : IFileSystemNodePropertiesBehavior
 {
     private readonly IDialogService _dialogService;
+    private readonly IShellPropertiesService _shellPropertiesService;
 
-    public FilePropertiesBehavior(IDialogService dialogService)
+    public FilePropertiesBehavior(IDialogService dialogService, IShellPropertiesService shellPropertiesService)
     {
         _dialogService = dialogService;
+        _shellPropertiesService = shellPropertiesService;
     }
 
     public async Task ShowPropertiesAsync(string directoryPath)
     {
-        var parameter = new FileSystemNodeNavigationParameter(directoryPath);
+        if (_shellPropertiesService.TryShowProperties(directoryPath))
+        {
+            return;
+        }
 
+        var parameter = new FileSystemNodeNavigationParameter(directoryPath);
         await _dialogService.ShowDialogAsync(nameof(FileInformationDialogViewModel), parameter);
     }
 }

@@ -7,6 +7,7 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Reactive.Threading.Tasks;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Moq;
 using ReactiveUI.Reactive;
 using RikerCommander.Avalonia.Interfaces;
@@ -35,12 +36,49 @@ public class MenuCompatibilityProgressTests
     private readonly Mock<IPathService> _paths = new(MockBehavior.Strict);
     private readonly Mock<IResourceOpeningService> _opening = new(MockBehavior.Strict);
     private readonly Mock<IOperationsService> _operations = new();
+    private readonly Mock<IShellOpenWithService> _shellOpenWith = new();
 
     public MenuCompatibilityProgressTests()
     {
         _source.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(new List<IFileSystemNodeViewModel>());
         _mediator.SetupGet(value => value.ActiveFilesPanelViewModel).Returns(_source.Object);
         _mediator.SetupGet(value => value.InactiveFilesPanelViewModel).Returns(_target.Object);
+    }
+
+    [Fact]
+    public async Task AssociateWindowsUsesNativeOpenWithDialogWhenSupported()
+    {
+        const string path = @"C:\files\unknown.ext";
+        var fallback = new Mock<ICommand>();
+        fallback.Setup(command => command.CanExecute(null)).Returns(true);
+        var node = new Mock<IFileSystemNodeViewModel>();
+        node.SetupGet(value => value.FullPath).Returns(path);
+        node.SetupGet(value => value.OpenWithCommand).Returns(fallback.Object);
+        _source.SetupGet(panel => panel.FocusedNode).Returns(node.Object);
+        _shellOpenWith.Setup(service => service.TryShowOpenWith(path)).Returns(true);
+
+        await ExecuteAsync(MenuCommandIds.AssociateWindows);
+
+        _shellOpenWith.Verify(service => service.TryShowOpenWith(path), Times.Once);
+        fallback.Verify(command => command.Execute(null), Times.Never);
+    }
+
+    [Fact]
+    public async Task AssociateWindowsFallsBackToApplicationChooserWhenNativeDialogIsUnavailable()
+    {
+        const string path = "virtual-entry";
+        var fallback = new Mock<ICommand>();
+        fallback.Setup(command => command.CanExecute(null)).Returns(true);
+        var node = new Mock<IFileSystemNodeViewModel>();
+        node.SetupGet(value => value.FullPath).Returns(path);
+        node.SetupGet(value => value.OpenWithCommand).Returns(fallback.Object);
+        _source.SetupGet(panel => panel.FocusedNode).Returns(node.Object);
+        _shellOpenWith.Setup(service => service.TryShowOpenWith(path)).Returns(false);
+
+        await ExecuteAsync(MenuCommandIds.AssociateWindows);
+
+        _shellOpenWith.Verify(service => service.TryShowOpenWith(path), Times.Once);
+        fallback.Verify(command => command.Execute(null), Times.Once);
     }
 
     [Theory]
@@ -656,7 +694,8 @@ public class MenuCompatibilityProgressTests
 
     private MenuViewModel CreateMenu() => new(Mock.Of<IApplicationCloser>(), _dialogs.Object, _mediator.Object,
         null, _clipboard.Object, _systemDialogs.Object, _opening.Object, null, null, null,
-        pathService: _paths.Object, operationsService: _operations.Object);
+        pathService: _paths.Object, operationsService: _operations.Object,
+        shellOpenWithService: _shellOpenWith.Object);
 
     private async Task ExecuteAsync(string route) => await ((ReactiveCommand<string, Unit>) CreateMenu().MenuCommand).Execute(route);
 

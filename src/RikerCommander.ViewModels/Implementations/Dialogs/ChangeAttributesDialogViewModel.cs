@@ -20,6 +20,8 @@ public sealed partial class ChangeAttributesDialogViewModel :
     [Reactive] private string _hiddenAction = "Unchanged";
     [Reactive] private string _systemAction = "Unchanged";
     [Reactive] private string _archiveAction = "Unchanged";
+    [Reactive] private string _createdTime = string.Empty;
+    [Reactive] private string _accessedTime = string.Empty;
     [Reactive] private string _modifiedTime = string.Empty;
     [Reactive] private string _validationMessage = string.Empty;
     [Reactive] private bool _includeSubdirectories;
@@ -55,18 +57,11 @@ public sealed partial class ChangeAttributesDialogViewModel :
             return;
         }
 
-        DateTime? modifiedTime = null;
-        if (!string.IsNullOrWhiteSpace(ModifiedTime))
+        if (!TryParseOptionalTime(CreatedTime, "creation", out var createdTime) ||
+            !TryParseOptionalTime(AccessedTime, "access", out var accessedTime) ||
+            !TryParseOptionalTime(ModifiedTime, "modified", out var modifiedTime))
         {
-            if (!DateTime.TryParseExact(ModifiedTime.Trim(), "yyyy-MM-dd HH:mm:ss",
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.AssumeLocal, out var parsed))
-            {
-                ValidationMessage = "Enter the modified time as yyyy-MM-dd HH:mm:ss, or leave it blank.";
-                return;
-            }
-
-            modifiedTime = parsed;
+            return;
         }
 
         ValidationMessage = string.Empty;
@@ -76,9 +71,25 @@ public sealed partial class ChangeAttributesDialogViewModel :
         {
             foreach (var path in GetPathsToChange(selectedPath, report).Reverse())
             {
+                var changed = false;
                 try
                 {
                     var existing = File.GetAttributes(path);
+                    var isDirectory = (existing & FileAttributes.Directory) != 0;
+                    foreach (var (timestamp, kind) in new[]
+                             {
+                                 (modifiedTime, FileTimestamp.Modified),
+                                 (createdTime, FileTimestamp.Created),
+                                 (accessedTime, FileTimestamp.Accessed)
+                             })
+                    {
+                        if (timestamp.HasValue && GetTimestamp(path, isDirectory, kind) != timestamp.Value)
+                        {
+                            SetTimestamp(path, isDirectory, kind, timestamp.Value);
+                            changed = true;
+                        }
+                    }
+
                     const FileAttributes managed = FileAttributes.ReadOnly | FileAttributes.Hidden |
                                                    FileAttributes.System | FileAttributes.Archive;
                     var updated = existing & ~managed;
@@ -91,30 +102,10 @@ public sealed partial class ChangeAttributesDialogViewModel :
                         updated = FileAttributes.Normal;
                     }
 
-                    var changed = updated != existing;
-                    if (changed)
+                    if (updated != existing)
                     {
                         File.SetAttributes(path, updated);
-                    }
-
-                    if (modifiedTime.HasValue)
-                    {
-                        var currentModifiedTime = (existing & FileAttributes.Directory) != 0
-                            ? Directory.GetLastWriteTime(path)
-                            : File.GetLastWriteTime(path);
-                        if (currentModifiedTime != modifiedTime.Value)
-                        {
-                            if ((existing & FileAttributes.Directory) != 0)
-                            {
-                                Directory.SetLastWriteTime(path, modifiedTime.Value);
-                            }
-                            else
-                            {
-                                File.SetLastWriteTime(path, modifiedTime.Value);
-                            }
-
-                            changed = true;
-                        }
+                        changed = true;
                     }
 
                     if (changed)
@@ -127,6 +118,11 @@ public sealed partial class ChangeAttributesDialogViewModel :
                                                    System.Security.SecurityException or ArgumentException or
                                                    NotSupportedException)
                 {
+                    if (changed)
+                    {
+                        changedCount++;
+                    }
+
                     report.AppendLine($"ERROR\t{path}\t{exception.Message}");
                 }
             }
@@ -185,6 +181,77 @@ public sealed partial class ChangeAttributesDialogViewModel :
         }
 
         return result;
+    }
+
+    private bool TryParseOptionalTime(string value, string timeName, out DateTime? timestamp)
+    {
+        timestamp = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        if (!DateTime.TryParseExact(value.Trim(), "yyyy-MM-dd HH:mm:ss",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeLocal, out var parsed))
+        {
+            ValidationMessage = $"Enter the {timeName} time as yyyy-MM-dd HH:mm:ss, or leave it blank.";
+            return false;
+        }
+
+        timestamp = parsed;
+        return true;
+    }
+
+    private static DateTime GetTimestamp(string path, bool isDirectory, FileTimestamp kind) => (isDirectory, kind) switch
+    {
+        (true, FileTimestamp.Created) => Directory.GetCreationTime(path),
+        (true, FileTimestamp.Accessed) => Directory.GetLastAccessTime(path),
+        (true, FileTimestamp.Modified) => Directory.GetLastWriteTime(path),
+        (false, FileTimestamp.Created) => File.GetCreationTime(path),
+        (false, FileTimestamp.Accessed) => File.GetLastAccessTime(path),
+        _ => File.GetLastWriteTime(path)
+    };
+
+    private static void SetTimestamp(string path, bool isDirectory, FileTimestamp kind, DateTime timestamp)
+    {
+        if (isDirectory)
+        {
+            switch (kind)
+            {
+                case FileTimestamp.Created:
+                    Directory.SetCreationTime(path, timestamp);
+                    break;
+                case FileTimestamp.Accessed:
+                    Directory.SetLastAccessTime(path, timestamp);
+                    break;
+                default:
+                    Directory.SetLastWriteTime(path, timestamp);
+                    break;
+            }
+
+            return;
+        }
+
+        switch (kind)
+        {
+            case FileTimestamp.Created:
+                File.SetCreationTime(path, timestamp);
+                break;
+            case FileTimestamp.Accessed:
+                File.SetLastAccessTime(path, timestamp);
+                break;
+            default:
+                File.SetLastWriteTime(path, timestamp);
+                break;
+        }
+    }
+
+    private enum FileTimestamp
+    {
+        Created,
+        Accessed,
+        Modified
     }
 
     private static FileAttributes GetUpdatedAttribute(

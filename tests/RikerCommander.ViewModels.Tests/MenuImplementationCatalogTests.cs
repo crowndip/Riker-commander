@@ -19,6 +19,7 @@ public class MenuImplementationCatalogTests
     [InlineData(MenuCommandIds.SystemInformation, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.VolumeInformation, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.Settings, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.AssociateWindows, MenuImplementationStatus.Partial)]
     [InlineData(MenuCommandIds.SendEmail, MenuImplementationStatus.Missing)]
     [InlineData(MenuCommandIds.ArchiveSettings, MenuImplementationStatus.Missing)]
     [InlineData(MenuCommandIds.TreeView, MenuImplementationStatus.Full)]

@@ -17,10 +17,19 @@ public sealed partial class InternalAssociationRuleViewModel : ViewModelBase
 
     [Reactive] private string _executable;
 
-    public InternalAssociationRuleViewModel(string pattern = "*.*", string executable = "")
+    private string _arguments;
+
+    public string Arguments
+    {
+        get => _arguments;
+        set => this.RaiseAndSetIfChanged(ref _arguments, value);
+    }
+
+    public InternalAssociationRuleViewModel(string pattern = "*.*", string executable = "", string arguments = "")
     {
         Pattern = pattern;
         Executable = executable;
+        Arguments = arguments;
     }
 }
 
@@ -65,7 +74,7 @@ public sealed partial class InternalAssociationsDialogViewModel :
         {
             foreach (var rule in InternalAssociationConfiguration.Load(_configurationPath))
             {
-                Rules.Add(new InternalAssociationRuleViewModel(rule.Pattern, rule.Executable));
+                Rules.Add(new InternalAssociationRuleViewModel(rule.Pattern, rule.Executable, rule.Arguments));
             }
 
             StatusMessage = Rules.Count == 0
@@ -85,7 +94,7 @@ public sealed partial class InternalAssociationsDialogViewModel :
         try
         {
             var rules = Rules
-                .Select(rule => new InternalAssociationRule(rule.Pattern, rule.Executable))
+                .Select(rule => new InternalAssociationRule(rule.Pattern, rule.Executable, rule.Arguments))
                 .ToArray();
             InternalAssociationConfiguration.Save(_configurationPath, rules);
             StatusMessage = $"Saved {rules.Length} ordered association rule(s).";

@@ -79,6 +79,43 @@ public sealed class ChangeAttributesDialogViewModelTests
     }
 
     [Fact]
+    public async Task ApplyChangesCreationAccessAndModifiedTimes()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-attributes-timestamps-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "item.txt");
+            await File.WriteAllTextAsync(path, "contents");
+            var expected = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Local);
+            var viewModel = new ChangeAttributesDialogViewModel();
+            ChangeAttributesDialogResult result = null;
+            viewModel.CloseRequested += (_, args) => result = args.Result;
+            viewModel.Activate(new ChangeAttributesNavigationParameter(new[] {path}));
+            if (OperatingSystem.IsWindows())
+            {
+                viewModel.CreatedTime = expected.ToString("yyyy-MM-dd HH:mm:ss");
+                viewModel.AccessedTime = expected.ToString("yyyy-MM-dd HH:mm:ss");
+            }
+            viewModel.ModifiedTime = expected.ToString("yyyy-MM-dd HH:mm:ss");
+
+            await ((ReactiveCommand<Unit, Unit>)viewModel.ApplyCommand).Execute().ToTask();
+
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Equal(expected, File.GetCreationTime(path));
+                Assert.Equal(expected, File.GetLastAccessTime(path));
+            }
+            Assert.Equal(expected, File.GetLastWriteTime(path));
+            Assert.Equal(1, result.ChangedCount);
+            Assert.Contains($"OK\t{path}", result.Report);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task InvalidModifiedTimeIsReportedWithoutApplyingChanges()
     {
         var root = Directory.CreateTempSubdirectory("riker-attributes-time-");
@@ -87,18 +124,21 @@ public sealed class ChangeAttributesDialogViewModelTests
             var path = Path.Combine(root.FullName, "item.txt");
             await File.WriteAllTextAsync(path, "contents");
             var originalAttributes = File.GetAttributes(path);
+            var originalModifiedTime = File.GetLastWriteTime(path);
             var viewModel = new ChangeAttributesDialogViewModel();
             var closed = false;
             viewModel.CloseRequested += (_, _) => closed = true;
             viewModel.Activate(new ChangeAttributesNavigationParameter(new[] {path}));
             viewModel.ReadOnlyAction = "Set";
-            viewModel.ModifiedTime = "not a date";
+            viewModel.CreatedTime = "not a date";
+            viewModel.ModifiedTime = "2020-01-02 03:04:05";
 
             await ((ReactiveCommand<Unit, Unit>)viewModel.ApplyCommand).Execute().ToTask();
 
             Assert.False(closed);
-            Assert.Contains("yyyy-MM-dd HH:mm:ss", viewModel.ValidationMessage);
+            Assert.Contains("creation time", viewModel.ValidationMessage);
             Assert.Equal(originalAttributes, File.GetAttributes(path));
+            Assert.Equal(originalModifiedTime, File.GetLastWriteTime(path));
         }
         finally
         {

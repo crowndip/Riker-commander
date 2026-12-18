@@ -53,9 +53,10 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         "# Applied when RikerCommander next starts; custom gestures override built-in gestures.\n" +
         "# Example: Ctrl+Alt+C|CompareContents\n";
     private const string AssociationsTemplate =
-        "# RikerCommander internal associations. One wildcard|executable entry per line.\n" +
-        "# The selected file is passed as one safely quoted argument.\n" +
-        "# Example: *.log|notepad.exe\n";
+        "# RikerCommander internal associations. One wildcard|executable[|arguments] entry per line.\n" +
+        "# Arguments are separated by ';' and support {file}, {name}, and {directory}.\n" +
+        "# With no arguments configured, the selected file is passed as the only argument.\n" +
+        "# Example: *.log|notepad.exe|--open;{file}\n";
     private const string PluginsTemplate = QuickViewProviderRegistry.Header;
 
     private readonly IDialogService _dialogService;
@@ -70,6 +71,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     private readonly IPathService _pathService;
     private readonly IOperationsService _operationsService;
     private readonly Microsoft.Extensions.Logging.ILogger _logger;
+    private readonly IShellOpenWithService _shellOpenWithService;
     private readonly string _repositoryUrl;
     private Uri _activeFtpUri;
     private NetworkCredential _activeFtpCredential;
@@ -101,12 +103,14 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         IWindowPositionService windowPositionService = null,
         IPathService pathService = null,
         Microsoft.Extensions.Logging.ILogger logger = null,
-        IOperationsService operationsService = null)
+        IOperationsService operationsService = null,
+        IShellOpenWithService shellOpenWithService = null)
     {
         _operationsService = operationsService;
         _windowPositionService = windowPositionService;
         _pathService = pathService;
         _logger = logger;
+        _shellOpenWithService = shellOpenWithService;
         _dialogService = dialogService;
         _filesOperationsMediator = filesOperationsMediator;
         _topOperationsViewModel = topOperationsViewModel;
@@ -326,7 +330,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await ChangeAttributesAsync();
                 break;
             case MenuCommandIds.AssociateWindows:
-                Execute(GetCurrentNode()?.OpenWithCommand);
+                await AssociateWithWindowsAsync();
                 break;
             case MenuCommandIds.CompareContents:
             case MenuCommandIds.CompareContentsInternal:
@@ -913,6 +917,22 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         return result?.Text;
     }
 
+    private async Task AssociateWithWindowsAsync()
+    {
+        var node = GetCurrentNode();
+        if (node is null)
+        {
+            return;
+        }
+
+        if (_shellOpenWithService?.TryShowOpenWith(node.FullPath) == true)
+        {
+            return;
+        }
+
+        Execute(node.OpenWithCommand);
+    }
+
     private async Task OpenWithInternalAssociationAsync()
     {
         var node = GetCurrentNode();
@@ -922,42 +942,47 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
 
         var path = EnsureTextConfiguration("internal-associations.txt", AssociationsTemplate);
-        string[] associationLines;
+        InternalAssociationRule association;
         try
         {
-            associationLines = await File.ReadAllLinesAsync(path);
+            association = InternalAssociationConfiguration.Load(path)
+                .FirstOrDefault(rule => FileNameMatches(rule.Pattern, node.FullName));
         }
-        catch
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or ArgumentException or
+                                           NotSupportedException)
+        {
+            await OpenReportAsync("internal-association",
+                $"Unable to read the internal association configuration.\n\n{exception.Message}\n\nConfiguration: {path}");
+            return;
+        }
+
+        if (association is null)
         {
             Execute(node.OpenWithCommand);
             return;
         }
 
-        var association = associationLines
-            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
-            .Select(line => line.Split('|', 2, StringSplitOptions.TrimEntries))
-            .FirstOrDefault(parts => parts.Length == 2 && FileNameMatches(parts[0], node.FullName));
-        if (association is null || string.IsNullOrWhiteSpace(association[1]))
-        {
-            // Preserve the familiar Open With workflow when no RikerCommander override exists.
-            Execute(node.OpenWithCommand);
-            return;
-        }
-
         try
         {
-            var startInfo = new ProcessStartInfo(association[1])
+            var startInfo = new ProcessStartInfo(
+                InternalAssociationConfiguration.ExpandCommanderPathMacros(association.Executable))
             {
                 UseShellExecute = false,
                 WorkingDirectory = Path.GetDirectoryName(node.FullPath) ?? AppContext.BaseDirectory
             };
-            startInfo.ArgumentList.Add(node.FullPath);
+            foreach (var argument in InternalAssociationConfiguration.BuildArguments(
+                         association, node.FullPath, AppContext.BaseDirectory))
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
             Process.Start(startInfo);
         }
         catch (Exception exception)
         {
             await OpenReportAsync("internal-association",
-                $"Unable to open '{node.FullPath}' with '{association[1]}'.\n\n{exception.Message}\n\nConfiguration: {path}");
+                $"Unable to open '{node.FullPath}' with '{association.Executable}'.\n\n{exception.Message}\n\nConfiguration: {path}");
         }
     }
 

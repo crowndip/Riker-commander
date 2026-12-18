@@ -1,6 +1,6 @@
 # Total Commander menu compatibility tracker
 
-Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 3): 2026-12-10.
+Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 8): 2026-12-18.
 
 ## Scope and meaning of the ratings
 
@@ -34,7 +34,7 @@ The older trackers' **138/138 command-bound** and **83/83 implemented screenshot
 | Configuration | 10 | 1 | 9 | 0 |
 | Start | 3 | 0 | 3 | 0 |
 | Help | 5 | 2 | 3 | 0 |
-| **Total** | **136** | **61** | **69** | **6** |
+| **Total** | **136** | **61** | **70** | **5** |
 
 Counts are menu leaves, not unique handlers. For example, both packer-configuration leaves use `ArchiveSettings`, and Compare Directories appears in two menus. Container headings and separators are excluded. Ellipses, accelerators and shortcut suffixes are omitted from table labels; submenu paths are retained. The route column identifies `MenuCommandIds` values unless it names a direct command property.
 
@@ -82,6 +82,24 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 | Delivered; F08 retains documented TC limits | F08, C02-C03 | Dedicated advanced search supports masks, streamed text, size/date/attribute filters and read-only ZIP/7z entries. Results can be viewed, located or shown in the captured source pane. Cancellation/skips/limits are explicit; nested archives, plugin search and legacy encodings remain differences. Commands Search is rated Full per accepted scope; separate-process startup isolates the process, opens at the captured path and requests the same advanced dialog. |
 | Done | H05 | Help > Not yet implemented opens a high-level in-app backlog instead of the Total Commander website. Archive-read-only and deferred-remote scope is visible. |
 
+## Implementation progress - batch 5: Properties
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial for full TC parity | F02 | Existing Windows filesystem paths now open the native shell Properties sheet (including Windows-provided tabs); virtual paths and non-Windows platforms retain the internal information dialog. The menu route still acts on the current item rather than providing a combined multi-selection sheet. Build succeeded; the three targeted properties-behavior tests passed. |
+
+## Implementation progress - batch 6: Windows file association
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial for full TC parity | F03 | Associate With now opens the native Windows Open With dialog for the focused filesystem item, while unsupported/virtual paths retain the application-local chooser. Windows 10+ does not allow this API to change an extension's default app; users must change that in Windows Settings. The chooser opens one item at a time. Build succeeded and both routing/fallback regression tests passed. |
+
+## Implementation progress - batch 7: internal association arguments
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial for full TC parity | F04-F05 | Internal association rules now optionally define semicolon-separated argv entries with `{file}`, `{name}`, and `{directory}` substitutions, plus `%commander_path%` and `%commander_drive%` in executable and argument templates. Each argument is passed separately through `ProcessStartInfo.ArgumentList`, not a command shell. Existing `wildcard|executable` rules retain their file-path argument behavior. Read/configuration errors are reported rather than silently switching workflows. Full TC parameter macros and association semantics remain unsupported. |
+
 Validation evidence and remaining manual acceptance are recorded at the end of this document.
 
 ## File
@@ -90,11 +108,11 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| F01 | Change Attributes | `ChangeAttributes` | Partial | Batch dialog independently sets, clears, or preserves R/H/S/A attributes; optionally changes last-modified time and recursively processes descendants without following reparse points. Creation/access timestamps, plugin attributes and the complete native TC attribute workflow remain unavailable. |
-| F02 | Properties | `ShowProperties` | Partial | Custom file/directory information dialog, not the Windows shell property sheet with security and shell-extension tabs. |
-| F03 | Associate With | `AssociateWindows` | Not complete | Calls the node's application Open With chooser. That chooser stores an application-local default; it does not change Windows file associations. |
-| F04 | Associate With (Riker Commander only) | `OpenWith` | Partial | Executes the first matching internal rule, otherwise opens the application chooser. The action is not itself an association editor; execution and configuration are mixed. |
-| F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Partial | Ordered wildcard/executable editor is implemented. No full Total Commander verb definitions, parameter macros or equivalent association-file interchange. |
+| F01 | Change Attributes | `ChangeAttributes` | Partial | Batch dialog independently sets, clears, or preserves R/H/S/A attributes; optionally changes creation, access and modified timestamps; and recursively processes descendants without following reparse points. Plugin attributes and the complete native TC attribute workflow remain unavailable. |
+| F02 | Properties | `ShowProperties` | Partial | Existing Windows filesystem paths open the native shell Properties sheet, including available Windows security and shell-extension tabs. Virtual paths and non-Windows platforms use the internal information dialog; the menu route still targets the current item rather than combining multiple selections. |
+| F03 | Associate With | `AssociateWindows` | Partial | Opens the native Windows Open With dialog for the focused filesystem item, allowing OS-level app selection. Windows 10+ prevents this API from changing extension defaults, so users must change defaults in Windows Settings; the dialog handles one item at a time. Unsupported/virtual paths fall back to the application-local chooser. |
+| F04 | Associate With (Riker Commander only) | `OpenWith` | Partial | Executes the first matching ordered wildcard rule with an executable and optional shell-free argv templates (`{file}`, `{name}`, `{directory}`, `%commander_path%`, `%commander_drive%`); otherwise opens the application chooser. The editor is a separate menu item. Full Total Commander macro syntax, verbs and batch selection are unsupported. |
+| F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Partial | Ordered wildcard/executable editor supports portable `%commander_path%` and `%commander_drive%` macros in executable and argument templates. Full Total Commander verb definitions, remaining parameter macros, selection semantics and association-file interchange remain unsupported. |
 | F06 | Calculate Occupied Space | `CalculateOccupiedSpace` | Partial | Calculates selected/current paths and populates directory sizes, but adds an external report and uses a bounded scan that skips links/inaccessible entries. |
 | F07 | Show Occupied Space | `ShowOccupiedSpace` | Partial | Calculates visible entries and displays complete directory sizes in the active panel's Full view; incomplete scans produce a detailed warning report. Scanning is bounded, skips links/inaccessible entries, and does not continuously refresh changed directories. |
 | F08 | Search | `FindFiles` | Partial | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, read-only ZIP/7z search, cancellation, results viewing/location and source-pane projection. Scan/preview limits and skipped entries are explicit. No nested-archive/plugin search, complete legacy syntax or general legacy-encoding support. |
@@ -323,8 +341,8 @@ Paths are relative to the repository root. Method names are provided so the evid
 | CHECKSUM | `src\RikerCommander.ViewModels\Implementations\Dialogs\ChecksumDialogViewModel.cs`; PANEL's `ShowChecksumDialogAsync`. |
 | PRINT | `src\RikerCommander.ViewModels\Implementations\Dialogs\PrintDialogViewModel.cs`: `PreparePreview`, `PlatformLayoutNote`, `PrintAsync`. |
 | VIEW | `src\RikerCommander.ViewModels\Implementations\Dialogs\FileViewerDialogViewModel.cs`: text/hex modes, encoding list, paging and search. |
-| PROPERTIES | `src\RikerCommander.ViewModels\Implementations\Behaviors\FilePropertiesBehavior.cs`; `Implementations\Dialogs\Properties\FileInformationDialogViewModel.cs`: custom information dialog route. |
-| ASSOCIATIONS | `src\RikerCommander.ViewModels\Services\Implementations\FileSystemNodeFacade.cs`: `OpenWithAsync`, `ShowOpenWithDialogAsync`; `src\RikerCommander.Services.AllPlatforms\ResourceOpeningServiceOpenWith.cs`: application-local default resolution; MENU internal-association rules. |
+| PROPERTIES | `src\RikerCommander.ViewModels\Implementations\Behaviors\FilePropertiesBehavior.cs`, `DirectoryPropertiesBehavior.cs`, and `Services\Interfaces\IShellPropertiesService.cs`; `src\RikerCommander.ViewModels.Windows\ShellIcons\WindowsShellPropertiesService.cs`: native Windows shell Properties verb; `Implementations\Dialogs\Properties\FileInformationDialogViewModel.cs`: virtual/non-Windows fallback. |
+| ASSOCIATIONS | MENU `AssociateWithWindowsAsync` and `OpenWithInternalAssociationAsync`; `src\RikerCommander.ViewModels.Windows\ShellIcons\WindowsShellOpenWithService.cs`: native `SHOpenWithDialog`; `src\RikerCommander.ViewModels\Implementations\Dialogs\InternalAssociationConfiguration.cs`: backward-compatible rule parsing and safe argv expansion; `src\RikerCommander.ViewModels\Services\Implementations\FileSystemNodeFacade.cs`: application-local `OpenWithAsync` fallback. |
 | TREE | `src\RikerCommander\Views\MainWindow.xaml`: shared separate-tree host; MENU's identical `DirectoryTree`, `TreeView`, `SeparateTree` dispatch. |
 | PREVIEW | `src\RikerCommander.ViewModels\Implementations\MainWindow\QuickViewViewModel.cs`; PANEL's `SetViewMode`/`PanelRowHeight`; GRID's row layout. |
 | COLUMNS | MENU's `ConfigureCustomColumnsAsync`, `ParseColumns`, `ShowCustomViewModesAsync`; PANEL's `ShowCustomColumn1`-`ShowCustomColumn4` and custom view-mode state. |

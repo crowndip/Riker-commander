@@ -1,0 +1,111 @@
+name: Merge tested security updates
+
+on:
+  workflow_run:
+    workflows: [Build App, Windows Build]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: security-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Do not check out or execute PR code in this write-enabled workflow.
+      - name: Merge only security updates with successful build and test jobs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repository = context.repo;
+            const run = context.payload.workflow_run;
+            const headSha = run.head_sha;
+            const { data: repo } = await github.rest.repos.get(repository);
+            const candidates = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { ...repository, commit_sha: headSha, per_page: 100 }
+            );
+            const requiredWorkflows = {
+              'build.yml': [
+                'build (ubuntu-latest)',
+                'build (macos-latest)',
+                'build (windows-latest)'
+              ],
+              'windows-build.yml': ['build-windows']
+            };
+
+            for (const candidate of candidates) {
+              const { data: pr } = await github.rest.pulls.get({
+                ...repository, pull_number: candidate.number
+              });
+              if (pr.state !== 'open' || pr.draft ||
+                  pr.user.login !== 'dependabot[bot]' || pr.user.type !== 'Bot' ||
+                  pr.head.repo?.full_name !== repo.full_name ||
+                  pr.base.ref !== repo.default_branch || pr.head.sha !== headSha ||
+                  !pr.head.ref.startsWith('dependabot/nuget/') ||
+                  !pr.labels.some(label => label.name === 'security-update')) {
+                continue;
+              }
+
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...repository, pull_number: pr.number, per_page: 100
+              });
+              const isNuGetManifest = path =>
+                path === 'Directory.Packages.props' ||
+                /^(src|tests)\/.+\.(csproj|fsproj|vbproj)$/.test(path) ||
+                /^(src|tests)\/.+\/packages\.lock\.json$/.test(path);
+              if (files.length === 0 || files.length !== pr.changed_files ||
+                  files.some(file => file.status !== 'modified' || !isNuGetManifest(file.filename))) {
+                core.warning(`PR #${pr.number} changes files outside the NuGet manifest allowlist; manual review required.`);
+                continue;
+              }
+
+              let ready = true;
+              for (const [workflowId, requiredJobs] of Object.entries(requiredWorkflows)) {
+                const { data } = await github.rest.actions.listWorkflowRuns({
+                  ...repository, workflow_id: workflowId,
+                  event: 'pull_request', head_sha: headSha, per_page: 100
+                });
+                const latest = data.workflow_runs
+                  .filter(item => item.head_sha === headSha)
+                  .sort((a, b) => b.run_number - a.run_number)[0];
+                if (!latest || latest.status !== 'completed' || latest.conclusion !== 'success') {
+                  ready = false;
+                  break;
+                }
+                const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                  ...repository, run_id: latest.id, filter: 'latest', per_page: 100
+                });
+                if (!requiredJobs.every(name => jobs.some(job =>
+                    job.name === name && job.status === 'completed' && job.conclusion === 'success'))) {
+                  ready = false;
+                  break;
+                }
+              }
+
+              if (!ready) {
+                core.info(`PR #${pr.number} is waiting for successful checks on ${headSha}.`);
+                continue;
+              }
+              if (!repo.allow_squash_merge) {
+                throw new Error('Enable squash merging in repository settings for security-update auto-merge.');
+              }
+              const { data: result } = await github.rest.pulls.merge({
+                ...repository, pull_number: pr.number, sha: headSha, merge_method: 'squash'
+              });
+              if (!result.merged) {
+                throw new Error(`PR #${pr.number} was not merged: ${result.message}`);
+              }
+              core.info(`Merged security-update PR #${pr.number} after all required build and test jobs succeeded.`);
+            }

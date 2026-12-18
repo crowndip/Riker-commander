@@ -328,6 +328,7 @@ public class AggregatingFileSystemWatcherDecoratorTests
         var decorator = _autoMocker.CreateInstance<AggregatingFileSystemWatcherDecorator>();
 
         var actualCallsCount = 0;
+        var createdEventObserved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var isCallbackCalled = false;
         decorator.Created += (sender, args) =>
         {
@@ -335,6 +336,7 @@ public class AggregatingFileSystemWatcherDecoratorTests
             Assert.Equal(NewFileName, args.Name);
 
             actualCallsCount++;
+            createdEventObserved.TrySetResult(true);
         };
         decorator.Renamed += (sender, args) => isCallbackCalled = false;
         var fileSystemWatcherWrapperMock = _autoMocker.GetMock<IFileSystemWatcher>();
@@ -345,7 +347,7 @@ public class AggregatingFileSystemWatcherDecoratorTests
         var renamedArgs = new RenamedEventArgs(WatcherChangeTypes.Renamed, DirectoryPath, NewFileName, FileName);
         fileSystemWatcherWrapperMock.Raise(m => m.Renamed += null, renamedArgs);
 
-        await Task.Delay(DelayIntervalMs);
+        await createdEventObserved.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
 
         Assert.Equal(1, actualCallsCount);
         Assert.False(isCallbackCalled);

@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: daily
+      time: '06:00'
+      timezone: Etc/UTC
+    # Disable routine version-update PRs; security-update PRs remain enabled.
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - security-update

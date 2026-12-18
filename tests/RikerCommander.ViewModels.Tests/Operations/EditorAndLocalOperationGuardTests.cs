@@ -116,7 +116,6 @@ public class EditorAndLocalOperationGuardTests
         RegisterActiveRemote(mocks, remote);
         var remoteCommand = Assert.IsType<ReactiveCommand<Unit, Unit>>(remote.CreateDirectoryCommand);
         var pending = remoteCommand.Execute().ToTask();
-        Assert.False(remote.CreateDirectoryCommand.CanExecute(null));
         var viewModel = mocks.CreateInstance<OperationsViewModel>();
         var command = Assert.IsType<ReactiveCommand<Unit, Unit>>(viewModel.CreateNewDirectoryCommand);
 

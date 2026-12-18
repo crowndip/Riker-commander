@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions;
+using RikerCommander.Services.Abstractions.Archive;
 using RikerCommander.Services.Archives.Interfaces;
 using Moq;
 using Moq.AutoMock;
@@ -61,6 +62,7 @@ public class SingleFileZipArchiveReaderTests : IDisposable
         _autoMocker
             .Setup<IFileNameGenerationService, string>(m => m.GenerateFullName(NewFilePath))
             .Returns(NewFilePath);
+        _autoMocker.Use(new ArchiveExtractionLimits());
 
         var reader = _autoMocker.CreateInstance<SingleFileZipArchiveReader>();
 

@@ -167,7 +167,7 @@ public class OperationsTests
         await moveOperation.RunAsync();
 
         Assert.Equal(OperationState.Failed, moveOperation.State);
-        _autoMocker.Verify<IFileService>(m => m.Remove(It.IsAny<string>()), Times.Never);
+        _autoMocker.Verify<IFileService, bool>(m => m.Remove(It.IsAny<string>()), Times.Never);
     }
 
     [Theory]
@@ -323,7 +323,7 @@ public class OperationsTests
         var processorMock = new Mock<IArchiveReader>();
         processorMock
             .Setup(m => m.ExtractAsync(
-                SourceName, DestinationDirName, CancellationToken.None,
+                SourceName, DestinationDirName, It.IsAny<CancellationToken>(),
                 It.IsAny<IProgress<double>>()))
             .Verifiable();
         _autoMocker
@@ -346,7 +346,7 @@ public class OperationsTests
 
         processorMock
             .Verify(m => m.ExtractAsync(
-                SourceName, DestinationDirName, CancellationToken.None,
+                SourceName, DestinationDirName, It.IsAny<CancellationToken>(),
                 It.IsAny<IProgress<double>>()), Times.Once);
     }
 

@@ -27,6 +27,20 @@ dotnet run --project src/RikerCommander/RikerCommander.csproj --framework net10.
 
 The produced executable is `riker-commander` (`riker-commander.exe` on Windows).
 
+## Automated dependency security updates
+
+- **Daily dependency security audit** runs at 06:17 UTC (or manually from Actions). It audits direct and transitive NuGet packages, fails for known vulnerabilities of any severity, and also fails if vulnerability information cannot be retrieved. GitHub may delay scheduled runs.
+- Dependabot creates NuGet security-fix PRs when GitHub has an advisory and can resolve a patched dependency version. Routine version-update PRs are disabled. The daily audit also reports vulnerabilities that Dependabot cannot automatically fix; these require manual remediation. This automation does not scan or automatically repair application-source vulnerabilities.
+- **Merge tested security updates** squash-merges only same-repository Dependabot NuGet PRs with the `security-update` label and changes limited to existing NuGet manifests/lock files. Both **Build App** (Linux, macOS, Windows) and **Windows Build** must finish successfully on the PR's exact current commit. Failed, skipped, pending, missing, or stale checks do not permit merging. Repository protection rules still apply. The merge workflow never checks out PR code.
+- The current **Build App** gate excludes the known-failing UI-flow suite; automatic merging therefore does not imply that UI-flow tests passed.
+
+One-time GitHub setup (after pushing these files to the default branch):
+
+1. In **Settings > Advanced Security** (or **Code security and analysis**), enable the dependency graph, Dependabot alerts, and Dependabot security updates. Dependabot security updates react to alerts continuously; the daily schedule is an additional audit, not a delay before fixes can be opened.
+2. Create the repository labels `dependencies` and `security-update`; Dependabot's custom labels must already exist for it to apply them.
+3. Enable **Allow squash merging** in **Settings > General**. Organization policies must permit the workflows' declared token permissions (`contents: write` and `pull-requests: write` for merging); no personal access token is required.
+4. Recommended: protect the default branch with required checks `build (ubuntu-latest)`, `build (macos-latest)`, `build (windows-latest)`, and `build-windows`, and require branches to be up to date. Required human reviews or other protection rules may intentionally prevent unattended merging; no bypass is configured. If workflow/job names change, update the merge workflow's required-check list too.
+
 ## File panels and compact controls
 
 - Left-click a file name or another cell to select the row; selected rows use a full-row, theme-aware highlight.

@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        x:Class="RikerCommander.Views.Dialogs.ChangeAttributesDialog"
+        Width="620" Height="520" MinWidth="520" MinHeight="440"
+        CanResize="True" Title="Change Attributes">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="16">
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock Text="Change Attributes" FontSize="18" FontWeight="Bold" />
+            <TextBlock Margin="0,4,0,0" Text="Select an attribute to set or clear it. Leave it indeterminate to preserve its current value."
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,6,0,0" Text="{Binding SelectionSummary}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="*,2*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
+            <TextBlock Grid.Column="1" Text="Action" HorizontalAlignment="Left" />
+            <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Read-only" />
+            <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding ReadOnlyAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Hidden" />
+            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding HiddenAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="System" />
+            <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding SystemAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Archive" />
+            <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding ArchiveAction, Mode=TwoWay}" />
+        </Grid>
+        <StackPanel Grid.Row="2" Spacing="8">
+            <CheckBox Content="Apply recursively to subdirectories (do not follow symbolic links)"
+                      IsChecked="{Binding IncludeSubdirectories}" />
+            <TextBlock Text="Last modified (optional, local time; yyyy-MM-dd HH:mm:ss):" />
+            <TextBox Text="{Binding ModifiedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing times" />
+            <TextBlock Text="{Binding ValidationMessage}" Foreground="Red" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Grid.Row="3" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Recursive processing includes selected directories and their descendants, and does not traverse reparse-point directories." />
+        <StackPanel Grid.Row="4" Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Classes="dialogButton transparentDialogButton" Content="{x:Static p:Resources.Cancel}"
+                    Command="{Binding CloseCommand}" IsCancel="True" />
+            <Button Classes="dialogButton" Margin="8,0,0,0" Content="Apply" Command="{Binding ApplyCommand}"
+                    IsDefault="True" />
+        </StackPanel>
+    </Grid>
+</Window>

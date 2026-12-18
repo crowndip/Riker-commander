@@ -29,11 +29,17 @@
         </Grid>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <CheckBox Margin="0,0,12,0" VerticalAlignment="Center"
+                      Content="{x:Static p:Resources.Recursive}" IsChecked="{Binding IncludeSubdirectories}"
+                      IsVisible="{Binding HasSelectedDirectories}"
+                      IsEnabled="{Binding IsCreationMode}" />
             <Button Classes="dialogButton" Margin="0,0,8,0"
                     Content="{x:Static p:Resources.ChecksumCalculate}"
+                    IsVisible="{Binding IsCreationMode}"
                     Command="{Binding CalculateCommand}" />
             <Button Classes="dialogButton" Margin="0,0,8,0"
                     Content="{x:Static p:Resources.ChecksumCreateManifest}"
+                    IsVisible="{Binding IsCreationMode}"
                     Command="{Binding CreateManifestCommand}" />
             <Button Classes="dialogButton"
                     Content="{x:Static p:Resources.ChecksumVerifyManifest}"

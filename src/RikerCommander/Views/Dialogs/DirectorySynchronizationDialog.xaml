@@ -19,7 +19,7 @@
             <TextBlock Grid.Column="2" Text="{Binding RightDirectory}" TextTrimming="CharacterEllipsis" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,150,Auto,150,Auto,150,Auto,90,Auto,*" Margin="0,0,0,10">
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,150,Auto,150,Auto,150,Auto,90,Auto,Auto,*" Margin="0,0,0,10">
             <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Mode" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" />
             <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="12,0,6,0" Text="Include" />
@@ -30,7 +30,9 @@
             <TextBox Grid.Column="7" Text="{Binding TimestampToleranceSeconds}" />
             <CheckBox Grid.Column="8" Margin="12,0" VerticalAlignment="Center"
                       Content="Propagate deletions" IsChecked="{Binding PropagateDeletions}" />
-            <Button Grid.Column="9" HorizontalAlignment="Right" Content="Compare"
+            <CheckBox Grid.Column="9" Margin="8,0" VerticalAlignment="Center"
+                      Content="Compare contents" IsChecked="{Binding CompareFileContents}" />
+            <Button Grid.Column="10" HorizontalAlignment="Right" Content="Compare"
                     Command="{Binding CompareCommand}" />
         </Grid>
 

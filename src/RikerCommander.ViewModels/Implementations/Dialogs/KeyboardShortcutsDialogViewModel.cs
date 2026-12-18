@@ -23,7 +23,6 @@ public sealed class KeyboardShortcutsDialogViewModel : DialogViewModelBase
         new KeyboardShortcutItem("Alt+F2", "Equalize panels"),
         new KeyboardShortcutItem("Alt+F7", "Find files"),
         new KeyboardShortcutItem("Alt+Shift+F7", "Search in a separate process"),
-        new KeyboardShortcutItem("Alt+F10", "Show directory tree"),
         new KeyboardShortcutItem("Ctrl+A", "Select all"),
         new KeyboardShortcutItem("Numpad + / - / * / /", "Select group / unselect group including folders / invert files / restore selection"),
         new KeyboardShortcutItem("Shift+Numpad + / - / *", "Select with folders / unselect files only / invert files and folders"),

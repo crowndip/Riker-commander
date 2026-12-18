@@ -20,13 +20,15 @@ public sealed partial class TextInputDialogViewModel : ParameterizedDialogViewMo
     [Reactive] private bool _showSelectionOptions;
     [Reactive] private bool _includeDirectories;
     [Reactive] private bool _caseSensitive;
+    [Reactive] private bool _allowEmpty;
     [Reactive] private double _dialogHeight = 210;
 
     public ICommand ConfirmCommand { get; }
 
     public TextInputDialogViewModel()
     {
-        var canConfirm = this.WhenAnyValue(x => x.Text, value => !string.IsNullOrWhiteSpace(value));
+        var canConfirm = this.WhenAnyValue(x => x.Text, x => x.AllowEmpty,
+            (value, allowEmpty) => allowEmpty || !string.IsNullOrWhiteSpace(value));
         ConfirmCommand = ReactiveCommand.Create(() => Close(new TextInputDialogResult(Text.Trim(), IncludeDirectories, CaseSensitive)), canConfirm);
     }
 
@@ -38,6 +40,7 @@ public sealed partial class TextInputDialogViewModel : ParameterizedDialogViewMo
         ShowSelectionOptions = parameter.ShowSelectionOptions;
         IncludeDirectories = parameter.IncludeDirectories;
         CaseSensitive = parameter.CaseSensitive;
+        AllowEmpty = parameter.AllowEmpty;
         DialogHeight = ShowSelectionOptions ? 260 : 210;
     }
 }

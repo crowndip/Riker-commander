@@ -9,6 +9,7 @@ using System.Windows.Input;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Models.Checksums;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
+using RikerCommander.ViewModels.Implementations.Menu;
 using ReactiveUI.Binding.Reactive;
 using ReactiveUI.Reactive;
 
@@ -20,12 +21,15 @@ public sealed class ChecksumDialogViewModel :
     private readonly IChecksumService _checksumService;
     private IReadOnlyList<string> _selectedFiles = Array.Empty<string>();
     private string _currentDirectory;
+    private bool _includeSubdirectories = true;
+    private bool _hasSelectedDirectories;
     private ChecksumAlgorithm _selectedAlgorithm = ChecksumAlgorithm.Crc32;
     private string _manifestFileName = "checksums.sfv";
     private string _statusMessage = string.Empty;
     private string _currentFileName = string.Empty;
     private double _progress;
     private bool _isBusy;
+    private bool _isVerificationMode;
     private CancellationTokenSource _cancellation;
 
     public ChecksumDialogViewModel(IChecksumService checksumService)
@@ -112,10 +116,42 @@ public sealed class ChecksumDialogViewModel :
         private set => this.RaiseAndSetIfChanged(ref _isBusy, value);
     }
 
+    public bool IsVerificationMode
+    {
+        get => _isVerificationMode;
+        private set
+        {
+            if (_isVerificationMode == value)
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref _isVerificationMode, value);
+            this.RaisePropertyChanged(nameof(IsCreationMode));
+        }
+    }
+
+    public bool IsCreationMode => !IsVerificationMode;
+
+    public bool IncludeSubdirectories
+    {
+        get => _includeSubdirectories;
+        set => this.RaiseAndSetIfChanged(ref _includeSubdirectories, value);
+    }
+
+    public bool HasSelectedDirectories
+    {
+        get => _hasSelectedDirectories;
+        private set => this.RaiseAndSetIfChanged(ref _hasSelectedDirectories, value);
+    }
+
     public override void Activate(ChecksumNavigationParameter parameter)
     {
         _currentDirectory = parameter?.CurrentDirectory;
         _selectedFiles = parameter?.SelectedFiles ?? Array.Empty<string>();
+        IncludeSubdirectories = true;
+        HasSelectedDirectories = _selectedFiles.Any(Directory.Exists);
+        IsVerificationMode = parameter?.VerificationMode == true;
         Items.Clear();
         foreach (var file in _selectedFiles)
         {
@@ -132,9 +168,17 @@ public sealed class ChecksumDialogViewModel :
             ManifestFileName = Path.GetFileName(_selectedFiles[0]);
         }
 
+        var selectedDirectoryCount = _selectedFiles.Count(Directory.Exists);
+        var selectedFileCount = _selectedFiles.Count - selectedDirectoryCount;
         StatusMessage = _selectedFiles.Count == 0
             ? "Select one or more files before opening the checksum tool."
-            : $"{_selectedFiles.Count} file(s) selected.";
+            : selectedDirectoryCount == 0
+                ? $"{_selectedFiles.Count} file(s) selected."
+                : $"{selectedFileCount} file(s) and {selectedDirectoryCount} folder(s) selected.";
+        if (IsVerificationMode)
+        {
+            _ = RunAsync(VerifyManifestAsync);
+        }
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> operation)
@@ -165,15 +209,11 @@ public sealed class ChecksumDialogViewModel :
 
     private async Task CalculateAsync(CancellationToken cancellationToken)
     {
-        if (_selectedFiles.Count == 0)
-        {
-            throw new InvalidOperationException("No files are selected.");
-        }
-
+        var selection = await EnumerateSelectedFilesAsync(cancellationToken);
         Items.Clear();
-        for (var index = 0; index < _selectedFiles.Count; index++)
+        for (var index = 0; index < selection.Files.Count; index++)
         {
-            var file = _selectedFiles[index];
+            var file = selection.Files[index];
             cancellationToken.ThrowIfCancellationRequested();
             var currentIndex = index;
             var hash = await _checksumService.ComputeHashAsync(
@@ -181,7 +221,7 @@ public sealed class ChecksumDialogViewModel :
                 SelectedAlgorithm,
                 cancellationToken,
                 CreateProgressReporter(progress =>
-                    (currentIndex + progress.Fraction) / _selectedFiles.Count));
+                    (currentIndex + progress.Fraction) / selection.Files.Count));
             Items.Add(new ChecksumDisplayItem
             {
                 FilePath = file,
@@ -192,18 +232,22 @@ public sealed class ChecksumDialogViewModel :
         }
 
         StatusMessage = $"Calculated {SelectedAlgorithm} for {Items.Count} file(s).";
+        AppendScanStatus(selection);
     }
 
     private async Task CreateManifestAsync(CancellationToken cancellationToken)
     {
-        if (_selectedFiles.Count == 0)
+        var selection = await EnumerateSelectedFilesAsync(cancellationToken);
+        if (selection.SkippedEntries > 0 || selection.IsTruncated)
         {
-            throw new InvalidOperationException("No files are selected.");
+            throw new InvalidOperationException(
+                $"Cannot create a complete manifest: {selection.SkippedEntries} entries were skipped" +
+                (selection.IsTruncated ? $" and the scan reached the {FileSystemAnalysis.DefaultMaximumEntries:N0}-entry limit." : "."));
         }
 
         var manifestPath = GetManifestPath();
         var result = await _checksumService.CreateManifestAsync(
-            _selectedFiles,
+            selection.Files,
             manifestPath,
             SelectedAlgorithm,
             cancellationToken,
@@ -211,15 +255,61 @@ public sealed class ChecksumDialogViewModel :
         StatusMessage = $"Created {result.ManifestPath} with {result.EntriesWritten} entries.";
     }
 
+    private async Task<FileSystemFilesResult> EnumerateSelectedFilesAsync(CancellationToken cancellationToken)
+    {
+        var selection = await Task.Run(
+            () => FileSystemAnalysis.EnumerateFiles(
+                _selectedFiles,
+                IncludeSubdirectories,
+                FileSystemAnalysis.DefaultMaximumEntries,
+                cancellationToken),
+            cancellationToken);
+        if (selection.Files.Count == 0)
+        {
+            throw new InvalidOperationException("The selection contains no accessible files to checksum.");
+        }
+
+        return selection;
+    }
+
+    private void AppendScanStatus(FileSystemFilesResult selection)
+    {
+        if (selection.SkippedEntries > 0 || selection.IsTruncated)
+        {
+            StatusMessage += $" Scan incomplete: {selection.SkippedEntries} entries skipped" +
+                             (selection.IsTruncated
+                                 ? $"; stopped at {FileSystemAnalysis.DefaultMaximumEntries:N0} entries."
+                                 : ".");
+        }
+    }
+
     private async Task VerifyManifestAsync(CancellationToken cancellationToken)
     {
-        var manifestPath = GetManifestPath();
-        var results = await _checksumService.VerifyManifestAsync(
-            manifestPath,
-            cancellationToken,
-            CreateProgressReporter(progress => progress.Fraction));
+        var manifestPaths = _selectedFiles.Where(IsManifest).ToArray();
+        if (manifestPaths.Length == 0)
+        {
+            if (IsVerificationMode)
+            {
+                throw new InvalidOperationException("Select one or more supported checksum manifest files to verify.");
+            }
+
+            manifestPaths = new[] {GetManifestPath()};
+        }
 
         Items.Clear();
+        var results = new List<ChecksumVerificationResult>();
+        for (var index = 0; index < manifestPaths.Length; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var manifestIndex = index;
+            var manifestResults = await _checksumService.VerifyManifestAsync(
+                manifestPaths[manifestIndex],
+                cancellationToken,
+                CreateProgressReporter(progress =>
+                    (manifestIndex + progress.Fraction) / manifestPaths.Length));
+            results.AddRange(manifestResults);
+        }
+
         foreach (var result in results)
         {
             Items.Add(new ChecksumDisplayItem
@@ -235,8 +325,8 @@ public sealed class ChecksumDialogViewModel :
         var verified = results.Count(result => result.Status == ChecksumVerificationStatus.Verified);
         var failed = results.Count - verified;
         StatusMessage = failed == 0
-            ? $"Verified all {verified} file(s)."
-            : $"Verified {verified}; {failed} missing, changed, or rejected.";
+            ? $"Verified all {verified} file(s) in {manifestPaths.Length} manifest(s)."
+            : $"Verified {verified}; {failed} missing, changed, or rejected across {manifestPaths.Length} manifest(s).";
     }
 
     private string GetManifestPath()

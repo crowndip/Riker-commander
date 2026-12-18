@@ -431,6 +431,39 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
+    public async Task ToggleBranchViewClearsOtherFiltersAndResetsSearchOptions()
+    {
+        _autoMocker.Use(true);
+        var search = _autoMocker.GetMock<ISearchViewModel>();
+        search.SetupProperty(viewModel => viewModel.IsSearchEnabled, true);
+        search.SetupProperty(viewModel => viewModel.IsRegexSearchEnabled, true);
+        search.SetupProperty(viewModel => viewModel.IsRecursiveSearchEnabled, true);
+        search.SetupProperty(viewModel => viewModel.SearchText, "matching text");
+        _autoMocker.GetMock<IFilePanelDirectoryObserver>()
+            .SetupProperty(observer => observer.CurrentDirectory, AppRootDirectory);
+        _autoMocker.GetMock<IDirectoryService>()
+            .Setup(service => service.CheckIfExists(AppRootDirectory))
+            .Returns(true);
+
+        var viewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
+        await viewModel.ShowOnlyPathsAsync(new[] { System.IO.Path.Combine(AppRootDirectory, File) });
+        Assert.True(viewModel.IsSelectedFilesView);
+
+        viewModel.ToggleBranchViewCommand.Execute(null);
+
+        Assert.False(viewModel.IsSelectedFilesView);
+        Assert.True(search.Object.IsSearchEnabled);
+        Assert.True(search.Object.IsRecursiveSearchEnabled);
+        Assert.False(search.Object.IsRegexSearchEnabled);
+        Assert.Equal(string.Empty, search.Object.SearchText);
+
+        viewModel.ToggleBranchViewCommand.Execute(null);
+
+        Assert.False(search.Object.IsSearchEnabled);
+        Assert.False(search.Object.IsRecursiveSearchEnabled);
+    }
+
+    [Fact]
     public void TestActivationAndDeactivation()
     {
         _autoMocker

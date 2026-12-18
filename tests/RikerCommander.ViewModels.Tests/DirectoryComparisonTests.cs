@@ -46,7 +46,7 @@ public class DirectoryComparisonTests
         var sourcePanel = Panel(source);
         var targetPanel = Panel(target);
         var menu = CreateMenu(sourcePanel, targetPanel,
-            new CompareDirectoriesDialogResult(compareSizes, caseSensitive));
+            new CompareDirectoriesDialogResult(compareSizes, caseSensitive, compareFileTimes: false));
 
         await ExecuteAsync(menu);
 
@@ -77,7 +77,7 @@ public class DirectoryComparisonTests
         var populated = Panel(files);
         var empty = Panel(Array.Empty<IFileSystemNodeViewModel>());
         var menu = CreateMenu(emptySource ? empty : populated, emptySource ? populated : empty,
-            new CompareDirectoriesDialogResult(true, false));
+            new CompareDirectoriesDialogResult(true, false, compareFileTimes: false));
 
         await ExecuteAsync(menu);
 
@@ -96,7 +96,7 @@ public class DirectoryComparisonTests
             .Returns(new List<IFileSystemNodeViewModel> {source});
         targetPanel.SetupGet(panel => panel.SelectedFileSystemNodes)
             .Returns(new List<IFileSystemNodeViewModel> {target});
-        var menu = CreateMenu(sourcePanel, targetPanel, new CompareDirectoriesDialogResult(true, false));
+        var menu = CreateMenu(sourcePanel, targetPanel, new CompareDirectoriesDialogResult(true, false, compareFileTimes: false));
 
         await ExecuteAsync(menu);
 
@@ -114,7 +114,7 @@ public class DirectoryComparisonTests
         parent.SetupGet(node => node.IsParentDirectory).Returns(true);
         var source = Panel(new IFileSystemNodeViewModel[] {file, parent.Object});
         var target = Panel(new IFileSystemNodeViewModel[] {directory.Object, parent.Object});
-        var menu = CreateMenu(source, target, new CompareDirectoriesDialogResult(true, false));
+        var menu = CreateMenu(source, target, new CompareDirectoriesDialogResult(true, false, compareFileTimes: false));
 
         await ExecuteAsync(menu);
 
@@ -135,21 +135,43 @@ public class DirectoryComparisonTests
         target.Verify(panel => panel.SetSelectedPaths(It.IsAny<IEnumerable<string>>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompareCanMarkFilesWithDifferentModificationTimes(bool compareTimes)
+    {
+        var sourceFile = File("left", "same.txt", 100);
+        var targetFile = File("right", "same.txt", 100);
+        var sourcePanel = Panel(new[] {sourceFile});
+        var targetPanel = Panel(new[] {targetFile});
+        var menu = CreateMenu(sourcePanel, targetPanel,
+            new CompareDirectoriesDialogResult(true, false, compareTimes));
+
+        await ExecuteAsync(menu);
+
+        var expected = compareTimes ? new[] {sourceFile.FullPath} : Array.Empty<string>();
+        VerifySelection(sourcePanel, expected);
+        VerifySelection(targetPanel, compareTimes ? new[] {targetFile.FullPath} : Array.Empty<string>());
+    }
+
     [Fact]
     public void DialogDefaultsToExactSizesAndReturnsChosenOptions()
     {
         var dialog = new CompareDirectoriesDialogViewModel();
         Assert.True(dialog.CompareFileSizes);
+        Assert.True(dialog.CompareFileTimes);
         Assert.False(dialog.CaseSensitiveNames);
         CompareDirectoriesDialogResult result = null;
         dialog.CloseRequested += (_, args) => result = args.Result;
         dialog.CompareFileSizes = false;
+        dialog.CompareFileTimes = false;
         dialog.CaseSensitiveNames = true;
 
         dialog.CompareCommand.Execute(null);
 
         Assert.NotNull(result);
         Assert.False(result.CompareFileSizes);
+        Assert.False(result.CompareFileTimes);
         Assert.True(result.CaseSensitiveNames);
     }
 

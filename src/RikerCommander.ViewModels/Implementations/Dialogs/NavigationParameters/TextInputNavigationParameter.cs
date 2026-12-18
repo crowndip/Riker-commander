@@ -13,9 +13,10 @@ public sealed class TextInputNavigationParameter : NavigationParameterBase
     public bool ShowSelectionOptions { get; }
     public bool IncludeDirectories { get; }
     public bool CaseSensitive { get; }
+    public bool AllowEmpty { get; }
 
     public TextInputNavigationParameter(string title, string prompt, string initialValue = "", bool showSelectionOptions = false,
-        bool includeDirectories = false, bool caseSensitive = false)
+        bool includeDirectories = false, bool caseSensitive = false, bool allowEmpty = false)
     {
         Title = title;
         Prompt = prompt;
@@ -23,5 +24,6 @@ public sealed class TextInputNavigationParameter : NavigationParameterBase
         ShowSelectionOptions = showSelectionOptions;
         IncludeDirectories = includeDirectories;
         CaseSensitive = caseSensitive;
+        AllowEmpty = allowEmpty;
     }
 }

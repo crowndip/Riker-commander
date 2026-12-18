@@ -15,13 +15,13 @@ Command-bound or historically implemented does not mean fully Total Commander-co
 |---|---:|---:|---:|---|
 | Files | 49 | 49 | 0 | File, archive, checksum, compare, synchronization, print, clipboard, visual internal-association management and bounded occupied-space workflows are connected. |
 | Mark | 16 | 16 | 0 | Group, all/none/invert, extension, in-memory and file-backed selection, directory comparison, and all screenshot clipboard variants are connected. |
-| Commands | 19 | 19 | 0 | Navigation, reports, panel, terminal, recursive lazy tree navigation, persisted directory hotlist, desktop, comments, synchronization preview/execution, separate-process search and the live background transfer manager are connected. |
+| Commands | 18 | 18 | 0 | Navigation, reports, panel, terminal, tree via Show, persisted directory hotlist, desktop, comments, synchronization preview/execution, separate-process search and the live background transfer manager are connected. |
 | Net | 13 | 13 | 0 | Integrated network connection inventory/connect/disconnect/browse, visual FTP profile management, a managed FTP/FTPS/SFTP remote browser and list downloads, pinned SFTP host-key verification, platform network-drive/share integration and the PORT network-path replacement are connected. |
 | Show | 23 | 23 | 0 | Brief/full/comments/large-icon/custom modes, provider-defined custom columns, opposite-panel Quick View, separate tree, panel orientation, folder-tab creation, dedicated `*v5*`, filters, sorting and refresh are connected. |
 | Configuration | 10 | 10 | 0 | Settings plus registry-file editors and atomic session-state saving are connected. Internal Associations is located in Files to match the reference menu. |
 | Start | 3 | 3 | 0 | Named user commands and the persistent Start registry are connected. |
 | Help | 5 | 5 | 0 | Help, generated shortcut reference, About, license and website actions are connected. |
-| **Total** | **138** | **138** | **0** | **Every main-menu leaf has an executable command.** |
+| **Total** | **137** | **137** | **0** | **Every visible main-menu leaf has an executable command.** |
 
 The original menu had 120 leaf actions. Directory history is represented as
 separate **Back** and **Forward** actions. Iteration 19 added seven screenshot-
@@ -98,7 +98,7 @@ Iteration 30 keeps all 138 leaves command-bound and completes the product-identi
 |---|---|---|
 | Compare by content | Dedicated aligned two-column grid with insertion/removal recognition, previous/next difference navigation, editable text rows, left↔right row transfer, atomic save, and bounded hexadecimal binary comparison. | Text comparison is bounded to 8 MiB per file; larger files retain the separate paged viewer workflow. |
 | Synchronize dirs | Dedicated preview grid with selectable actions, directional/newer-wins modes, masks, timestamp tolerance, conflict reporting, optional deletion propagation, link-safe scanning, staged copies, and rollback-aware deletions. | Restart-persistent synchronization jobs are outside the screenshot command and remain a transfer-manager enhancement. |
-| CD Tree | `Alt+F10` opens the recursive lazy embedded directory tree and follows the active directory. | Uses Riker Commander's cross-platform tree rather than a Windows-native popup. |
+| CD Tree | Hidden from Commands; tree is available under Show → Tree (`Ctrl+F8`). | Removed the duplicate menu action and `Alt+F10` shortcut. |
 
 ## Iteration 25 rename/tree parity pass
 
@@ -121,7 +121,7 @@ Iteration 30 keeps all 138 leaves command-bound and completes the product-identi
 | Area | Iteration 23 implementation | Parity note |
 |---|---|---|
 | Separate tree | Replaces the flat child list with a volume-rooted recursive tree, lazily enumerates expanded branches, avoids reparse points and follows the active directory. | Runtime visual verification remains required on all three desktop platforms. |
-| Occupied space | Writes calculated directory sizes into the active panel and sorts calculated directories by size while retaining the detailed bounded report. | Values are recalculated on demand rather than continuously watched. |
+| Occupied space | Show Occupied Space displays complete directory sizes in the active panel's Full view; Calculate Occupied Space retains the detailed bounded report. Incomplete Show scans also open a warning report. | Scans remain bounded and link-safe; values are recalculated on demand rather than continuously watched. |
 | Programs filter | Uses Windows executable/script extensions or native Unix execute bits and keeps directories navigable. | Platform application bundles remain ordinary navigable directories. |
 | Background transfers | Adds a Commands entry and dedicated live panel for active and finished work, progress, cancellation, pause/resume and ordering. Copy/move jobs are durably persisted and interrupted jobs restore paused. | Active pause rolls back the current staged file and resumes from a safe file boundary. |
 

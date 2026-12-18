@@ -26,6 +26,7 @@ public sealed class DirectorySynchronizationDialogViewModel :
     private string _excludeMasks = string.Empty;
     private double _timestampToleranceSeconds = 2;
     private bool _propagateDeletions;
+    private bool _compareFileContents;
     private bool _isBusy;
     private string _statusMessage = string.Empty;
 
@@ -74,6 +75,12 @@ public sealed class DirectorySynchronizationDialogViewModel :
     {
         get => _propagateDeletions;
         set => this.RaiseAndSetIfChanged(ref _propagateDeletions, value);
+    }
+
+    public bool CompareFileContents
+    {
+        get => _compareFileContents;
+        set => this.RaiseAndSetIfChanged(ref _compareFileContents, value);
     }
 
     public bool IsBusy
@@ -128,7 +135,8 @@ public sealed class DirectorySynchronizationDialogViewModel :
                 IncludeMasks,
                 ExcludeMasks,
                 TimestampToleranceSeconds,
-                PropagateDeletions));
+                PropagateDeletions,
+                CompareFileContents));
             Items.Clear();
             foreach (var item in plan)
             {
@@ -138,7 +146,8 @@ public sealed class DirectorySynchronizationDialogViewModel :
             var actionable = Items.Count(item => item.IsActionable);
             var conflicts = Items.Count(item => item.Action == DirectorySynchronizationAction.Conflict);
             StatusMessage = $"Compared {Items.Count:N0} file(s): {actionable:N0} action(s), {conflicts:N0} conflict(s). " +
-                            (PropagateDeletions ? "Deletion propagation is enabled." : "No files will be deleted.");
+                            (PropagateDeletions ? "Deletion propagation is enabled." : "No files will be deleted.") +
+                            (CompareFileContents ? " Content hashes were checked." : string.Empty);
         }
         catch (Exception exception)
         {

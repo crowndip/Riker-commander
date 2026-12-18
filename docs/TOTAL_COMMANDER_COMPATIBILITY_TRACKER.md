@@ -26,15 +26,15 @@ The older trackers' **138/138 command-bound** and **83/83 implemented screenshot
 
 | Menu | Leaves | Full | Partial | Not complete |
 |---|---:|---:|---:|---:|
-| File (called Files in earlier trackers) | 49 | 17 | 29 | 3 |
+| File (called Files in earlier trackers) | 49 | 18 | 28 | 3 |
 | Mark | 16 | 12 | 4 | 0 |
-| Commands | 19 | 7 | 12 | 0 |
+| Commands | 18 | 11 | 7 | 0 |
 | Net | 13 | 1 | 9 | 3 |
 | Show | 22 | 16 | 6 | 0 |
 | Configuration | 10 | 1 | 9 | 0 |
 | Start | 3 | 0 | 3 | 0 |
 | Help | 5 | 2 | 3 | 0 |
-| **Total** | **137** | **56** | **75** | **6** |
+| **Total** | **136** | **61** | **69** | **6** |
 
 Counts are menu leaves, not unique handlers. For example, both packer-configuration leaves use `ArchiveSettings`, and Compare Directories appears in two menus. Container headings and separators are excluded. Ellipses, accelerators and shortcut suffixes are omitted from table labels; submenu paths are retained. The route column identifies `MenuCommandIds` values unless it names a direct command property.
 
@@ -79,7 +79,7 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 | Delivered; still Partial for full TC parity | F40-F42 | F5/F6/Shift+F5 share destination/Browse/name-mask prompting and queued transfers. Missing folders require explicit confirmation; wildcard masks and persisted Ask/Skip/Overwrite/OverwriteIfOlder policies are available. Case-only file/directory rename uses a dedicated in-place temporary-name/rollback path rather than copy/delete. No complete TC option set, transactional batch rollback or cross-provider claim. |
 | Done for ordinary local listings | Cursor / marks | Independent visible cursor; arrows/Home/End/Page navigation preserves marks; Insert toggles and advances; Space toggles; Shift navigation extends/shrinks ranges. Refresh preserves the cursor and surviving marks by path despite replacement node instances. Parent entries are never marked. Viewer/checksum/rename/basic actions use the cursor when no marks exist; Quick View follows it. |
 | Improved; M01-M02 still Partial | Masks / selection policy | Group mark/unmark and custom filtering share `include;include|exclude;exclude` masks, `*`/`?`, case sensitivity and optional directory inclusion. Inversion is files-only by default; Shift+Num* includes directories. Saved TC filter definitions remain unsupported. |
-| Delivered; still Partial for full TC parity | F08, C02-C03 | Dedicated advanced search supports masks, streamed text, size/date/attribute filters and read-only ZIP/7z entries. Results can be viewed, located or shown in the captured source pane. Cancellation/skips/limits are explicit; nested archives, plugin search and legacy encodings remain differences. Separate-process startup requests the same advanced dialog. |
+| Delivered; F08 retains documented TC limits | F08, C02-C03 | Dedicated advanced search supports masks, streamed text, size/date/attribute filters and read-only ZIP/7z entries. Results can be viewed, located or shown in the captured source pane. Cancellation/skips/limits are explicit; nested archives, plugin search and legacy encodings remain differences. Commands Search is rated Full per accepted scope; separate-process startup isolates the process, opens at the captured path and requests the same advanced dialog. |
 | Done | H05 | Help > Not yet implemented opens a high-level in-app backlog instead of the Total Commander website. Archive-read-only and deferred-remote scope is visible. |
 
 Validation evidence and remaining manual acceptance are recorded at the end of this document.
@@ -90,17 +90,17 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| F01 | Change Attributes | `ChangeAttributes` | Partial | Text prompt sets R/H/S/A flags or normal and opens a report. No Total Commander-style timestamp editor, recursive attribute controls or plugin attributes. |
+| F01 | Change Attributes | `ChangeAttributes` | Partial | Batch dialog independently sets, clears, or preserves R/H/S/A attributes; optionally changes last-modified time and recursively processes descendants without following reparse points. Creation/access timestamps, plugin attributes and the complete native TC attribute workflow remain unavailable. |
 | F02 | Properties | `ShowProperties` | Partial | Custom file/directory information dialog, not the Windows shell property sheet with security and shell-extension tabs. |
 | F03 | Associate With | `AssociateWindows` | Not complete | Calls the node's application Open With chooser. That chooser stores an application-local default; it does not change Windows file associations. |
 | F04 | Associate With (Riker Commander only) | `OpenWith` | Partial | Executes the first matching internal rule, otherwise opens the application chooser. The action is not itself an association editor; execution and configuration are mixed. |
 | F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Partial | Ordered wildcard/executable editor is implemented. No full Total Commander verb definitions, parameter macros or equivalent association-file interchange. |
 | F06 | Calculate Occupied Space | `CalculateOccupiedSpace` | Partial | Calculates selected/current paths and populates directory sizes, but adds an external report and uses a bounded scan that skips links/inaccessible entries. |
-| F07 | Show Occupied Space | `ShowOccupiedSpace` | Partial | Calculates visible entries and updates directory sizes, then opens a report. Scan limits and error/interaction behavior differ from the reference. |
+| F07 | Show Occupied Space | `ShowOccupiedSpace` | Partial | Calculates visible entries and displays complete directory sizes in the active panel's Full view; incomplete scans produce a detailed warning report. Scanning is bounded, skips links/inaccessible entries, and does not continuously refresh changed directories. |
 | F08 | Search | `FindFiles` | Partial | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, read-only ZIP/7z search, cancellation, results viewing/location and source-pane projection. Scan/preview limits and skipped entries are explicit. No nested-archive/plugin search, complete legacy syntax or general legacy-encoding support. |
 | F09 | Compare By Content | `CompareContents` | Partial | Editable aligned text comparison and read-only hex exist. Limited to 8 MiB per file; lacks the reference's full comparison options and binary editing workflow. |
 | F10 | Compare By Content (internal) | `CompareContentsInternal` | Partial | Same handler/dialog as F09; no distinct configurable external-versus-internal comparison path. Same size and editing limits. |
-| F11 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview, directions, masks and staged actions exist. Comparison uses size/time only; no by-content comparison or archive/FTP synchronization. |
+| F11 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview supports directions, masks, deletion propagation, staged actions and optional streaming SHA-256 content comparison. Archive/FTP synchronization, expanded selection and other native TC options remain unavailable. |
 | F12 | Multi-Rename Tool | `MultiRename` | Partial | Preview, counters, regex, sorting, presets and last-batch undo exist. Token parser handles a subset of TC masks; no full plugin-field/token language or external-editor name-list workflow. |
 | F13 | Pack > Pack | `Pack` | Partial | Creates supported archives through a path/type dialog. Cannot update an existing archive from that dialog and exposes no password, compression-level or multi-volume options. |
 | F14 | Pack > Unpack Specific Files | `Extract` | Partial | Destination picker plus per-entry/mask selection exists. Supported-format/quota boundaries remain; no archive-password prompt or full TC extraction options. |
@@ -108,12 +108,12 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 | F16 | Pack > Open Self-Extracting Archive | `OpenSelfExtractingArchive` | Partial | Extracts ZIP-compatible SFX content to a temporary directory, navigates there and opens a report. Not non-extracting archive-pane navigation; no general SFX-format support. |
 | F17 | Pack > Configure ZIP Packer | `ArchiveSettings` | Not complete | Opens general settings (General, Appearance, Terminal, Icons and Editor), not ZIP packer configuration. |
 | F18 | Pack > Configure Other Packers | `ArchiveSettings` | Not complete | Same general-settings route as F17. No external packer selection/configuration surface. |
-| F19 | Split/Combine > Split File | `SplitFile` | Partial | Splits one file into numbered parts using an integer MiB prompt. No TC split-size presets/flexible units or companion CRC workflow; writes are not transactionally staged. |
-| F20 | Split/Combine > Combine Files | `CombineFiles` | Partial | Joins numbered parts until the first missing part. No expected-part count/CRC validation, gap diagnosis or transactional final output. |
+| F19 | Split/Combine > Split File | `SplitFile` | Partial | Splits one file into numbered parts with B/KB/KiB/MB/MiB/GB/GiB sizes, enforces the supported 999-part range, refuses existing numbered outputs, and stages parts before publication. Native TC size presets and companion CRC workflow remain unavailable. |
+| F20 | Split/Combine > Combine Files | `CombineFiles` | Partial | Requires the first `.001` part, detects missing parts when later numbered parts exist, and stages output before publishing. No expected-part count/CRC validation or TC destination/workflow options. |
 | F21 | Encode/Decode > Encode File (MIME,UUE,XXE) | `EncodeFile` | Partial | Implements the named codecs for the first selected file. Whole-file buffering and fixed sibling-output workflow replace a complete destination/batch interaction. |
 | F22 | Encode/Decode > Decode File (MIME,UUE,XXE,BinHex) | `DecodeFile` | Partial | Named decoders exist; BinHex writes the data fork only. One-file, buffered, prompt/report workflow rather than full transfer-file handling. |
-| F23 | Checksums > Create Checksum File(s) | `CreateChecksums` | Partial | CRC32/SFV, MD5 and SHA manifests are supported. Dialog operates on selected files only; no directory traversal or full TC manifest-creation option set. |
-| F24 | Checksums > Verify Checksums | `VerifyChecksums` | Partial | Verification is available, but this route opens the same general checksum tool as creation; it does not select a dedicated verification mode or start verification directly. |
+| F23 | Checksums > Create Checksum File(s) | `CreateChecksums` | Partial | CRC32/SFV, MD5 and SHA manifests are supported; selected directories can contribute direct or recursively contained files with reparse points skipped. Scan bounds and skipped entries are surfaced, and manifest creation refuses incomplete scans. Full TC manifest options and directory-picker workflows remain absent. |
+| F24 | Checksums > Verify Checksums | `VerifyChecksums` | Full | Opens directly in verification mode and starts verifying every selected supported manifest. Results report verified, mismatched, missing, and rejected entries. Existing SFV/MD5/SHA support and safe path validation apply. |
 | F25 | Print > Print Directory Listing | `PrintDirectory` | Partial | Dedicated listing preview/printer chooser exists. Fixed listing layout and Windows shell printing do not supply all TC formatting/job options. |
 | F26 | Print > Print Directory Listing With Subdirectories | `PrintDirectoryRecursive` | Partial | Recursive listing is bounded and link-safe. Same formatting/native-print differences as F25; not an unrestricted TC recursive print workflow. |
 | F27 | Print > Print File | `PrintFile` | Partial | First selected file prints through its registered application. Windows paper/orientation use driver configuration rather than the dialog's portable controls. |
@@ -169,13 +169,13 @@ Evidence: MENU, PANEL, TREE, OPS, SYNC, SESSION.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| C01 | CD Tree | `DirectoryTree` | Partial | Toggles the shared embedded tree. No dedicated Alt+F10 searchable directory-tree chooser/cache workflow. |
-| C02 | Search | `FindFiles` | Partial | Same advanced-search dialog and explicit limits as F08. |
-| C03 | Search In Separate Process | `SearchSeparateProcess` | Partial | Starts a separate incognito process at the captured path; startup opens the advanced-search dialog after the window opens. Same search/encoding/plugin differences as F08; native separate-process acceptance remains manual. |
-| C04 | System Information | `SystemInformation` | Partial | Opens a text report of runtime/OS/machine basics, not a feature-equivalent TC system-information dialog. |
-| C05 | Volume Label | `VolumeInformation` | Partial | Sets a Windows label through `DriveInfo`, with prompt/report interaction. The shared text prompt rejects empty input, so it cannot clear a label; label mutation is unavailable on other platforms. |
+| C01 | CD Tree | `DirectoryTree` | Hidden | Removed from Commands because Show → Tree already provides the tree view; the redundant Alt+F10 shortcut is removed. |
+| C02 | Search | `FindFiles` | Full | Opens the integrated advanced-search workflow from the active panel. |
+| C03 | Search In Separate Process | `SearchSeparateProcess` | Full | Starts an isolated process beside the existing instance, opens at the captured directory, and launches the accepted integrated advanced-search workflow on startup. |
+| C04 | System Information | `SystemInformation` | Full | Reports app/version, OS/runtime/architecture, process memory, active/inactive panel paths, and mounted-volume labels, formats, capacities, and free space. |
+| C05 | Volume Label | `VolumeInformation` | Full | Prompts for a Windows label, supports clearing it, refreshes volume details, and reports unsupported label changes on other platforms. |
 | C06 | Open Command Prompt Window | `OpenTerminal` | Full | Opens the configured terminal in the active local directory. |
-| C07 | Branch View (With Subdirs) | `BranchView` | Partial | Reuses the recursive search projection and its state. No complete TC branch-view selection/filter/context behavior across archive and remote listings. |
+| C07 | Branch View (With Subdirs) | `BranchView` | Partial | Toggles a clean recursive listing and clears selected/program filters and regex state. It still reuses search-state machinery and lacks TC-specific path-selection behavior across archive and remote listings. |
 | C08 | Open Desktop Folder | `OpenDesktopFolder` | Full | Navigates to the platform's existing Desktop directory. |
 | C09 | Background Transfer Manager | `BackgroundTransferManager` | Partial | Durable local copy/move queue has pause/resume/cancel/order controls. Remote transfers are separate single-file operations; resume restarts from safe file boundaries, not byte offsets. |
 | C10 | Directory History > Go Back | `GoBack` | Full | Navigates the active tab's directory history backward. A complete selectable TC history popup is not provided by this leaf. |
@@ -184,10 +184,10 @@ Evidence: MENU, PANEL, TREE, OPS, SYNC, SESSION.
 | C13 | Go To Root Directory | `GoRoot` | Full | Navigates to the local path root. |
 | C14 | Source<->Target | `SwapPanels` | Partial | Swaps directory strings only, not the complete pane state: tabs, view modes, marks and virtual/remote/archive context are not exchanged. |
 | C15 | Target=Source | `EqualizePanels` | Full | Sets the opposite local directory to the active local directory. Virtual/remote contexts are excluded from this rating. |
-| C16 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Same size/time-only local synchronization limits as F11. |
-| C17 | Directory Hotlist | `DirectoryHotlist` | Partial | Numbered text chooser with add/remove-current support. No named hierarchical hotlist/menu editor or TC hotlist command/parameter behavior. |
-| C18 | Compare Directories | `CompareDirectories` | Partial | Same intentional filename/size comparison policy and TC-default differences as M15. |
-| C19 | Edit Comments | `EditComments` | Partial | Opens the whole `descript.ion` file externally and immediately refreshes. No selected-file comment dialog or save-aware refresh; full description maintenance through file operations is not established. |
+| C16 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview now supports optional streaming SHA-256 content comparison in addition to size/time checks. Archive/FTP synchronization and remaining native options are unavailable. |
+| C17 | Directory Hotlist | `DirectoryHotlist` | Partial | Navigable chooser supports opening a saved path, adding the captured current directory, and removing a selected path. Entries remain unnamed flat paths; hierarchical folders, per-entry parameters/commands, and an editor for assigning display names are not implemented. |
+| C18 | Compare Directories | `CompareDirectories` | Partial | Now supports filename, exact size, and last-modified-time comparisons, with optional case-sensitive names. Limited to local, listed files; no tolerance control, recursive compare, folder metadata, or content comparison. |
+| C19 | Edit Comments | `EditComments` | Partial | Integrated per-selected-file `descript.ion` comment editing, removal by blank input, atomic sidecar replacement, and panel refresh. Still lacks a navigable multi-file comment editor and comment support beyond the sidecar format. |
 
 ## Net
 

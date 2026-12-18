@@ -602,9 +602,19 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private void ToggleBranchView()
     {
-        SearchViewModel.IsSearchEnabled = true;
+        var isBranchView = SearchViewModel.IsSearchEnabled &&
+                           SearchViewModel.IsRecursiveSearchEnabled &&
+                           string.IsNullOrEmpty(SearchViewModel.SearchText) &&
+                           !SearchViewModel.IsRegexSearchEnabled;
+
+        _visiblePathsFilter = null;
+        _showProgramsOnly = false;
+        this.RaisePropertyChanged(nameof(IsSelectedFilesView));
+
         SearchViewModel.SearchText = string.Empty;
-        SearchViewModel.IsRecursiveSearchEnabled = !SearchViewModel.IsRecursiveSearchEnabled;
+        SearchViewModel.IsRegexSearchEnabled = false;
+        SearchViewModel.IsSearchEnabled = !isBranchView;
+        SearchViewModel.IsRecursiveSearchEnabled = !isBranchView;
     }
 
     private void ShowAllFiles()

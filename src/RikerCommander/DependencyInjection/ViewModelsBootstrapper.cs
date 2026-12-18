@@ -284,8 +284,13 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IPathService>()
         ));
         services.Register(() => new TextInputDialogViewModel());
+        services.Register(() => new ChangeAttributesDialogViewModel());
         services.Register(() => new FtpCredentialsDialogViewModel());
         services.Register(() => new FtpConnectionsDialogViewModel());
+        services.Register(() => new DirectoryHotlistDialogViewModel(
+            resolver.GetRequiredService<IFavouriteDirectoriesService>(),
+            resolver.GetRequiredService<IFilesOperationsMediator>()
+        ));
         services.Register(() => new FtpRemoteBrowserDialogViewModel());
         services.Register(() => new InternalAssociationsDialogViewModel(
             resolver.GetRequiredService<ISystemDialogService>()

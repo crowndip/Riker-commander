@@ -95,7 +95,6 @@
             </MenuItem>
 
             <MenuItem Header="Commands">
-                <MenuItem Header="CD Tree… (Alt+F10)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DirectoryTree}" />
                 <MenuItem Header="Search… (Alt+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FindFiles}" />
                 <MenuItem Header="Search In Separate Process… (Alt+Shift+F7)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SearchSeparateProcess}" />
                 <MenuItem Header="System Information…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SystemInformation}" />

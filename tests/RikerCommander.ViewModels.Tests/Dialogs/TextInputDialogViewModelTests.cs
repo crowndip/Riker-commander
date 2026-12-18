@@ -44,4 +44,19 @@ public class TextInputDialogViewModelTests
 
         Assert.Equal("value", result);
     }
+
+    [Fact]
+    public void ConfirmAllowsEmptyValueWhenRequested()
+    {
+        var viewModel = new TextInputDialogViewModel();
+        viewModel.Activate(new TextInputNavigationParameter("Title", "Prompt", "label", allowEmpty: true));
+        viewModel.Text = string.Empty;
+        string result = null;
+        viewModel.CloseRequested += (_, args) => result = args.Result.Text;
+
+        Assert.True(viewModel.ConfirmCommand.CanExecute(null));
+        viewModel.ConfirmCommand.Execute(null);
+
+        Assert.Equal(string.Empty, result);
+    }
 }

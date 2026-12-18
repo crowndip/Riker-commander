@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace RikerCommander.ViewModels.Implementations.Menu;
 
@@ -29,6 +30,18 @@ public static class FileSystemAnalysis
         }
 
         var fullPath = Path.GetFullPath(path);
+        try
+        {
+            if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+            {
+                return new FileSystemScanResult(fullPath, 0, 0, 0, 1, false);
+            }
+        }
+        catch (Exception exception) when (IsRecoverableFileSystemException(exception))
+        {
+            return new FileSystemScanResult(fullPath, 0, 0, 0, 1, false);
+        }
+
         if (File.Exists(fullPath))
         {
             try
@@ -65,46 +78,42 @@ public static class FileSystemAnalysis
 
             var directory = pending.Pop();
             directories++;
-            IEnumerable<string> entries;
             try
             {
-                entries = Directory.EnumerateFileSystemEntries(directory).ToArray();
+                foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    if (visited++ >= maximumEntries)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
+                    try
+                    {
+                        var attributes = File.GetAttributes(entry);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            skipped++;
+                            continue;
+                        }
+                        if ((attributes & FileAttributes.Directory) != 0)
+                        {
+                            pending.Push(entry);
+                            continue;
+                        }
+
+                        bytes = AddWithoutOverflow(bytes, new FileInfo(entry).Length);
+                        files++;
+                    }
+                    catch (Exception exception) when (IsRecoverableFileSystemException(exception))
+                    {
+                        skipped++;
+                    }
+                }
             }
             catch (Exception exception) when (IsRecoverableFileSystemException(exception))
             {
                 skipped++;
-                continue;
-            }
-
-            foreach (var entry in entries)
-            {
-                if (visited++ >= maximumEntries)
-                {
-                    truncated = true;
-                    break;
-                }
-
-                try
-                {
-                    var attributes = File.GetAttributes(entry);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    {
-                        skipped++;
-                        continue;
-                    }
-                    if ((attributes & FileAttributes.Directory) != 0)
-                    {
-                        pending.Push(entry);
-                        continue;
-                    }
-
-                    bytes = AddWithoutOverflow(bytes, new FileInfo(entry).Length);
-                    files++;
-                }
-                catch (Exception exception) when (IsRecoverableFileSystemException(exception))
-                {
-                    skipped++;
-                }
             }
 
             if (truncated)
@@ -114,6 +123,149 @@ public static class FileSystemAnalysis
         }
 
         return new FileSystemScanResult(fullPath, bytes, files, directories, skipped, truncated);
+    }
+
+    public static FileSystemFilesResult EnumerateFiles(
+        IEnumerable<string> paths,
+        bool recursive = true,
+        int maximumEntries = DefaultMaximumEntries,
+        CancellationToken cancellationToken = default)
+    {
+        if (paths is null)
+        {
+            throw new ArgumentNullException(nameof(paths));
+        }
+        if (maximumEntries <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumEntries));
+        }
+
+        var files = new List<string>();
+        var pathComparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+        var uniqueFiles = new HashSet<string>(pathComparer);
+        var visitedPaths = new HashSet<string>(pathComparer);
+        var visitedDirectories = new HashSet<string>(pathComparer);
+        var pendingDirectories = new Stack<string>();
+        var visited = 0;
+        var skipped = 0;
+        var truncated = false;
+
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                skipped++;
+                continue;
+            }
+
+            var fullPath = Path.GetFullPath(path);
+            try
+            {
+                var attributes = File.GetAttributes(fullPath);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    skipped++;
+                    continue;
+                }
+                if ((attributes & FileAttributes.Directory) == 0)
+                {
+                    if (visitedPaths.Add(fullPath))
+                    {
+                        if (visited++ >= maximumEntries)
+                        {
+                            truncated = true;
+                            break;
+                        }
+                        if (uniqueFiles.Add(fullPath))
+                        {
+                            files.Add(fullPath);
+                        }
+                    }
+                    continue;
+                }
+            }
+            catch (Exception exception) when (IsRecoverableFileSystemException(exception))
+            {
+                skipped++;
+                continue;
+            }
+
+            if (!visitedDirectories.Add(fullPath))
+            {
+                continue;
+            }
+
+            pendingDirectories.Push(fullPath);
+            while (pendingDirectories.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var directory = pendingDirectories.Pop();
+                try
+                {
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var fullEntryPath = Path.GetFullPath(entry);
+                        if (!visitedPaths.Add(fullEntryPath))
+                        {
+                            continue;
+                        }
+                        if (visited++ >= maximumEntries)
+                        {
+                            truncated = true;
+                            break;
+                        }
+
+                        try
+                        {
+                            var attributes = File.GetAttributes(fullEntryPath);
+                            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            {
+                                skipped++;
+                                continue;
+                            }
+                            if ((attributes & FileAttributes.Directory) != 0)
+                            {
+                                if (recursive && visitedDirectories.Add(fullEntryPath))
+                                {
+                                    pendingDirectories.Push(fullEntryPath);
+                                }
+                                continue;
+                            }
+
+                            var fullFilePath = fullEntryPath;
+                            if (uniqueFiles.Add(fullFilePath))
+                            {
+                                files.Add(fullFilePath);
+                            }
+                        }
+                        catch (Exception exception) when (IsRecoverableFileSystemException(exception))
+                        {
+                            skipped++;
+                        }
+                    }
+                }
+                catch (Exception exception) when (IsRecoverableFileSystemException(exception))
+                {
+                    skipped++;
+                }
+
+                if (truncated)
+                {
+                    break;
+                }
+            }
+
+            if (truncated)
+            {
+                break;
+            }
+        }
+
+        return new FileSystemFilesResult(files, skipped, truncated);
     }
 
     public static DirectoryTreeScanResult BuildDirectoryTree(
@@ -200,6 +352,11 @@ public static class FileSystemAnalysis
     private static bool IsRecoverableFileSystemException(Exception exception) =>
         exception is UnauthorizedAccessException or IOException or System.Security.SecurityException or NotSupportedException;
 }
+
+public sealed record FileSystemFilesResult(
+    IReadOnlyList<string> Files,
+    int SkippedEntries,
+    bool IsTruncated);
 
 public sealed record FileSystemScanResult(
     string Path,

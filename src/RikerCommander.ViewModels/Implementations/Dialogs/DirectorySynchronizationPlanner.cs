@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace RikerCommander.ViewModels.Implementations.Dialogs;
@@ -15,7 +16,8 @@ public static class DirectorySynchronizationPlanner
         string includeMasks,
         string excludeMasks,
         double timestampToleranceSeconds,
-        bool propagateDeletions)
+        bool propagateDeletions,
+        bool compareFileContents = false)
     {
         if (string.IsNullOrWhiteSpace(leftRoot) || !Directory.Exists(leftRoot))
         {
@@ -32,12 +34,13 @@ public static class DirectorySynchronizationPlanner
 
         var include = CompileMasks(includeMasks, "*");
         var exclude = CompileMasks(excludeMasks, string.Empty);
-        var left = Snapshot(leftRoot, include, exclude);
-        var right = Snapshot(rightRoot, include, exclude);
+        var left = Snapshot(leftRoot, include, exclude, compareFileContents);
+        var right = Snapshot(rightRoot, include, exclude, compareFileContents);
         return left.Keys.Concat(right.Keys)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Select(path => BuildItem(path, left, right, mode, timestampToleranceSeconds, propagateDeletions))
+            .Select(path => BuildItem(path, left, right, mode, timestampToleranceSeconds, propagateDeletions,
+                compareFileContents))
             .ToArray();
     }
 
@@ -47,7 +50,8 @@ public static class DirectorySynchronizationPlanner
         IReadOnlyDictionary<string, FileSnapshot> right,
         DirectorySynchronizationMode mode,
         double tolerance,
-        bool propagateDeletions)
+        bool propagateDeletions,
+        bool compareFileContents)
     {
         var hasLeft = left.TryGetValue(relativePath, out var leftFile);
         var hasRight = right.TryGetValue(relativePath, out var rightFile);
@@ -76,7 +80,8 @@ public static class DirectorySynchronizationPlanner
         }
 
         if (leftFile.Length == rightFile.Length &&
-            Math.Abs((leftFile.LastWriteUtc - rightFile.LastWriteUtc).TotalSeconds) <= tolerance)
+            Math.Abs((leftFile.LastWriteUtc - rightFile.LastWriteUtc).TotalSeconds) <= tolerance &&
+            (!compareFileContents || string.Equals(leftFile.ContentHash, rightFile.ContentHash, StringComparison.Ordinal)))
         {
             return new DirectorySynchronizationItem(relativePath, Describe(leftFile), Describe(rightFile),
                 DirectorySynchronizationAction.None);
@@ -99,7 +104,8 @@ public static class DirectorySynchronizationPlanner
     private static Dictionary<string, FileSnapshot> Snapshot(
         string root,
         IReadOnlyList<Regex> include,
-        IReadOnlyList<Regex> exclude)
+        IReadOnlyList<Regex> exclude,
+        bool compareFileContents)
     {
         var result = new Dictionary<string, FileSnapshot>(StringComparer.OrdinalIgnoreCase);
         var pending = new Stack<string>();
@@ -131,7 +137,8 @@ public static class DirectorySynchronizationPlanner
                     }
 
                     var info = new FileInfo(path);
-                    result[relative] = new FileSnapshot(info.Length, info.LastWriteTimeUtc);
+                    var contentHash = compareFileContents ? GetContentHash(path) : null;
+                    result[relative] = new FileSnapshot(info.Length, info.LastWriteTimeUtc, contentHash);
                 }
             }
             catch (UnauthorizedAccessException)
@@ -174,8 +181,15 @@ public static class DirectorySynchronizationPlanner
         return masks.Any(mask => mask.IsMatch(normalized) || mask.IsMatch(fileName));
     }
 
+    private static string GetContentHash(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            1024 * 1024, FileOptions.SequentialScan);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
     private static string Describe(FileSnapshot snapshot) =>
         snapshot is null ? "—" : $"{snapshot.Length:N0} B · {snapshot.LastWriteUtc:u}";
 
-    private sealed record FileSnapshot(long Length, DateTime LastWriteUtc);
+    private sealed record FileSnapshot(long Length, DateTime LastWriteUtc, string ContentHash);
 }

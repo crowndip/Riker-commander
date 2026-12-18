@@ -330,6 +330,325 @@ public class MenuCompatibilityProgressTests
                 parameter.IncludeDirectories == includesDirectories)), Times.Once());
     }
 
+    [Fact]
+    public async Task SystemInformationReportIncludesApplicationRuntimePanelsAndVolumes()
+    {
+        _source.SetupGet(panel => panel.CurrentDirectory).Returns("active-directory");
+        _target.SetupGet(panel => panel.CurrentDirectory).Returns("inactive-directory");
+        string reportPath = null;
+        _opening.Setup(service => service.Open(It.IsAny<string>()))
+            .Callback<string>(path => reportPath = path);
+
+        await ExecuteAsync(MenuCommandIds.SystemInformation);
+
+        Assert.False(string.IsNullOrWhiteSpace(reportPath));
+        try
+        {
+            var report = await File.ReadAllTextAsync(reportPath);
+            Assert.Contains("RikerCommander system information", report);
+            Assert.Contains("Runtime identifier:", report);
+            Assert.Contains("Working set:", report);
+            Assert.Contains("active-directory", report);
+            Assert.Contains("inactive-directory", report);
+            Assert.Contains("Volumes", report);
+        }
+        finally
+        {
+            File.Delete(reportPath);
+        }
+    }
+
+    [Fact]
+    public async Task EditCommentsUpdatesOnlySelectedEntryAndPreservesOtherDescriptions()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-comments-");
+        try
+        {
+            var filePath = Path.Combine(root.FullName, "selected file.txt");
+            var descriptionPath = Path.Combine(root.FullName, "descript.ion");
+            await File.WriteAllTextAsync(filePath, "file content");
+            await File.WriteAllTextAsync(descriptionPath, "other.txt keep this\n\"selected file.txt\" old note\n");
+            var file = new Mock<IFileViewModel>();
+            file.SetupGet(node => node.FullPath).Returns(filePath);
+            file.SetupGet(node => node.FullName).Returns("selected file.txt");
+            file.SetupProperty(node => node.Comment, "old note");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {file.Object});
+            _dialogs.Setup(service => service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                    nameof(TextInputDialogViewModel), It.Is<TextInputNavigationParameter>(parameter =>
+                        parameter.InitialValue == "old note" && parameter.AllowEmpty)))
+                .ReturnsAsync(new TextInputDialogResult("new note"));
+
+            await ExecuteAsync(MenuCommandIds.EditComments);
+
+            Assert.Contains("other.txt keep this", await File.ReadAllTextAsync(descriptionPath));
+            Assert.Contains("\"selected file.txt\" new note", await File.ReadAllTextAsync(descriptionPath));
+            Assert.DoesNotContain("old note", await File.ReadAllTextAsync(descriptionPath));
+            Assert.Equal("new note", file.Object.Comment);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileAcceptsByteUnitsAndWritesContiguousPartsWithoutOverwriting()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await File.WriteAllBytesAsync(sourcePath, new byte[] {1, 2, 3, 4, 5});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("2 B");
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>()))
+                .Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(new byte[] {1, 2}, await File.ReadAllBytesAsync(sourcePath + ".001"));
+            Assert.Equal(new byte[] {3, 4}, await File.ReadAllBytesAsync(sourcePath + ".002"));
+            Assert.Equal(new byte[] {5}, await File.ReadAllBytesAsync(sourcePath + ".003"));
+            Assert.NotNull(reportPath);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileDoesNotOverwriteExistingNumberedParts()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-collision-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            var existingPart = sourcePath + ".001";
+            await File.WriteAllTextAsync(sourcePath, "new source data");
+            await File.WriteAllTextAsync(existingPart, "preserve existing part");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("1 B");
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>()))
+                .Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal("preserve existing part", await File.ReadAllTextAsync(existingPart));
+            Assert.NotNull(reportPath);
+            Assert.Contains("numbered output parts already exist", await File.ReadAllTextAsync(reportPath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task ChangeAttributesOpensBatchEditorForSelectedNodes()
+    {
+        var firstPath = Path.Combine("current", "first.txt");
+        var secondPath = Path.Combine("current", "second.txt");
+        var selected = new List<IFileSystemNodeViewModel> {FileNode(firstPath), FileNode(secondPath)};
+        _source.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(selected);
+        _dialogs.Setup(service => service.ShowDialogAsync<ChangeAttributesDialogResult, ChangeAttributesNavigationParameter>(
+                nameof(ChangeAttributesDialogViewModel), It.Is<ChangeAttributesNavigationParameter>(parameter =>
+                    parameter.Paths.SequenceEqual(new[] {firstPath, secondPath}))))
+            .ReturnsAsync(new ChangeAttributesDialogResult("OK", 2));
+        _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+        await ExecuteAsync(MenuCommandIds.ChangeAttributes);
+
+        _dialogs.Verify(service => service.ShowDialogAsync<ChangeAttributesDialogResult, ChangeAttributesNavigationParameter>(
+            nameof(ChangeAttributesDialogViewModel), It.Is<ChangeAttributesNavigationParameter>(parameter =>
+                parameter.Paths.SequenceEqual(new[] {firstPath, secondPath}))), Times.Once);
+        _opening.Verify(service => service.Open(It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CombineFilesReportsGapsWithoutPublishingTruncatedOutput()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-gap-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            var firstPart = prefix + ".001";
+            await File.WriteAllTextAsync(firstPart, "first");
+            await File.WriteAllTextAsync(prefix + ".003", "third");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(firstPart)});
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>()))
+                .Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.False(File.Exists(prefix));
+            Assert.NotNull(reportPath);
+            Assert.Contains("part 002 is missing", await File.ReadAllTextAsync(reportPath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CombineFilesStagesContiguousPartsIntoTheOutput()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-success-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            var firstPart = prefix + ".001";
+            await File.WriteAllTextAsync(firstPart, "first-");
+            await File.WriteAllTextAsync(prefix + ".002", "second");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(firstPart)});
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>()))
+                .Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.Equal("first-second", await File.ReadAllTextAsync(prefix));
+            Assert.NotNull(reportPath);
+            Assert.Contains("Combined 2 parts", await File.ReadAllTextAsync(reportPath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(MenuCommandIds.CreateChecksums, false)]
+    [InlineData(MenuCommandIds.VerifyChecksums, true)]
+    public async Task ChecksumMenuRoutesOpenCorrectModeForSelectedFiles(string route, bool verificationMode)
+    {
+        var files = new List<IFileSystemNodeViewModel>
+        {
+            FileNode(Path.Combine("current", "checksums.sfv")),
+            FileNode(Path.Combine("current", "checksums.sha256"))
+        };
+        _source.SetupGet(panel => panel.CurrentDirectory).Returns("current");
+        _source.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(files);
+        _dialogs.Setup(service => service.ShowDialogAsync<ChecksumNavigationParameter>(
+                nameof(ChecksumDialogViewModel), It.Is<ChecksumNavigationParameter>(parameter =>
+                    parameter.VerificationMode == verificationMode &&
+                    parameter.CurrentDirectory == "current" &&
+                    parameter.SelectedFiles.SequenceEqual(files.Select(file => file.FullPath)))) )
+            .Returns(Task.CompletedTask);
+
+        await ExecuteAsync(route);
+
+        _dialogs.Verify(service => service.ShowDialogAsync<ChecksumNavigationParameter>(
+            nameof(ChecksumDialogViewModel), It.Is<ChecksumNavigationParameter>(parameter =>
+                parameter.VerificationMode == verificationMode && parameter.SelectedFiles.Count == 2)), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateChecksumsPassesSelectedDirectoryToChecksumDialog()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-checksum-menu-");
+        try
+        {
+            var folder = new Mock<IDirectoryViewModel>();
+            folder.SetupGet(node => node.FullPath).Returns(root.FullName);
+            folder.SetupGet(node => node.IsParentDirectory).Returns(false);
+            _source.SetupGet(panel => panel.CurrentDirectory).Returns(root.FullName);
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {folder.Object});
+            _dialogs.Setup(service => service.ShowDialogAsync<ChecksumNavigationParameter>(
+                    nameof(ChecksumDialogViewModel), It.Is<ChecksumNavigationParameter>(parameter =>
+                        !parameter.VerificationMode &&
+                        parameter.CurrentDirectory == root.FullName &&
+                        parameter.SelectedFiles.SequenceEqual(new[] {root.FullName}))))
+                .Returns(Task.CompletedTask);
+
+            await ExecuteAsync(MenuCommandIds.CreateChecksums);
+
+            _dialogs.Verify(service => service.ShowDialogAsync<ChecksumNavigationParameter>(
+                nameof(ChecksumDialogViewModel), It.Is<ChecksumNavigationParameter>(parameter =>
+                    parameter.SelectedFiles.SequenceEqual(new[] {root.FullName}))), Times.Once);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task EditCommentsRemovesSelectedCommentWhenPromptIsBlank()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-comments-");
+        try
+        {
+            var filePath = Path.Combine(root.FullName, "selected.txt");
+            var descriptionPath = Path.Combine(root.FullName, "descript.ion");
+            await File.WriteAllTextAsync(filePath, "file content");
+            await File.WriteAllTextAsync(descriptionPath, "other.txt keep this\nselected.txt remove this\n");
+            var file = new Mock<IFileViewModel>();
+            file.SetupGet(node => node.FullPath).Returns(filePath);
+            file.SetupGet(node => node.FullName).Returns("selected.txt");
+            file.SetupProperty(node => node.Comment, "remove this");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {file.Object});
+            _dialogs.Setup(service => service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                    nameof(TextInputDialogViewModel), It.Is<TextInputNavigationParameter>(parameter => parameter.AllowEmpty)))
+                .ReturnsAsync(new TextInputDialogResult(string.Empty));
+
+            await ExecuteAsync(MenuCommandIds.EditComments);
+
+            var saved = await File.ReadAllTextAsync(descriptionPath);
+            Assert.Contains("other.txt keep this", saved);
+            Assert.DoesNotContain("selected.txt", saved);
+            Assert.Equal(string.Empty, file.Object.Comment);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task ShowOccupiedSpaceDisplaysCompleteDirectorySizesInFullPanelView()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-occupied-panel-");
+        try
+        {
+            var folderPath = Directory.CreateDirectory(Path.Combine(root.FullName, "folder")).FullName;
+            await File.WriteAllBytesAsync(Path.Combine(folderPath, "data.bin"), new byte[17]);
+            var folder = new Mock<IDirectoryViewModel>();
+            folder.SetupGet(node => node.FullPath).Returns(folderPath);
+            folder.SetupGet(node => node.IsParentDirectory).Returns(false);
+            long? calculatedSize = null;
+            folder.Setup(node => node.SetCalculatedSize(It.IsAny<long?>()))
+                .Callback<long?>(size => calculatedSize = size);
+            var parent = new Mock<IDirectoryViewModel>();
+            parent.SetupGet(node => node.FullPath).Returns(root.FullName);
+            parent.SetupGet(node => node.IsParentDirectory).Returns(true);
+            _source.SetupGet(panel => panel.CurrentDirectory).Returns(root.FullName);
+            _source.SetupGet(panel => panel.FileSystemNodes)
+                .Returns(new IFileSystemNodeViewModel[] {folder.Object, parent.Object});
+
+            await ExecuteAsync(MenuCommandIds.ShowOccupiedSpace);
+
+            Assert.Equal(17, calculatedSize);
+            _source.Verify(panel => panel.SetViewMode(PanelViewMode.Full, null), Times.Once);
+            _opening.Verify(service => service.Open(It.IsAny<string>()), Times.Never);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
     private void Prompt(string text) => _dialogs.Setup(service =>
             service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
                 nameof(TextInputDialogViewModel), It.IsAny<TextInputNavigationParameter>()))

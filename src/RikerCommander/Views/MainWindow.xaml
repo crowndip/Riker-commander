@@ -182,7 +182,6 @@
         <KeyBinding Gesture="Ctrl+F7" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortUnsorted}" />
         <KeyBinding Gesture="Alt+Left" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoBack}" />
         <KeyBinding Gesture="Alt+Right" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.GoForward}" />
-        <KeyBinding Gesture="Alt+F10" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DirectoryTree}" />
         <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.OpenSelfExtractingArchive}" />
         <KeyBinding Gesture="Ctrl+F1" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.BriefView}" />
         <KeyBinding Gesture="Ctrl+F2" Command="{Binding MenuViewModel.MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FullView}" />

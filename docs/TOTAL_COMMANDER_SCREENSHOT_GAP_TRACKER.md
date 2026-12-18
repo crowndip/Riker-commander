@@ -40,7 +40,7 @@ Counts treat each visible screenshot action as one row. Submenu parents are coun
 | Copy Names With Path To Clipboard | Implemented in 0.4.4 | Existing full-path export is now directly exposed in Mark. |
 | Copy To Clipboard With All Details | Implemented in 0.4.4 | Exports name plus currently visible extension, size, date, and comment columns as tab-separated text. |
 | Copy To Clipboard With Path+Details | Implemented in 0.4.4 | Exports full path plus currently visible detail columns as tab-separated text. |
-| Compare Directories | Implemented | Opens comparison options, then replaces marks in both pane listings with missing or different files, without a report. Default equality is case-insensitive filename plus exact byte size; filename-only and case-sensitive modes are available. Dates, contents, folders, and parent navigation are excluded. Marks survive switching panes. |
+| Compare Directories | Implemented | Opens comparison options, then replaces marks in both pane listings with missing or different files. Default equality checks case-insensitive filename, exact byte size, and last-modified time; filename-only, case-sensitive, and independent size/time modes are available. Contents, folders, and parent navigation are excluded. Marks survive switching panes. |
 | Mark Newer, Hide Same Files | Implemented in 0.5.0 | Marks active-panel entries that are newer, missing, different in size, or different in type, then applies the reversible selected-path view so matching/older entries are hidden. **Show → All Files** restores the panel. |
 
 ## Files
@@ -57,7 +57,7 @@ Counts treat each visible screenshot action as one row. Submenu parents are coun
 | Properties… | Implemented | Uses the node properties workflow. |
 | Calculate Occupied Space… | Implemented in 0.5.3 | Performs a bounded, link-safe scan, writes calculated directory sizes into the active file-list size column, supports size sorting after calculation, and retains the detailed report. |
 | Multi-Rename Tool… | Implemented in 0.5.5 | Safe two-phase preview/apply supports regex, counters, case conversion, per-row inclusion, deterministic name/extension/date ordering before counter assignment, persistent named presets, and collision-safe undo of the most recent successful batch. Undo refuses to overwrite names occupied after the rename. |
-| Edit Comment… | Implemented | `descript.ion` editing exists under Commands rather than Files. |
+| Edit Comment… | Implemented | Commands edits each selected/current file's `descript.ion` comment in-app, supports removal, preserves other entries, and refreshes the panel. |
 | Print | Implemented in 0.5.8 | All three Print submenu actions open a dedicated preview and native queue chooser. Directory and recursive-directory listings are bounded and reparse-point safe. The dialog supports printer discovery, copies, paper size and orientation; CUPS receives those options directly, while Windows uses the selected queue through the registered application's `PrintTo` verb and the printer driver's configured layout. Process arguments are isolated from the shell. |
 | Split File… | Implemented | Splits into numbered parts. Crash-safe transaction/rollback is not yet applied. |
 | Combine Files… | Implemented | Combines consecutive `.001`, `.002`, … parts. |
@@ -71,12 +71,12 @@ Counts treat each visible screenshot action as one row. Submenu parents are coun
 
 | Screenshot action | Status | Riker Commander behavior / difference |
 |---|---|---|
-| CD Tree… | Implemented in 0.5.6 | `Alt+F10` now opens the embedded recursive, lazily loaded, volume-rooted directory tree, expands to the active directory, avoids reparse points, and navigates the active panel. |
-| Search… | Implemented | Opens the active panel's search UI. |
-| Search in separate Process… | Implemented in 0.5.0 | Launches a second Riker Commander process at the active directory with its search panel open. The dedicated `--new-instance`, `--path`, and `--search` startup options bypass the normal single-instance guard only for this command. |
-| Volume Label… | Implemented in 0.5.1 | Prompts with the current volume label, applies a changed label through the platform `DriveInfo` API, and displays refreshed format/capacity/free-space information. Platform permissions still apply. |
-| System Information… | Implemented | Opens an OS/runtime/machine report. |
-| Synchronize Dirs… | Implemented in 0.5.6 | Dedicated preview grid supports per-row selection, preview/left→right/right→left/newer-wins modes, include/exclude masks, timestamp tolerance, conflict reporting, optional directional deletion propagation, reparse-point-safe scanning, staged copies, and rollback-aware staged deletion. |
+| CD Tree… | Hidden by request | The duplicate Commands entry and `Alt+F10` shortcut are removed; the same tree remains available under Show → Tree (`Ctrl+F8`). |
+| Search… | Fully implemented | Opens the integrated advanced-search workflow from the active panel. |
+| Search in separate Process… | Fully implemented | Launches an isolated second Riker Commander process at the active directory and opens the integrated search workflow on startup using dedicated `--new-instance`, `--path`, and `--search` options. |
+| Volume Label… | Fully implemented | Prompts with the current volume label, supports clearing it on Windows, and displays refreshed format/capacity/free-space information. Unsupported label changes on other platforms are reported explicitly. |
+| System Information… | Fully implemented | Reports application/version, operating system/runtime, process memory, panel locations, and mounted-volume details. |
+| Synchronize Dirs… | Implemented in 0.5.6 | Dedicated preview grid supports per-row selection, preview/left→right/right→left/newer-wins modes, include/exclude masks, timestamp tolerance, optional streamed SHA-256 content comparison, conflict reporting, directional deletion propagation, reparse-point-safe scanning, staged copies, and rollback-aware staged deletion. |
 | Directory Hotlist | Implemented in 0.5.2 | **Commands → Directory Hotlist** and `Ctrl+D` open the persisted favourites chooser. A numbered entry navigates the active panel; `+` adds and `-` removes the current directory. |
 | Go Back | Implemented | Active-tab history navigation is connected. |
 | Open command prompt window | Implemented | Launches the configured platform terminal in the active directory. |
@@ -318,6 +318,6 @@ Riker Commander also exposes **Connect Network Drive** and **Send Files by E-mai
 ## Iteration 26 / version 0.5.6 change record
 
 - Replaced the report-only content comparison with a dedicated synchronized two-column comparer, bounded text editing, difference navigation, line transfer, atomic saves, and read-only hexadecimal binary comparison.
-- Replaced the Synchronize Dirs prompt/report flow with a dedicated preview grid, selectable actions, filters, timestamp tolerance, conflicts, optional directional deletion propagation, and transactional file mutations.
+- Replaced the Synchronize Dirs prompt/report flow with a dedicated preview grid, selectable actions, filters, timestamp tolerance, optional streaming SHA-256 content comparison, conflicts, optional directional deletion propagation, and transactional file mutations.
 - Routed Commands → CD Tree and `Alt+F10` to the recursive lazy embedded directory tree.
 - Kept main-menu coverage at **138/138** command-bound leaves and raised screenshot behavioral coverage to **69 Implemented**, **14 Partial**, and **0 Missing** actions.

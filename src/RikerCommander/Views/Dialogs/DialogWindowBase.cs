@@ -17,6 +17,8 @@ public class DialogWindowBase<TResult> : Window
 
     protected DialogWindowBase()
     {
+        CanResize = true;
+        CanMaximize = true;
         SubscribeToViewEvents();
     }
 
@@ -47,8 +49,9 @@ public class DialogWindowBase<TResult> : Window
 
     private void LockSize()
     {
-        MaxWidth = MinWidth = Width;
-        MaxHeight = MinHeight = Height;
+        // Dialogs may grow or be maximized, but never shrink below their designed size.
+        MinWidth = Math.Max(MinWidth, Width);
+        MinHeight = Math.Max(MinHeight, Height);
     }
 
     private void SubscribeToViewModelEvents() => ViewModel.CloseRequested += ViewModelOnCloseRequested;

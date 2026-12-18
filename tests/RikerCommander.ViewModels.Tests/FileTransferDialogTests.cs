@@ -95,11 +95,26 @@ public class FileTransferDialogTests
     [InlineData(" ")]
     [InlineData(".")]
     [InlineData("..")]
+    [InlineData("child/file.txt")]
+    public void InvalidNamesKeepDialogOpenWithError(string name) => AssertInvalidName(name);
+
+    // These names are legal filenames on Linux and macOS.
+    [Theory]
     [InlineData("child\\file.txt")]
     [InlineData("na:me*")]
     [InlineData("name.")]
     [InlineData("name ")]
-    public void InvalidNamesKeepDialogOpenWithError(string name)
+    public void WindowsInvalidNamesKeepDialogOpenWithError(string name)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        AssertInvalidName(name);
+    }
+
+    private void AssertInvalidName(string name)
     {
         Activate(new[] {AddFile("file.txt")});
         _dialog.DestinationName = name;

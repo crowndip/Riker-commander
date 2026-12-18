@@ -14,10 +14,12 @@ public class AppearanceSettingsService : IAppearanceSettingsService
 
     private AppearanceSettingsModel _cachedSettingsValue;
 
+    public event EventHandler AppearanceSettingsChanged;
+
     public AppearanceSettingsService(IUnitOfWorkFactory unitOfWorkFactory)
     {
         _unitOfWorkFactory = unitOfWorkFactory;
-        _default = new AppearanceSettingsModel(false);
+        _default = new AppearanceSettingsModel(false, MenuImplementationFilter.FullyImplemented);
         GetAppearanceSettings();
     }
 
@@ -47,5 +49,6 @@ public class AppearanceSettingsService : IAppearanceSettingsService
 
         repository.Upsert(SettingsId, appearanceSettingsModel);
         _cachedSettingsValue = appearanceSettingsModel;
+        AppearanceSettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 }

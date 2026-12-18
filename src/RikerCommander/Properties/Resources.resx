@@ -561,6 +561,18 @@
   <data name="ShowKeyboardShortcuts" xml:space="preserve">
     <value>Show keyboard shortcuts</value>
   </data>
+  <data name="MenuImplementationFilterLabel" xml:space="preserve">
+    <value>Menu items to show</value>
+  </data>
+  <data name="MenuImplementationFilterFull" xml:space="preserve">
+    <value>Only fully implemented</value>
+  </data>
+  <data name="MenuImplementationFilterPartial" xml:space="preserve">
+    <value>Fully and partially implemented (* partial)</value>
+  </data>
+  <data name="MenuImplementationFilterAll" xml:space="preserve">
+    <value>All, including missing implementation (* partial, ** missing)</value>
+  </data>
   <data name="MultiRename" xml:space="preserve">
     <value>Multi-rename (Ctrl+M)</value>
   </data>

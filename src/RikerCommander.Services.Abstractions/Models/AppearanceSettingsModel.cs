@@ -4,8 +4,13 @@ public class AppearanceSettingsModel
 {
     public bool ShowKeyboardShortcuts { get; }
 
-    public AppearanceSettingsModel(bool showKeyboardShortcuts)
+    public MenuImplementationFilter MenuImplementationFilter { get; }
+
+    public AppearanceSettingsModel(
+        bool showKeyboardShortcuts,
+        MenuImplementationFilter menuImplementationFilter = MenuImplementationFilter.FullyImplemented)
     {
         ShowKeyboardShortcuts = showKeyboardShortcuts;
+        MenuImplementationFilter = menuImplementationFilter;
     }
 }

@@ -12,7 +12,7 @@
     <Design.DataContext>
         <settings:AppearanceSettingsViewModel />
     </Design.DataContext>
-    <Grid RowDefinitions="Auto,Auto,Auto"
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto"
                         ColumnDefinitions="Auto"
                         Margin="10">
         <TextBlock 
@@ -33,6 +33,22 @@
             <TextBlock
                 Classes="settingsTabTextBlock"
                 Text="{x:Static p:Resources.ShowKeyboardShortcuts}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2"
+                    Grid.Column="0"
+                    Margin="5,16,10,0"
+                    Orientation="Horizontal"
+                    Spacing="10">
+            <TextBlock
+                Classes="settingsTabTextBlock"
+                VerticalAlignment="Center"
+                Text="{x:Static p:Resources.MenuImplementationFilterLabel}" />
+            <ComboBox MinWidth="360" SelectedIndex="{Binding MenuImplementationFilterIndex}">
+                <ComboBoxItem Content="{x:Static p:Resources.MenuImplementationFilterFull}" />
+                <ComboBoxItem Content="{x:Static p:Resources.MenuImplementationFilterPartial}" />
+                <ComboBoxItem Content="{x:Static p:Resources.MenuImplementationFilterAll}" />
+            </ComboBox>
         </StackPanel>
     </Grid>
 </UserControl>

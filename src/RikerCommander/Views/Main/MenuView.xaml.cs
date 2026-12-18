@@ -4,30 +4,60 @@ using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using RikerCommander.Services.Abstractions;
+using RikerCommander.Services.Abstractions.Models;
 using RikerCommander.ViewModels.Implementations.Menu;
+using Splat;
 
 namespace RikerCommander.Views.Main;
 
 public partial class MenuView : UserControl
 {
+    private readonly Dictionary<MenuItem, object> _originalHeaders = new();
+    private IReadOnlyDictionary<string, bool> _configuredVisibility =
+        new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+    private IAppearanceSettingsService _appearanceSettingsService;
+
     public MenuView()
     {
         global::Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
-        ApplyConfiguredVisibility();
+        _configuredVisibility = LoadConfiguredVisibility();
+        _appearanceSettingsService = Locator.Current.GetService<IAppearanceSettingsService>();
+        ApplyMenuState();
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_appearanceSettingsService is not null)
+            {
+                _appearanceSettingsService.AppearanceSettingsChanged -= OnAppearanceSettingsChanged;
+                _appearanceSettingsService.AppearanceSettingsChanged += OnAppearanceSettingsChanged;
+            }
+            ApplyMenuState();
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            if (_appearanceSettingsService is not null)
+            {
+                _appearanceSettingsService.AppearanceSettingsChanged -= OnAppearanceSettingsChanged;
+            }
+        };
     }
 
-    private void ApplyConfiguredVisibility()
+    private void OnAppearanceSettingsChanged(object sender, EventArgs args) =>
+        Dispatcher.UIThread.Post(ApplyMenuState);
+
+    private static IReadOnlyDictionary<string, bool> LoadConfiguredVisibility()
     {
+        var empty = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var path = Path.Combine(MenuViewModel.GetRikerCommanderConfigurationDirectory(), "main-menu.txt");
         if (!File.Exists(path))
         {
-            return;
+            return empty;
         }
 
-        Dictionary<string, bool> settings;
         try
         {
-            settings = File.ReadLines(path)
+            return File.ReadLines(path)
                 .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'))
                 .Select(line => line.Split('|', 2, StringSplitOptions.TrimEntries))
                 .Where(parts => parts.Length == 2 && bool.TryParse(parts[1], out _))
@@ -37,27 +67,94 @@ public partial class MenuView : UserControl
         }
         catch
         {
-            return;
+            return empty;
         }
+    }
+
+    // Applies the main-menu.txt visibility and the implementation-status filter and markers.
+    // Without a settings service (design time) no filtering or marking is done.
+    private void ApplyMenuState()
+    {
         var menu = this.FindControl<Menu>("MainMenu");
         if (menu is null)
         {
             return;
         }
 
-        ApplyVisibility(menu.Items.OfType<MenuItem>(), settings);
+        MenuImplementationFilter? filter = _appearanceSettingsService?.GetAppearanceSettings()?.MenuImplementationFilter;
+        UpdateItems(menu.Items.Cast<object>().ToArray(), filter);
     }
 
-    private static void ApplyVisibility(IEnumerable<MenuItem> items, IReadOnlyDictionary<string, bool> settings)
+    private bool UpdateItems(IReadOnlyList<object> entries, MenuImplementationFilter? filter)
     {
-        foreach (var item in items)
+        var anyVisible = false;
+        Separator candidateSeparator = null;
+        var lastWasItem = false;
+
+        foreach (var entry in entries)
         {
-            if (item.CommandParameter is string commandId && settings.TryGetValue(commandId, out var visible))
+            if (entry is Separator separator)
             {
-                item.IsVisible = visible;
+                separator.IsVisible = false;
+                if (lastWasItem)
+                {
+                    candidateSeparator = separator;
+                    lastWasItem = false;
+                }
+                continue;
             }
 
-            ApplyVisibility(item.Items.OfType<MenuItem>(), settings);
+            if (entry is not MenuItem item)
+            {
+                continue;
+            }
+
+            var visible = item.Items.Count > 0
+                ? UpdateItems(item.Items.Cast<object>().ToArray(), filter)
+                : UpdateLeaf(item, filter);
+            item.IsVisible = visible;
+            if (!visible)
+            {
+                continue;
+            }
+
+            if (candidateSeparator is not null)
+            {
+                candidateSeparator.IsVisible = true;
+                candidateSeparator = null;
+            }
+            lastWasItem = true;
+            anyVisible = true;
         }
+
+        return anyVisible;
+    }
+
+    private bool UpdateLeaf(MenuItem item, MenuImplementationFilter? filter)
+    {
+        var commandId = item.CommandParameter as string;
+        var configured = commandId is null || !_configuredVisibility.TryGetValue(commandId, out var value) || value;
+
+        if (!_originalHeaders.TryGetValue(item, out var originalHeader))
+        {
+            originalHeader = item.Header;
+            _originalHeaders[item] = originalHeader;
+        }
+
+        if (filter is null)
+        {
+            return configured;
+        }
+
+        var status = MenuImplementationCatalog.GetStatus(commandId);
+        if (originalHeader is string text)
+        {
+            item.Header = MenuImplementationCatalog.GetPrefix(status) + text;
+        }
+
+        // Settings stays reachable so the filter can always be changed again.
+        var allowed = commandId == MenuCommandIds.Settings ||
+                      MenuImplementationCatalog.IsVisible(status, filter.Value);
+        return configured && allowed;
     }
 }

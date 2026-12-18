@@ -931,6 +931,30 @@ namespace RikerCommander.Properties {
             }
         }
 
+        public static string MenuImplementationFilterLabel {
+            get {
+                return ResourceManager.GetString("MenuImplementationFilterLabel", resourceCulture);
+            }
+        }
+
+        public static string MenuImplementationFilterFull {
+            get {
+                return ResourceManager.GetString("MenuImplementationFilterFull", resourceCulture);
+            }
+        }
+
+        public static string MenuImplementationFilterPartial {
+            get {
+                return ResourceManager.GetString("MenuImplementationFilterPartial", resourceCulture);
+            }
+        }
+
+        public static string MenuImplementationFilterAll {
+            get {
+                return ResourceManager.GetString("MenuImplementationFilterAll", resourceCulture);
+            }
+        }
+
         public static string MultiRename {
             get {
                 return ResourceManager.GetString("MultiRename", resourceCulture);

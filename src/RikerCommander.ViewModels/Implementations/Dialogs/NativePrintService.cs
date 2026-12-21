@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using RikerCommander.Services.Abstractions;
 
 namespace RikerCommander.ViewModels.Implementations.Dialogs;
 
@@ -265,9 +266,64 @@ public static class NativePrintService
     }
 }
 
+public enum DirectoryPrintSortOrder
+{
+    Name,
+    Extension,
+    Size,
+    Modified,
+    Created,
+    Accessed,
+    Attributes,
+    NameLength
+}
+
+public enum DirectoryPrintDateFormat
+{
+    IsoLocal,
+    LocalShort,
+    DateOnly,
+    UtcIso
+}
+
+public enum DirectoryPrintOutputFormat
+{
+    TabDelimited,
+    Csv,
+    SemicolonDelimited
+}
+
+public sealed record DirectoryPrintOptions(
+    bool IncludeFiles = true,
+    bool IncludeDirectories = true,
+    bool IncludeHidden = true,
+    bool IncludeModified = true,
+    bool IncludeSize = true,
+    DirectoryPrintSortOrder SortOrder = DirectoryPrintSortOrder.Name,
+    bool SortDescending = false,
+    bool DirectoriesFirst = true,
+    bool ShowFullPaths = false,
+    bool IncludeAttributes = false,
+    string NameMask = "*.*",
+    bool SeparateExtension = false,
+    bool IncludeCreated = false,
+    bool IncludeAccessed = false,
+    bool HumanReadableSizes = false,
+    DirectoryPrintDateFormat DateFormat = DirectoryPrintDateFormat.IsoLocal,
+    bool IncludeSystem = true,
+    int MaximumEntries = 100000,
+    bool CaseSensitiveSort = false,
+    int MaximumDepth = 100,
+    bool IncludeDirectoryHeadings = false,
+    bool IncludeSummary = false,
+    long MinimumFileSize = 0,
+    long? MaximumFileSize = null,
+    DirectoryPrintOutputFormat OutputFormat = DirectoryPrintOutputFormat.TabDelimited);
+
 public static class DirectoryPrintDocument
 {
-    public static string Build(string rootDirectory, bool recursive, int maximumEntries = 100000)
+    public static string Build(
+        string rootDirectory, bool recursive, int maximumEntries = 100000, DirectoryPrintOptions options = null)
     {
         if (string.IsNullOrWhiteSpace(rootDirectory) || !Directory.Exists(rootDirectory))
         {
@@ -278,70 +334,321 @@ public static class DirectoryPrintDocument
             throw new ArgumentOutOfRangeException(nameof(maximumEntries));
         }
 
+        options ??= new DirectoryPrintOptions();
+        if (options.MaximumEntries < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options.MaximumEntries));
+        }
+        if (options.MaximumDepth < 0 || options.MinimumFileSize < 0 ||
+            options.MaximumFileSize is < 0 || options.MaximumFileSize < options.MinimumFileSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Depth and size filter bounds must be non-negative and ordered.");
+        }
+        if (!Enum.IsDefined(options.SortOrder) || !Enum.IsDefined(options.DateFormat) ||
+            !Enum.IsDefined(options.OutputFormat))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Print options contain an unsupported format or sort order.");
+        }
+        maximumEntries = Math.Min(maximumEntries, options.MaximumEntries);
+        var nameFilter = new FileNameFilter(options.NameMask);
         var root = Path.GetFullPath(rootDirectory);
+        var columns = new List<string>();
+        if (options.IncludeModified) columns.Add("Modified");
+        if (options.IncludeCreated) columns.Add("Created");
+        if (options.IncludeAccessed) columns.Add("Accessed");
+        if (options.IncludeSize) columns.Add("Size");
+        if (options.IncludeAttributes) columns.Add("Attributes");
+        columns.Add("Name");
+        if (options.SeparateExtension) columns.Add("Extension");
         var report = new StringBuilder()
             .AppendLine($"Directory listing: {root}")
             .AppendLine($"Generated: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}")
             .AppendLine($"Mode: {(recursive ? "including subdirectories" : "current directory")}")
             .AppendLine()
-            .AppendLine("Modified\tSize\tName");
-        var pending = new Queue<string>();
-        pending.Enqueue(root);
-        var entriesWritten = 0;
+            .AppendLine(JoinFields(columns, options.OutputFormat));
+        var pending = new Queue<(string Path, int Depth)>();
+        pending.Enqueue((root, 0));
+        var entriesProcessed = 0;
+        var filesListed = 0;
+        var directoriesListed = 0;
+        long totalFileBytes = 0;
+        var depthLimitReached = false;
+        var safetyLimitReached = false;
 
-        while (pending.Count > 0 && entriesWritten < maximumEntries)
+        while (pending.Count > 0 && !safetyLimitReached)
         {
-            var directory = pending.Dequeue();
+            var (directory, depth) = pending.Dequeue();
+            if (options.IncludeDirectoryHeadings && depth > 0)
+            {
+                report.AppendLine().AppendLine($"[{Path.GetRelativePath(root, directory)}]");
+            }
             string[] entries;
             try
             {
-                entries = Directory.EnumerateFileSystemEntries(directory)
-                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
+                entries = SortEntries(Directory.EnumerateFileSystemEntries(directory), options);
             }
             catch (Exception exception)
             {
-                report.AppendLine($"ERROR\t\t{Path.GetRelativePath(root, directory)}: {exception.Message}");
+                report.AppendLine(FormatError(Path.GetRelativePath(root, directory), exception.Message, options));
                 continue;
             }
 
             foreach (var path in entries)
             {
-                if (entriesWritten++ >= maximumEntries)
+                if (entriesProcessed >= maximumEntries)
                 {
+                    safetyLimitReached = true;
                     break;
                 }
+                entriesProcessed++;
 
-                var relativePath = Path.GetRelativePath(root, path);
+                var relativePath = options.ShowFullPaths ? Path.GetFullPath(path) : Path.GetRelativePath(root, path);
                 try
                 {
                     var attributes = File.GetAttributes(path);
-                    if ((attributes & FileAttributes.Directory) != 0)
+                    var isDirectory = (attributes & FileAttributes.Directory) != 0;
+                    var isHidden = (attributes & FileAttributes.Hidden) != 0 ||
+                                   Path.GetFileName(path).StartsWith(".", StringComparison.Ordinal);
+                    var isSystem = (attributes & FileAttributes.System) != 0;
+                    if (!options.IncludeHidden && isHidden || !options.IncludeSystem && isSystem)
+                    {
+                        continue;
+                    }
+
+                    var matchesMask = nameFilter.IsMatch(Path.GetFileName(path));
+                    if (isDirectory)
                     {
                         var info = new DirectoryInfo(path);
-                        report.AppendLine($"{info.LastWriteTime:yyyy-MM-dd HH:mm:ss}\t<DIR>\t{relativePath}");
+                        if (options.IncludeDirectories && matchesMask)
+                        {
+                            report.AppendLine(FormatEntry(
+                                info.LastWriteTime, "<DIR>", relativePath, options, attributes, isDirectory: true,
+                                created: info.CreationTime, accessed: info.LastAccessTime));
+                            directoriesListed++;
+                        }
                         if (recursive && (attributes & FileAttributes.ReparsePoint) == 0)
                         {
-                            pending.Enqueue(path);
+                            if (depth < options.MaximumDepth)
+                            {
+                                pending.Enqueue((path, depth + 1));
+                            }
+                            else
+                            {
+                                depthLimitReached = true;
+                            }
                         }
                     }
-                    else
+                    else if (options.IncludeFiles && matchesMask)
                     {
                         var info = new FileInfo(path);
-                        report.AppendLine($"{info.LastWriteTime:yyyy-MM-dd HH:mm:ss}\t{info.Length}\t{relativePath}");
+                        if (info.Length < options.MinimumFileSize ||
+                            options.MaximumFileSize.HasValue && info.Length > options.MaximumFileSize.Value)
+                        {
+                            continue;
+                        }
+
+                        report.AppendLine(FormatEntry(
+                            info.LastWriteTime, FormatSize(info.Length, options.HumanReadableSizes), relativePath, options, attributes,
+                            created: info.CreationTime, accessed: info.LastAccessTime));
+                        filesListed++;
+                        totalFileBytes += info.Length;
                     }
                 }
                 catch (Exception exception)
                 {
-                    report.AppendLine($"ERROR\t\t{relativePath}: {exception.Message}");
+                    report.AppendLine(FormatError(relativePath, exception.Message, options));
                 }
             }
         }
 
-        if (entriesWritten >= maximumEntries)
+        if (safetyLimitReached)
         {
             report.AppendLine($"\nListing stopped at the safety limit of {maximumEntries:N0} entries.");
         }
+        if (depthLimitReached)
+        {
+            report.AppendLine($"\nListing stopped at the maximum depth of {options.MaximumDepth}.");
+        }
+        if (options.IncludeSummary)
+        {
+            report.AppendLine().AppendLine("Summary")
+                .AppendLine($"Files: {filesListed:N0}")
+                .AppendLine($"Directories: {directoriesListed:N0}")
+                .AppendLine($"File bytes: {totalFileBytes:N0}");
+        }
         return report.ToString();
+    }
+
+    public static StringComparer GetNameComparer(bool caseSensitive) =>
+        caseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    private static string[] SortEntries(IEnumerable<string> paths, DirectoryPrintOptions options)
+    {
+        var entries = paths.ToArray();
+        var nameComparer = GetNameComparer(options.CaseSensitiveSort);
+        IOrderedEnumerable<string> sorted = entries.OrderBy(path =>
+            options.DirectoriesFirst && IsDirectory(path) ? 0 : 1);
+        var descending = options.SortDescending;
+        sorted = options.SortOrder switch
+        {
+            DirectoryPrintSortOrder.Extension => descending
+                ? sorted.ThenByDescending(Path.GetExtension, nameComparer)
+                : sorted.ThenBy(Path.GetExtension, nameComparer),
+            DirectoryPrintSortOrder.Size => descending
+                ? sorted.ThenByDescending(GetEntrySize)
+                : sorted.ThenBy(GetEntrySize),
+            DirectoryPrintSortOrder.Modified => descending
+                ? sorted.ThenByDescending(GetEntryModified)
+                : sorted.ThenBy(GetEntryModified),
+            DirectoryPrintSortOrder.Created => descending
+                ? sorted.ThenByDescending(GetEntryCreated)
+                : sorted.ThenBy(GetEntryCreated),
+            DirectoryPrintSortOrder.Accessed => descending
+                ? sorted.ThenByDescending(GetEntryAccessed)
+                : sorted.ThenBy(GetEntryAccessed),
+            DirectoryPrintSortOrder.Attributes => descending
+                ? sorted.ThenByDescending(GetAttributeSortKey, nameComparer)
+                : sorted.ThenBy(GetAttributeSortKey, nameComparer),
+            DirectoryPrintSortOrder.NameLength => descending
+                ? sorted.ThenByDescending(path => Path.GetFileName(path).Length)
+                : sorted.ThenBy(path => Path.GetFileName(path).Length),
+            _ => descending
+                ? sorted.ThenByDescending(Path.GetFileName, nameComparer)
+                : sorted.ThenBy(Path.GetFileName, nameComparer)
+        };
+        return sorted.ThenBy(Path.GetFileName, nameComparer)
+            .ThenBy(Path.GetFileName, StringComparer.Ordinal).ToArray();
+    }
+
+    private static bool IsDirectory(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.Directory) != 0; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private static long GetEntrySize(string path)
+    {
+        try { return File.Exists(path) ? new FileInfo(path).Length : -1; }
+        catch (IOException) { return -1; }
+        catch (UnauthorizedAccessException) { return -1; }
+    }
+
+    private static DateTime GetEntryModified(string path)
+    {
+        try { return File.GetLastWriteTimeUtc(path); }
+        catch (IOException) { return DateTime.MinValue; }
+        catch (UnauthorizedAccessException) { return DateTime.MinValue; }
+    }
+
+    private static DateTime GetEntryCreated(string path)
+    {
+        try { return File.GetCreationTimeUtc(path); }
+        catch (IOException) { return DateTime.MinValue; }
+        catch (UnauthorizedAccessException) { return DateTime.MinValue; }
+    }
+
+    private static DateTime GetEntryAccessed(string path)
+    {
+        try { return File.GetLastAccessTimeUtc(path); }
+        catch (IOException) { return DateTime.MinValue; }
+        catch (UnauthorizedAccessException) { return DateTime.MinValue; }
+    }
+
+    private static string GetAttributeSortKey(string path)
+    {
+        try { return FormatAttributes(File.GetAttributes(path)); }
+        catch (IOException) { return string.Empty; }
+        catch (UnauthorizedAccessException) { return string.Empty; }
+    }
+
+    private static string FormatEntry(DateTime modified, string size, string name,
+        DirectoryPrintOptions options, FileAttributes attributes, bool isDirectory = false,
+        DateTime created = default, DateTime accessed = default)
+    {
+        var values = new List<string>();
+        if (options.IncludeModified) values.Add(FormatDate(modified, options.DateFormat));
+        if (options.IncludeCreated) values.Add(FormatDate(created, options.DateFormat));
+        if (options.IncludeAccessed) values.Add(FormatDate(accessed, options.DateFormat));
+        if (options.IncludeSize) values.Add(size);
+        if (options.IncludeAttributes) values.Add(FormatAttributes(attributes));
+        if (options.SeparateExtension && !isDirectory)
+        {
+            var directory = Path.GetDirectoryName(name);
+            var fileName = Path.GetFileName(name);
+            values.Add(Path.Combine(directory ?? string.Empty, Path.GetFileNameWithoutExtension(fileName)));
+            values.Add(Path.GetExtension(fileName).TrimStart('.'));
+        }
+        else
+        {
+            values.Add(name);
+            if (options.SeparateExtension) values.Add(string.Empty);
+        }
+        return JoinFields(values, options.OutputFormat);
+    }
+
+    private static string FormatDate(DateTime value, DirectoryPrintDateFormat format) => format switch
+    {
+        DirectoryPrintDateFormat.LocalShort => value.ToString("g"),
+        DirectoryPrintDateFormat.DateOnly => value.ToString("d"),
+        DirectoryPrintDateFormat.UtcIso => value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
+        _ => value.ToString("yyyy-MM-dd HH:mm:ss")
+    };
+
+    public static string EscapeCsvField(string value, char delimiter = ',')
+    {
+        value ??= string.Empty;
+        return value.IndexOfAny(new[] {delimiter, '"', '\r', '\n'}) >= 0
+            ? "\"" + value.Replace("\"", "\"\"") + "\""
+            : value;
+    }
+
+    private static string JoinFields(IEnumerable<string> fields, DirectoryPrintOutputFormat format)
+    {
+        var delimiter = format switch
+        {
+            DirectoryPrintOutputFormat.Csv => ',',
+            DirectoryPrintOutputFormat.SemicolonDelimited => ';',
+            _ => '\t'
+        };
+        return string.Join(delimiter, fields.Select(field => EscapeCsvField(field, delimiter)));
+    }
+
+    private static string FormatSize(long size, bool humanReadable)
+    {
+        if (!humanReadable) return size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var value = (double)size;
+        var units = new[] {"B", "KiB", "MiB", "GiB", "TiB"};
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return unit == 0 ? $"{size} B" : $"{value:0.##} {units[unit]}";
+    }
+
+    private static string FormatAttributes(FileAttributes attributes)
+    {
+        var values = new StringBuilder(4);
+        values.Append((attributes & FileAttributes.ReadOnly) != 0 ? 'R' : '-');
+        values.Append((attributes & FileAttributes.Hidden) != 0 ? 'H' : '-');
+        values.Append((attributes & FileAttributes.System) != 0 ? 'S' : '-');
+        values.Append((attributes & FileAttributes.Archive) != 0 ? 'A' : '-');
+        return values.ToString();
+    }
+
+    private static string FormatError(string path, string message, DirectoryPrintOptions options)
+    {
+        var values = new List<string>();
+        if (options.IncludeModified) values.Add(string.Empty);
+        if (options.IncludeCreated) values.Add(string.Empty);
+        if (options.IncludeAccessed) values.Add(string.Empty);
+        if (options.IncludeSize) values.Add("ERROR");
+        if (options.IncludeAttributes) values.Add(string.Empty);
+        values.Add($"{path}: {message}");
+        if (options.SeparateExtension) values.Add(string.Empty);
+        return JoinFields(values, options.OutputFormat);
     }
 }

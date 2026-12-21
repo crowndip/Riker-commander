@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows.Input;
+using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Models.Archive;
 using RikerCommander.ViewModels.Implementations.Dialogs.Archives;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
@@ -99,14 +99,10 @@ public sealed class ExtractArchiveDialogViewModel :
 
     private void SetMatching(bool selected)
     {
-        Regex[] patterns;
+        FileNameFilter filter;
         try
         {
-            patterns = (Mask ?? string.Empty)
-                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .DefaultIfEmpty("*")
-                .Select(ToWildcardRegex)
-                .ToArray();
+            filter = new FileNameFilter(Mask);
         }
         catch (ArgumentException exception)
         {
@@ -114,18 +110,13 @@ public sealed class ExtractArchiveDialogViewModel :
             return;
         }
 
-        foreach (var entry in Entries.Where(entry => patterns.Any(pattern => pattern.IsMatch(entry.Key))))
+        foreach (var entry in Entries.Where(entry => filter.IsMatch(entry.Key)))
         {
             entry.IsSelected = selected;
         }
 
         UpdateStatus();
     }
-
-    private static Regex ToWildcardRegex(string mask) =>
-        new($"^{Regex.Escape(mask).Replace("\\*", ".*").Replace("\\?", ".")}$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(1));
 
     private void OnEntryPropertyChanged(object sender, PropertyChangedEventArgs eventArgs)
     {

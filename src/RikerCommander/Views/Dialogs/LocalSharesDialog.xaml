@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        x:Class="RikerCommander.Views.Dialogs.LocalSharesDialog"
+        Width="920" Height="620" MinWidth="720" MinHeight="500"
+        Title="Local Shares">
+    <Grid Margin="14" RowDefinitions="Auto,*,Auto,Auto,Auto">
+        <StackPanel>
+            <TextBlock Text="Manage local Windows shares" FontWeight="Bold" />
+            <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"
+                       Text="Choose a directory, share name, and explicit share permission, or update access for an existing ordinary share. Effective access is also limited by the directory's NTFS permissions. Built-in administrative shares ending in $ cannot be changed or removed here." />
+        </StackPanel>
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Shares}" SelectedItem="{Binding SelectedShare}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All"
+                  IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="180" Header="Share" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="3*" Header="Directory" Binding="{Binding Path}" />
+                <DataGridTextColumn Width="2*" Header="Comment" Binding="{Binding Comment}" />
+                <DataGridCheckBoxColumn Width="100" Header="Removable" Binding="{Binding CanRemove}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <Grid Grid.Row="2" Margin="0,10,0,0" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Share name" />
+            <TextBox Grid.Column="1" Text="{Binding ShareName}" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="14,0,8,0" Text="Directory" />
+            <TextBox Grid.Column="3" MinWidth="250" Text="{Binding DirectoryPath}" />
+            <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="0,8,8,0" Text="Grant to (; separated)" />
+            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding Principal}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Margin="14,8,8,0" Text="Access" />
+            <ComboBox Grid.Row="1" Grid.Column="3" Margin="0,8,0,0" ItemsSource="{Binding Permissions}"
+                      SelectedItem="{Binding Permission}" />
+        </Grid>
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Content="Browse…" Command="{Binding BrowseDirectoryCommand}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="Create share" Command="{Binding CreateShareCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Apply access" Command="{Binding UpdateSharePermissionCommand}"
+                    IsEnabled="{Binding SelectedShare.CanRemove}" />
+            <CheckBox Grid.Column="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                      Content="I understand this immediately stops sharing the selected directory"
+                      IsChecked="{Binding IsRemovalConfirmed}" />
+            <ProgressBar Grid.Column="5" Width="80" Height="4" VerticalAlignment="Center" HorizontalAlignment="Right"
+                         IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+            <Button Grid.Column="6" Margin="8,0,0,0" Content="Remove selected" Command="{Binding RemoveShareCommand}"
+                    IsEnabled="{Binding SelectedShare.CanRemove}" />
+        </Grid>
+        <Grid Grid.Row="4" Margin="0,10,0,0" ColumnDefinitions="*,Auto">
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusMessage}" />
+            <Button Grid.Column="1" Margin="8,0,0,0" Classes="dialogButton" Content="{x:Static p:Resources.Close}"
+                    IsDefault="True" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

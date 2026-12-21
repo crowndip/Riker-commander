@@ -13,7 +13,10 @@ using ReactiveUI.Reactive;
 using RikerCommander.Avalonia.Interfaces;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Operations;
+using RikerCommander.Services.Abstractions.Models.Enums;
+using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels.Tabs;
 using RikerCommander.ViewModels.Implementations.Dialogs;
+using RikerCommander.ViewModels.Implementations.Dialogs.Models;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs.Results;
 using RikerCommander.ViewModels.Implementations.MainWindow;
@@ -43,6 +46,100 @@ public class MenuCompatibilityProgressTests
         _source.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(new List<IFileSystemNodeViewModel>());
         _mediator.SetupGet(value => value.ActiveFilesPanelViewModel).Returns(_source.Object);
         _mediator.SetupGet(value => value.InactiveFilesPanelViewModel).Returns(_target.Object);
+    }
+
+    [Fact]
+    public async Task SwapPanelsAlsoSwapsViewModeAndSortOrder()
+    {
+        _source.SetupProperty(panel => panel.CurrentDirectory, "a");
+        _target.SetupProperty(panel => panel.CurrentDirectory, "b");
+        _source.SetupGet(panel => panel.ViewMode).Returns(PanelViewMode.Brief);
+        _target.SetupGet(panel => panel.ViewMode).Returns(PanelViewMode.Full);
+        var activeSorting = new Mock<IFileSystemNodesSortingViewModel>();
+        activeSorting.SetupProperty(value => value.SortingColumn, SortingMode.Name);
+        activeSorting.SetupGet(value => value.IsSortingByAscendingEnabled).Returns(true);
+        var inactiveSorting = new Mock<IFileSystemNodesSortingViewModel>();
+        inactiveSorting.SetupProperty(value => value.SortingColumn, SortingMode.Size);
+        inactiveSorting.SetupGet(value => value.IsSortingByAscendingEnabled).Returns(true);
+        var activeTab = new Mock<ITabViewModel>();
+        activeTab.SetupGet(tab => tab.SortingViewModel).Returns(activeSorting.Object);
+        var inactiveTab = new Mock<ITabViewModel>();
+        inactiveTab.SetupGet(tab => tab.SortingViewModel).Returns(inactiveSorting.Object);
+        var activeTabs = new Mock<ITabsListViewModel>();
+        activeTabs.SetupGet(tabs => tabs.SelectedTab).Returns(activeTab.Object);
+        var inactiveTabs = new Mock<ITabsListViewModel>();
+        inactiveTabs.SetupGet(tabs => tabs.SelectedTab).Returns(inactiveTab.Object);
+        _source.SetupGet(panel => panel.TabsListViewModel).Returns(activeTabs.Object);
+        _target.SetupGet(panel => panel.TabsListViewModel).Returns(inactiveTabs.Object);
+
+        await ExecuteAsync(MenuCommandIds.SwapPanels);
+
+        Assert.Equal("b", _source.Object.CurrentDirectory);
+        Assert.Equal("a", _target.Object.CurrentDirectory);
+        _source.Verify(panel => panel.SetViewMode(PanelViewMode.Full, null), Times.Once);
+        _target.Verify(panel => panel.SetViewMode(PanelViewMode.Brief, null), Times.Once);
+        Assert.Equal(SortingMode.Size, activeSorting.Object.SortingColumn);
+        Assert.Equal(SortingMode.Name, inactiveSorting.Object.SortingColumn);
+    }
+
+    [Fact]
+    public void ApplicationSettingsPathIsResolvedFromTheRuntimeBaseDirectory()
+    {
+        var path = MenuViewModel.GetApplicationSettingsFilePath(AppContext.BaseDirectory);
+
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), path);
+    }
+
+    [Fact]
+    public void SettingsFilePathTargetsTheApplicationConfigurationActuallyLoadedAtStartup()
+    {
+        Assert.Equal(Path.Combine("app", "appsettings.json"),
+            MenuViewModel.GetApplicationSettingsFilePath("app"));
+    }
+
+    [Fact]
+    public async Task MapNetworkDriveOpensIntegratedConnectionManager()
+    {
+        _dialogs.Setup(service => service.ShowDialogAsync(nameof(NetworkConnectionsDialogViewModel)))
+            .Returns(Task.CompletedTask);
+
+        await ExecuteAsync(MenuCommandIds.MapNetworkDrive);
+
+        _dialogs.Verify(service => service.ShowDialogAsync(nameof(NetworkConnectionsDialogViewModel)), Times.Once);
+    }
+
+    [Fact]
+    public async Task DisconnectNetworkDriveOpensFocusedDisconnectView()
+    {
+        _dialogs.Setup(service => service.ShowDialogAsync<NetworkConnectionsNavigationParameter>(
+                nameof(NetworkConnectionsDialogViewModel), It.Is<NetworkConnectionsNavigationParameter>(parameter =>
+                    parameter.DisconnectOnly)))
+            .Returns(Task.CompletedTask);
+
+        await ExecuteAsync(MenuCommandIds.UnmapNetworkDrive);
+
+        _dialogs.Verify(service => service.ShowDialogAsync<NetworkConnectionsNavigationParameter>(
+            nameof(NetworkConnectionsDialogViewModel), It.Is<NetworkConnectionsNavigationParameter>(parameter =>
+                parameter.DisconnectOnly)), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(MenuCommandIds.ShareDirectory)]
+    [InlineData(MenuCommandIds.UnshareDirectory)]
+    public async Task ShareMenuCommandsOpenIntegratedManagerWithActiveDirectory(string commandId)
+    {
+        const string currentDirectory = @"C:\work\shared";
+        _source.SetupGet(panel => panel.CurrentDirectory).Returns(currentDirectory);
+        _dialogs.Setup(service => service.ShowDialogAsync<LocalSharesNavigationParameter>(
+                nameof(LocalSharesDialogViewModel), It.Is<LocalSharesNavigationParameter>(parameter =>
+                    parameter.CurrentDirectory == currentDirectory)))
+            .Returns(Task.CompletedTask);
+
+        await ExecuteAsync(commandId);
+
+        _dialogs.Verify(service => service.ShowDialogAsync<LocalSharesNavigationParameter>(
+            nameof(LocalSharesDialogViewModel), It.Is<LocalSharesNavigationParameter>(parameter =>
+                parameter.CurrentDirectory == currentDirectory)), Times.Once);
     }
 
     [Fact]
@@ -351,6 +448,111 @@ public class MenuCompatibilityProgressTests
         _opening.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task CombineFilesAcceptsAnyNumberedPartAsSelection()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-any-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            await File.WriteAllTextAsync(prefix + ".001", "a");
+            await File.WriteAllTextAsync(prefix + ".002", "b");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".002")});
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.Equal("ab", await File.ReadAllTextAsync(prefix));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task EncodeFileEncodesEverySelectedFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-encode-");
+        try
+        {
+            var one = Path.Combine(directory.FullName, "one.bin");
+            var two = Path.Combine(directory.FullName, "two.bin");
+            await File.WriteAllBytesAsync(one, new byte[] {1, 2, 3});
+            await File.WriteAllBytesAsync(two, new byte[] {4, 5, 6});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(one), FileNode(two)});
+            Prompt("UUE");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.EncodeFile);
+
+            Assert.True(File.Exists(one + ".uue"));
+            Assert.True(File.Exists(two + ".uue"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task DecodeFileJoinsMultipleSelectedUuePartsInSelectionOrder()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-decode-");
+        try
+        {
+            var payload = Enumerable.Range(0, 200).Select(value => (byte) value).ToArray();
+            var lines = LegacyTransferEncoding.EncodeUu(payload, "data.bin")
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries).ToArray();
+            var half = lines.Length / 2;
+            var first = Path.Combine(directory.FullName, "part1.txt");
+            var second = Path.Combine(directory.FullName, "part2.txt");
+            await File.WriteAllTextAsync(first, string.Join("\n", lines.Take(half)) + "\n");
+            await File.WriteAllTextAsync(second, string.Join("\n", lines.Skip(half)) + "\n");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(first), FileNode(second)});
+            Prompt("UUE");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.DecodeFile);
+
+            Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(directory.FullName, "data.bin")));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void KeyboardShortcutHelpMatchesTheF1AndTabKeyBindings()
+    {
+        var shortcuts = new KeyboardShortcutsDialogViewModel().Shortcuts;
+
+        Assert.Contains(new KeyboardShortcutItem("F1", "Open Help and project documentation"), shortcuts);
+        Assert.Contains(new KeyboardShortcutItem("Ctrl+D1-D9 / Ctrl+NumPad1-9", "Switch to tab 1-9"), shortcuts);
+        Assert.Contains(new KeyboardShortcutItem("Ctrl+D0 / Ctrl+NumPad0", "Switch to the last tab"), shortcuts);
+    }
+
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(1, 0, false)]
+    [InlineData(0, 2, true)]
+    [InlineData(2, 2, true)]
+    [InlineData(-2, 2, true)]
+    [InlineData(3, 2, false)]
+    [InlineData(3, 5, true)]
+    [InlineData(3, 1, false)]
+    public void TimestampComparisonUsesSelectedTolerance(int offsetSeconds, int toleranceSeconds, bool expected)
+    {
+        var baseline = new DateTime(2024, 1, 1, 12, 0, 0);
+
+        Assert.Equal(expected, MenuViewModel.TimestampsMatch(
+            baseline, baseline.AddSeconds(offsetSeconds), TimeSpan.FromSeconds(toleranceSeconds)));
+    }
+
     [Theory]
     [InlineData(MenuCommandIds.SelectGroup, false)]
     [InlineData(MenuCommandIds.SelectGroupWithDirectories, true)]
@@ -412,10 +614,13 @@ public class MenuCompatibilityProgressTests
             file.SetupProperty(node => node.Comment, "old note");
             _source.SetupGet(panel => panel.SelectedFileSystemNodes)
                 .Returns(new List<IFileSystemNodeViewModel> {file.Object});
-            _dialogs.Setup(service => service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
-                    nameof(TextInputDialogViewModel), It.Is<TextInputNavigationParameter>(parameter =>
-                        parameter.InitialValue == "old note" && parameter.AllowEmpty)))
-                .ReturnsAsync(new TextInputDialogResult("new note"));
+            _dialogs.Setup(service => service.ShowDialogAsync<DirectoryCommentsDialogResult, DirectoryCommentsNavigationParameter>(
+                    nameof(DirectoryCommentsDialogViewModel), It.Is<DirectoryCommentsNavigationParameter>(parameter =>
+                        parameter.Entries.Count == 1 && parameter.Entries[0].Comment == "old note")))
+                .ReturnsAsync(new DirectoryCommentsDialogResult(new[]
+                {
+                    new DirectoryCommentEntry(filePath, "selected file.txt", "new note")
+                }));
 
             await ExecuteAsync(MenuCommandIds.EditComments);
 
@@ -423,6 +628,87 @@ public class MenuCompatibilityProgressTests
             Assert.Contains("\"selected file.txt\" new note", await File.ReadAllTextAsync(descriptionPath));
             Assert.DoesNotContain("old note", await File.ReadAllTextAsync(descriptionPath));
             Assert.Equal("new note", file.Object.Comment);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task EditCommentsUpdatesMultipleSelectedEntriesInOneEditor()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-comments-");
+        try
+        {
+            var firstPath = Path.Combine(root.FullName, "first.txt");
+            var secondPath = Path.Combine(root.FullName, "second.txt");
+            var descriptionPath = Path.Combine(root.FullName, "descript.ion");
+            await File.WriteAllTextAsync(firstPath, "first file");
+            await File.WriteAllTextAsync(secondPath, "second file");
+            await File.WriteAllTextAsync(descriptionPath, "keep.txt preserve this\nfirst.txt old first\nsecond.txt old second\n");
+            var first = new Mock<IFileViewModel>();
+            first.SetupGet(node => node.FullPath).Returns(firstPath);
+            first.SetupGet(node => node.FullName).Returns("first.txt");
+            first.SetupProperty(node => node.Comment, "old first");
+            var second = new Mock<IFileViewModel>();
+            second.SetupGet(node => node.FullPath).Returns(secondPath);
+            second.SetupGet(node => node.FullName).Returns("second.txt");
+            second.SetupProperty(node => node.Comment, "old second");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {first.Object, second.Object});
+            _dialogs.Setup(service => service.ShowDialogAsync<DirectoryCommentsDialogResult, DirectoryCommentsNavigationParameter>(
+                    nameof(DirectoryCommentsDialogViewModel), It.Is<DirectoryCommentsNavigationParameter>(parameter =>
+                        parameter.Entries.Count == 2 && parameter.Entries[0].Comment == "old first" &&
+                        parameter.Entries[1].Comment == "old second")))
+                .ReturnsAsync(new DirectoryCommentsDialogResult(new[]
+                {
+                    new DirectoryCommentEntry(firstPath, "first.txt", "new first"),
+                    new DirectoryCommentEntry(secondPath, "second.txt", "new second")
+                }));
+
+            await ExecuteAsync(MenuCommandIds.EditComments);
+
+            var saved = await File.ReadAllTextAsync(descriptionPath);
+            Assert.Contains("keep.txt preserve this", saved);
+            Assert.Contains("first.txt new first", saved);
+            Assert.Contains("second.txt new second", saved);
+            Assert.DoesNotContain("old first", saved);
+            Assert.DoesNotContain("old second", saved);
+            Assert.Equal("new first", first.Object.Comment);
+            Assert.Equal("new second", second.Object.Comment);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task EditCommentsCancelDoesNotWriteChanges()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-comments-");
+        try
+        {
+            var filePath = Path.Combine(root.FullName, "selected.txt");
+            var descriptionPath = Path.Combine(root.FullName, "descript.ion");
+            const string original = "selected.txt keep this\n";
+            await File.WriteAllTextAsync(filePath, "file content");
+            await File.WriteAllTextAsync(descriptionPath, original);
+            var file = new Mock<IFileViewModel>();
+            file.SetupGet(node => node.FullPath).Returns(filePath);
+            file.SetupGet(node => node.FullName).Returns("selected.txt");
+            file.SetupProperty(node => node.Comment, "keep this");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {file.Object});
+            _dialogs.Setup(service => service.ShowDialogAsync<DirectoryCommentsDialogResult, DirectoryCommentsNavigationParameter>(
+                    nameof(DirectoryCommentsDialogViewModel), It.IsAny<DirectoryCommentsNavigationParameter>()))
+                .ReturnsAsync((DirectoryCommentsDialogResult)null);
+
+            await ExecuteAsync(MenuCommandIds.EditComments);
+
+            Assert.Equal(original, await File.ReadAllTextAsync(descriptionPath));
+            Assert.Equal("keep this", file.Object.Comment);
         }
         finally
         {
@@ -458,6 +744,154 @@ public class MenuCompatibilityProgressTests
         }
     }
 
+    [Theory]
+    [InlineData("a.txt", "begin-base64 644 a\nQQ==\n====", "MIME")]
+    [InlineData("a.txt", "begin 644 a\nM1234\n`\nend", "UUE")]
+    [InlineData("a.txt", "begin 644 a\nh1234\n+\nend", "XXE")]
+    [InlineData("a.txt", "(This file must be converted with BinHex 4.0)\n:abc:", "BINHEX")]
+    [InlineData("a.uue", "no markers", "UUE")]
+    [InlineData("a.dat", "QQ==", "MIME")]
+    public void TransferFormatIsDetectedFromContentBeforeExtension(string path, string text, string expected) =>
+        Assert.Equal(expected, MenuViewModel.DetectTransferFormat(path, text));
+
+    [Fact]
+    public void UserCommandPlaceholdersIncludeTargetDirectoryAndQuotedSelection()
+    {
+        var sep = Path.DirectorySeparatorChar;
+        var result = MenuViewModel.ExpandUserCommandPlaceholders("cp %L %T", "src", null, "dst",
+            new[] {"a b", "c"});
+
+        Assert.Equal($"cp \"a b\" \"c\" dst{sep}", result);
+    }
+
+    [Fact]
+    public async Task SplitFileAutoSizesPartsToTargetDriveFreeSpace()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-auto-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await File.WriteAllBytesAsync(sourcePath, new byte[] {1, 2, 3, 4, 5});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            _target.SetupGet(panel => panel.CurrentDirectory).Returns(directory.FullName);
+            Prompt("auto");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(new byte[] {1, 2, 3, 4, 5}, await File.ReadAllBytesAsync(sourcePath + ".001"));
+            Assert.False(File.Exists(sourcePath + ".002"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileAcceptsCompactKilobyteUnits()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-kilo-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await File.WriteAllBytesAsync(sourcePath, Enumerable.Range(0, 1025).Select(value => (byte) value).ToArray());
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("1 K");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(1024, new FileInfo(sourcePath + ".001").Length);
+            Assert.Equal(1, new FileInfo(sourcePath + ".002").Length);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("zip100")]
+    [InlineData("cd650")]
+    [InlineData("cd700")]
+    public async Task SplitFileAcceptsMediaSizePresets(string preset)
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-preset-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await File.WriteAllBytesAsync(sourcePath, new byte[] {1, 2, 3});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt(preset);
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(new byte[] {1, 2, 3}, await File.ReadAllBytesAsync(sourcePath + ".001"));
+            Assert.False(File.Exists(sourcePath + ".002"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileFloppyPresetUsesOnePointFortyFourMebibytes()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-floppy-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await using (var source = new FileStream(sourcePath, FileMode.CreateNew))
+            {
+                source.SetLength(1_474_561);
+            }
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("FlOpPy");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(1_474_560, new FileInfo(sourcePath + ".001").Length);
+            Assert.Equal(1, new FileInfo(sourcePath + ".002").Length);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileDoesNotOverwriteExistingCrcMetadata()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-crc-collision-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            await File.WriteAllBytesAsync(sourcePath, new byte[] {1, 2, 3});
+            await File.WriteAllTextAsync(sourcePath + ".crc", "keep me");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("2 B");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal("keep me", await File.ReadAllTextAsync(sourcePath + ".crc"));
+            Assert.False(File.Exists(sourcePath + ".001"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task SplitFileDoesNotOverwriteExistingNumberedParts()
     {
@@ -479,7 +913,7 @@ public class MenuCompatibilityProgressTests
 
             Assert.Equal("preserve existing part", await File.ReadAllTextAsync(existingPart));
             Assert.NotNull(reportPath);
-            Assert.Contains("numbered output parts already exist", await File.ReadAllTextAsync(reportPath));
+            Assert.Contains("numbered output parts or CRC metadata already exist", await File.ReadAllTextAsync(reportPath));
         }
         finally
         {
@@ -564,6 +998,124 @@ public class MenuCompatibilityProgressTests
         }
     }
 
+    [Fact]
+    public async Task SplitCrcCalculationMatchesStandardCrc32Vector()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"riker-crc-vector-{Guid.NewGuid():N}.txt");
+        try
+        {
+            await File.WriteAllTextAsync(path, "abc");
+
+            Assert.Equal(0x352441C2u, await SplitCrcInfo.ComputeCrc32Async(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SplitFileWritesCrcCompanionAndCombineVerifiesIt()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-crc-");
+        try
+        {
+            var sourcePath = Path.Combine(directory.FullName, "payload.bin");
+            var content = new byte[] {1, 2, 3, 4, 5};
+            await File.WriteAllBytesAsync(sourcePath, content);
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath)});
+            Prompt("2 B");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.True(SplitCrcInfo.TryParse(await File.ReadAllTextAsync(sourcePath + ".crc"), out var info));
+            Assert.Equal(5, info.Size);
+            Assert.Equal(await SplitCrcInfo.ComputeCrc32Async(sourcePath), info.Crc32);
+
+            File.Delete(sourcePath);
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(sourcePath + ".001")});
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+            Assert.Equal(content, await File.ReadAllBytesAsync(sourcePath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("filename=archive.bin\nsize=3\ncrc32=NOT-CRC\n", "malformed")]
+    [InlineData("filename=other.bin\nsize=3\ncrc32=352441C2\n", "does not match")]
+    [InlineData("filename=archive.bin\nsize=3\ncrc32=352441C2\nparts=2\n", "does not match")]
+    public async Task CombineFilesRejectsInvalidOrMismatchedCrcMetadata(string metadata, string expectedMessage)
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-crc-invalid-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            await File.WriteAllTextAsync(prefix + ".001", "abc");
+            await File.WriteAllTextAsync(prefix + ".crc", metadata);
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".001")});
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>())).Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.False(File.Exists(prefix));
+            Assert.Contains(expectedMessage, await File.ReadAllTextAsync(reportPath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CombineFilesRejectsOutputThatFailsCrcVerification()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-crc-bad-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            await File.WriteAllTextAsync(prefix + ".001", "abc");
+            await File.WriteAllTextAsync(prefix + ".crc", "filename=archive.bin\nsize=3\ncrc32=00000001\n");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".001")});
+            string reportPath = null;
+            _opening.Setup(service => service.Open(It.IsAny<string>()))
+                .Callback<string>(path => reportPath = path);
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.False(File.Exists(prefix));
+            Assert.Contains("failed verification", await File.ReadAllTextAsync(reportPath));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("echo %P|%N|%S|%%|%PATH%", @"C:\d", @"C:\d\a.txt", @"echo C:\d\|a.txt|C:\d\a.txt|%|%PATH%")]
+    [InlineData("run %N", "", null, "run ")]
+    public void UserCommandPlaceholdersAreExpanded(string command, string directory, string selected, string expected)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            expected = expected.Replace('\\', Path.DirectorySeparatorChar);
+            directory = directory.Replace('\\', Path.DirectorySeparatorChar);
+            selected = selected?.Replace('\\', Path.DirectorySeparatorChar);
+            command = command.Replace('\\', Path.DirectorySeparatorChar);
+            expected = expected.Replace("C:", "C:");
+        }
+
+        Assert.Equal(expected, MenuViewModel.ExpandUserCommandPlaceholders(command, directory, selected));
+    }
+
     [Theory]
     [InlineData(MenuCommandIds.CreateChecksums, false)]
     [InlineData(MenuCommandIds.VerifyChecksums, true)]
@@ -637,9 +1189,13 @@ public class MenuCompatibilityProgressTests
             file.SetupProperty(node => node.Comment, "remove this");
             _source.SetupGet(panel => panel.SelectedFileSystemNodes)
                 .Returns(new List<IFileSystemNodeViewModel> {file.Object});
-            _dialogs.Setup(service => service.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
-                    nameof(TextInputDialogViewModel), It.Is<TextInputNavigationParameter>(parameter => parameter.AllowEmpty)))
-                .ReturnsAsync(new TextInputDialogResult(string.Empty));
+            _dialogs.Setup(service => service.ShowDialogAsync<DirectoryCommentsDialogResult, DirectoryCommentsNavigationParameter>(
+                    nameof(DirectoryCommentsDialogViewModel), It.Is<DirectoryCommentsNavigationParameter>(parameter =>
+                        parameter.Entries.Count == 1 && parameter.Entries[0].Comment == "remove this")))
+                .ReturnsAsync(new DirectoryCommentsDialogResult(new[]
+                {
+                    new DirectoryCommentEntry(filePath, "selected.txt", string.Empty)
+                }));
 
             await ExecuteAsync(MenuCommandIds.EditComments);
 

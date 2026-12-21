@@ -35,6 +35,108 @@ public class MultiRenameServiceTests
         Assert.Null(preview.Error);
     }
 
+    [Theory]
+    [InlineData("[N2,2]", "ep")]
+    [InlineData("[N-3,2]", "or")]
+    [InlineData("[N2-]", "eport")]
+    [InlineData("[N-2-1]", "rt")]
+    public void BuildPreviewSupportsTotalCommanderSubstringVariants(string pattern, string expected)
+    {
+        var service = CreateService(out _, out _, out _);
+        var item = new MultiRenameItem
+        {
+            FullPath = Path.Combine(Path.GetTempPath(), "parent", "report.txt"),
+            Name = "report.txt"
+        };
+
+        var preview = Assert.Single(service.BuildPreview(new[] {item}, new MultiRenameRule
+        {
+            NamePattern = pattern,
+            ExtensionPattern = "[E]"
+        }));
+
+        Assert.Equal(expected + ".txt", preview.NewName);
+        Assert.Null(preview.Error);
+    }
+
+    [Fact]
+    public void BuildPreviewSupportsSlicedParentDirectoryPlaceholder()
+    {
+        var service = CreateService(out _, out _, out _);
+        var item = new MultiRenameItem
+        {
+            FullPath = Path.Combine(Path.GetTempPath(), "parent", "report.txt"),
+            Name = "report.txt"
+        };
+
+        var preview = Assert.Single(service.BuildPreview(new[] {item}, new MultiRenameRule
+        {
+            NamePattern = "[P2,2]_[N]",
+            ExtensionPattern = "[E]"
+        }));
+
+        Assert.Equal("ar_report.txt", preview.NewName);
+        Assert.Null(preview.Error);
+    }
+
+    [Fact]
+    public void BuildPreviewSupportsGrandparentDirectoryPlaceholder()
+    {
+        var service = CreateService(out _, out _, out _);
+        var item = new MultiRenameItem
+        {
+            FullPath = Path.Combine(Path.GetTempPath(), "grand", "parent", "report.txt"),
+            Name = "report.txt"
+        };
+
+        var preview = Assert.Single(service.BuildPreview(new[] {item}, new MultiRenameRule
+        {
+            NamePattern = "[G]_[P]_[N]",
+            ExtensionPattern = "[E]"
+        }));
+
+        Assert.Equal("grand_parent_report.txt", preview.NewName);
+    }
+
+    [Fact]
+    public void BuildPreviewSupportsInlineCaseConversionTokensForNameAndExtensionFields()
+    {
+        var service = CreateService(out _, out _, out _);
+        var item = new MultiRenameItem
+        {
+            FullPath = Path.Combine(Path.GetTempPath(), "miXeD.name"),
+            Name = "miXeD.name"
+        };
+
+        var preview = Assert.Single(service.BuildPreview(new[] {item}, new MultiRenameRule
+        {
+            NamePattern = "prefix-[L][N]",
+            ExtensionPattern = "[U][E]"
+        }));
+
+        Assert.Equal("prefix-mixed.NAME", preview.NewName);
+        Assert.Null(preview.Error);
+    }
+
+    [Fact]
+    public void BuildPreviewSupportsFirstLetterCaseToken()
+    {
+        var service = CreateService(out _, out _, out _);
+        var item = new MultiRenameItem
+        {
+            FullPath = Path.Combine(Path.GetTempPath(), "mIXeD.txt"),
+            Name = "mIXeD.txt"
+        };
+
+        var preview = Assert.Single(service.BuildPreview(new[] {item}, new MultiRenameRule
+        {
+            NamePattern = "[n][N]",
+            ExtensionPattern = "[E]"
+        }));
+
+        Assert.Equal("Mixed.txt", preview.NewName);
+    }
+
     [Fact]
     public void BuildPreviewRejectsDuplicateAndExistingDestinations()
     {

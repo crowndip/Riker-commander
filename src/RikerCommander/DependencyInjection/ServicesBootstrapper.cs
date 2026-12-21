@@ -54,6 +54,7 @@ public static class ServicesBootstrapper
 
     private static void RegisterCommonServices(IMutableDependencyResolver services, IReadonlyDependencyResolver resolver)
     {
+        services.RegisterLazySingleton<IEmailComposerService>(() => new EmailComposerService());
         services.Register<IAdvancedSearchService>(() => new RikerCommander.Services.Archives.AdvancedSearch.AdvancedSearchService(
             resolver.GetRequiredService<ISqliteDatabaseService>()));
         services.RegisterLazySingleton<IArchiveProcessorFactory>(() => new ArchiveProcessorFactory(

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -154,25 +155,108 @@ public class DirectoryComparisonTests
         VerifySelection(targetPanel, compareTimes ? new[] {targetFile.FullPath} : Array.Empty<string>());
     }
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(5, false)]
+    public async Task CompareUsesConfiguredTimestampTolerance(double toleranceSeconds, bool expectedDifferent)
+    {
+        var baseline = DateTime.UnixEpoch;
+        var sourceFile = FileAt("left\\same.txt", "same.txt", 10, baseline);
+        var targetFile = FileAt("right\\same.txt", "same.txt", 10, baseline.AddSeconds(3));
+        var sourcePanel = Panel(new[] {sourceFile});
+        var targetPanel = Panel(new[] {targetFile});
+        var menu = CreateMenu(sourcePanel, targetPanel,
+            new CompareDirectoriesDialogResult(true, false, compareFileTimes: true,
+                timestampToleranceSeconds: toleranceSeconds));
+
+        await ExecuteAsync(menu);
+
+        VerifySelection(sourcePanel, expectedDifferent ? new[] {sourceFile.FullPath} : Array.Empty<string>());
+        VerifySelection(targetPanel, expectedDifferent ? new[] {targetFile.FullPath} : Array.Empty<string>());
+    }
+
     [Fact]
     public void DialogDefaultsToExactSizesAndReturnsChosenOptions()
     {
         var dialog = new CompareDirectoriesDialogViewModel();
         Assert.True(dialog.CompareFileSizes);
         Assert.True(dialog.CompareFileTimes);
+        Assert.Equal(2, dialog.TimestampToleranceSeconds);
         Assert.False(dialog.CaseSensitiveNames);
         CompareDirectoriesDialogResult result = null;
         dialog.CloseRequested += (_, args) => result = args.Result;
+        Assert.False(dialog.CompareFileContents);
         dialog.CompareFileSizes = false;
         dialog.CompareFileTimes = false;
+        dialog.CompareFileContents = true;
         dialog.CaseSensitiveNames = true;
+        dialog.TimestampToleranceSeconds = 5;
 
         dialog.CompareCommand.Execute(null);
 
         Assert.NotNull(result);
         Assert.False(result.CompareFileSizes);
         Assert.False(result.CompareFileTimes);
+        Assert.True(result.CompareFileContents);
         Assert.True(result.CaseSensitiveNames);
+        Assert.Equal(5, result.TimestampToleranceSeconds);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void CompareOptionsRejectInvalidTimestampTolerance(double toleranceSeconds)
+    {
+        Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+            new CompareDirectoriesDialogResult(true, false, timestampToleranceSeconds: toleranceSeconds));
+    }
+
+    [Theory]
+    [InlineData("left", "rite", true)]
+    [InlineData("same", "same", false)]
+    public async Task CompareChecksFileContentsWhenMetadataMatches(
+        string leftContents, string rightContents, bool expectedDifferent)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "RikerCommander-compare-" + Guid.NewGuid().ToString("N"));
+        var leftDirectory = Path.Combine(root, "left");
+        var rightDirectory = Path.Combine(root, "right");
+        Directory.CreateDirectory(leftDirectory);
+        Directory.CreateDirectory(rightDirectory);
+        var leftPath = Path.Combine(leftDirectory, "same.txt");
+        var rightPath = Path.Combine(rightDirectory, "same.txt");
+        System.IO.File.WriteAllText(leftPath, leftContents);
+        System.IO.File.WriteAllText(rightPath, rightContents);
+
+        try
+        {
+            var modified = DateTime.UnixEpoch;
+            var leftFile = FileAt(leftPath, "same.txt", 4, modified);
+            var rightFile = FileAt(rightPath, "same.txt", 4, modified);
+            var sourcePanel = Panel(new[] {leftFile});
+            var targetPanel = Panel(new[] {rightFile});
+            var menu = CreateMenu(sourcePanel, targetPanel,
+                new CompareDirectoriesDialogResult(true, false, compareFileTimes: true, compareFileContents: true));
+
+            await ExecuteAsync(menu);
+
+            VerifySelection(sourcePanel, expectedDifferent ? new[] {leftPath} : Array.Empty<string>());
+            VerifySelection(targetPanel, expectedDifferent ? new[] {rightPath} : Array.Empty<string>());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static IFileViewModel FileAt(string path, string name, long size, DateTime modified)
+    {
+        var file = new Mock<IFileViewModel>();
+        file.SetupGet(node => node.FullPath).Returns(path);
+        file.SetupGet(node => node.FullName).Returns(name);
+        file.SetupGet(node => node.Size).Returns(size);
+        file.SetupGet(node => node.LastModifiedDateTime).Returns(modified);
+        return file.Object;
     }
 
     private static IFileViewModel File(string directory, string name, long size)

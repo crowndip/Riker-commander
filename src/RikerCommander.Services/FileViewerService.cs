@@ -18,6 +18,11 @@ public sealed class FileViewerService : IFileViewerService
 
     private readonly IFileService _fileService;
 
+    static FileViewerService()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public FileViewerService(IFileService fileService)
     {
         _fileService = fileService ?? throw new ArgumentNullException(nameof(fileService));

@@ -56,6 +56,8 @@ public interface IFilesPanelViewModel
 
     PanelViewMode ViewMode { get; }
 
+    bool IsBriefView { get; }
+
     bool ShowExtensionColumn { get; }
 
     bool ShowSizeColumn { get; }

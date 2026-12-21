@@ -20,6 +20,7 @@ using RikerCommander.Services.Abstractions.Models.Enums;
 using RikerCommander.Services.Abstractions.Operations;
 using RikerCommander.ViewModels.Configuration;
 using RikerCommander.ViewModels.Implementations.Dialogs;
+using RikerCommander.ViewModels.Implementations.Dialogs.Models;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs.Results;
 using RikerCommander.ViewModels.Implementations.MainWindow;
@@ -72,6 +73,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
     private readonly IOperationsService _operationsService;
     private readonly Microsoft.Extensions.Logging.ILogger _logger;
     private readonly IShellOpenWithService _shellOpenWithService;
+    private readonly IEmailComposerService _emailComposerService;
     private readonly string _repositoryUrl;
     private Uri _activeFtpUri;
     private NetworkCredential _activeFtpCredential;
@@ -104,13 +106,15 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         IPathService pathService = null,
         Microsoft.Extensions.Logging.ILogger logger = null,
         IOperationsService operationsService = null,
-        IShellOpenWithService shellOpenWithService = null)
+        IShellOpenWithService shellOpenWithService = null,
+        IEmailComposerService emailComposerService = null)
     {
         _operationsService = operationsService;
         _windowPositionService = windowPositionService;
         _pathService = pathService;
         _logger = logger;
         _shellOpenWithService = shellOpenWithService;
+        _emailComposerService = emailComposerService;
         _dialogService = dialogService;
         _filesOperationsMediator = filesOperationsMediator;
         _topOperationsViewModel = topOperationsViewModel;
@@ -340,7 +344,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await TestArchivesAsync();
                 break;
             case MenuCommandIds.ArchiveSettings:
-                await ShowSettingsDialogAsync();
+                await _dialogService.ShowDialogAsync<SettingsDialogNavigationParameter>(
+                    nameof(SettingsDialogViewModel),
+                    new SettingsDialogNavigationParameter(SettingsDialogNavigationParameter.ArchivePackerTabIndex));
                 break;
             case MenuCommandIds.SplitFile:
                 await SplitFileAsync();
@@ -406,7 +412,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await OpenNetworkConnectionsAsync();
                 break;
             case MenuCommandIds.SendEmail:
-                SendSelectedFilesByEmail();
+                await SendSelectedFilesByEmailAsync();
                 break;
             case MenuCommandIds.QuickView:
                 _filesOperationsMediator?.ToggleQuickView();
@@ -436,10 +442,11 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await NewFtpConnectionAsync();
                 break;
             case MenuCommandIds.MapNetworkDrive:
-                await MapNetworkDriveAsync();
+                await _dialogService.ShowDialogAsync(nameof(NetworkConnectionsDialogViewModel));
                 break;
             case MenuCommandIds.UnmapNetworkDrive:
-                await UnmapNetworkDriveAsync();
+                await _dialogService.ShowDialogAsync(nameof(NetworkConnectionsDialogViewModel),
+                    new NetworkConnectionsNavigationParameter(disconnectOnly: true));
                 break;
             case MenuCommandIds.ShareDirectory:
                 await ShareDirectoryAsync();
@@ -448,7 +455,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 await UnshareDirectoryAsync();
                 break;
             case MenuCommandIds.ShowAdminShares:
-                await ShowAdministrativeSharesAsync();
+                await _dialogService.ShowDialogAsync(nameof(AdministrativeSharesDialogViewModel));
                 break;
             case MenuCommandIds.FtpDownloadFromList:
                 await DownloadFtpListAsync();
@@ -518,7 +525,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 OpenConfigurationEditor("main-menu.txt", MainMenuTemplate);
                 break;
             case MenuCommandIds.EditSettingsFiles:
-                _resourceOpeningService?.Open(GetRikerCommanderConfigurationDirectory());
+                await OpenSettingsFilesAsync();
                 break;
             case MenuCommandIds.SavePosition:
                 await SaveSessionStateAsync(true);
@@ -660,6 +667,32 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         var activeDirectory = ActivePanel.CurrentDirectory;
         ActivePanel.CurrentDirectory = InactivePanel.CurrentDirectory;
         InactivePanel.CurrentDirectory = activeDirectory;
+
+        var activeMode = ActivePanel.ViewMode;
+        var inactiveMode = InactivePanel.ViewMode;
+        if (activeMode != inactiveMode && activeMode != PanelViewMode.Custom && inactiveMode != PanelViewMode.Custom)
+        {
+            ActivePanel.SetViewMode(inactiveMode);
+            InactivePanel.SetViewMode(activeMode);
+        }
+
+        var activeSorting = ActivePanel.TabsListViewModel?.SelectedTab?.SortingViewModel;
+        var inactiveSorting = InactivePanel.TabsListViewModel?.SelectedTab?.SortingViewModel;
+        if (activeSorting is not null && inactiveSorting is not null)
+        {
+            var activeColumn = activeSorting.SortingColumn;
+            var activeAscending = activeSorting.IsSortingByAscendingEnabled;
+            activeSorting.SortingColumn = inactiveSorting.SortingColumn;
+            inactiveSorting.SortingColumn = activeColumn;
+            if (activeSorting.IsSortingByAscendingEnabled != inactiveSorting.IsSortingByAscendingEnabled)
+            {
+                activeSorting.ToggleSortingDirection();
+                if (inactiveSorting.IsSortingByAscendingEnabled != activeAscending)
+                {
+                    inactiveSorting.ToggleSortingDirection();
+                }
+            }
+        }
     }
 
     private void EqualizePanels()
@@ -1099,15 +1132,30 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             return;
         }
 
-        var input = await PromptAsync("Split file", "Part size (for example: 700 KiB, 10 MiB, or 1 GiB):", "10 MiB");
+        var input = await PromptAsync(
+            "Split file",
+            "Part size (e.g. 700 KiB, 10 MiB, 1 GiB; presets: floppy, zip100, cd650, cd700; auto = free space of the target panel's drive):",
+            "10 MiB");
         if (input is null)
         {
             return;
         }
 
+        if (string.Equals(input.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            var autoSize = GetAutomaticSplitPartSize(InactivePanel?.CurrentDirectory, source);
+            if (autoSize <= 0)
+            {
+                await OpenReportAsync("split-file", "Unable to determine free space for automatic sizing; enter a part size instead.");
+                return;
+            }
+
+            input = autoSize.ToString(CultureInfo.InvariantCulture);
+        }
+
         if (!TryParseSplitPartSize(input, out var partSize))
         {
-            await OpenReportAsync("split-file", "Enter a part size from 1 byte to 2048 MiB, using B, KB/KiB, MB/MiB, or GB/GiB.");
+            await OpenReportAsync("split-file", "Enter a part size from 1 byte to 2048 MiB, using B, KB/KiB, MB/MiB, or GB/GiB, or choose floppy, zip100, cd650, or cd700.");
             return;
         }
 
@@ -1132,10 +1180,12 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         var existingParts = Directory.EnumerateFileSystemEntries(sourceDirectory)
             .Where(path => partPattern.IsMatch(Path.GetFileName(path)))
             .ToArray();
-        if (existingParts.Length > 0)
+        var crcPath = source + ".crc";
+        if (existingParts.Length > 0 || File.Exists(crcPath))
         {
+            var collisions = existingParts.Concat(File.Exists(crcPath) ? new[] {crcPath} : Array.Empty<string>());
             await OpenReportAsync("split-file",
-                "Split was cancelled because numbered output parts already exist:\n" + string.Join(Environment.NewLine, existingParts));
+                "Split was cancelled because numbered output parts or CRC metadata already exist:\n" + string.Join(Environment.NewLine, collisions));
             return;
         }
 
@@ -1191,15 +1241,49 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             }
         }
 
+        var crcInfo = new SplitCrcInfo(Path.GetFileName(source), sourceInfo.Length,
+            await SplitCrcInfo.ComputeCrc32Async(source), checked((int)partCount));
+        await File.WriteAllTextAsync(source + ".crc", crcInfo.Serialize());
+        report.AppendLine($"{source}.crc\tcrc32={crcInfo.Crc32:X8}");
         Execute(ActivePanel?.RefreshCommand);
         await OpenReportAsync("split-file", report.ToString());
+    }
+
+    private static long GetAutomaticSplitPartSize(string targetDirectory, string source)
+    {
+        var reference = !string.IsNullOrWhiteSpace(targetDirectory) && Directory.Exists(targetDirectory)
+            ? targetDirectory
+            : source;
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(reference));
+            var free = string.IsNullOrEmpty(root) ? 0 : new DriveInfo(root).AvailableFreeSpace;
+            return Math.Min(free, 2048L * 1024 * 1024);
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     private static bool TryParseSplitPartSize(string input, out long partSize)
     {
         partSize = 0;
+        partSize = (input ?? string.Empty).Trim().ToUpperInvariant() switch
+        {
+            "FLOPPY" => 1_474_560,
+            "ZIP100" => 100_000_000,
+            "CD650" => 650_000_000,
+            "CD700" => 700_000_000,
+            _ => 0
+        };
+        if (partSize > 0)
+        {
+            return true;
+        }
+
         var match = Regex.Match(input ?? string.Empty,
-            @"^\s*(?<size>\d+(?:\.\d+)?)\s*(?<unit>B|KB|KIB|MB|MIB|GB|GIB)?\s*$",
+            @"^\s*(?<size>\d+(?:\.\d+)?)\s*(?<unit>B|K|KB|KIB|M|MB|MIB|G|GB|GIB)?\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!match.Success || !decimal.TryParse(match.Groups["size"].Value,
                 NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var size))
@@ -1210,9 +1294,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         var multiplier = match.Groups["unit"].Value.ToUpperInvariant() switch
         {
             "" or "B" => 1m,
-            "KB" or "KIB" => 1024m,
-            "MB" or "MIB" => 1024m * 1024m,
-            "GB" or "GIB" => 1024m * 1024m * 1024m,
+            "K" or "KB" or "KIB" => 1024m,
+            "M" or "MB" or "MIB" => 1024m * 1024m,
+            "G" or "GB" or "GIB" => 1024m * 1024m * 1024m,
             _ => 0m
         };
         var bytes = decimal.Ceiling(size * multiplier);
@@ -1234,9 +1318,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
 
         var match = Regex.Match(selected, @"^(.*)\.(\d{3})$");
-        if (!match.Success || match.Groups[2].Value != "001")
+        if (!match.Success)
         {
-            await OpenReportAsync("combine-files", "Select the first .001 split-file part.");
+            await OpenReportAsync("combine-files", "Select a numbered split-file part (for example name.001).");
             return;
         }
 
@@ -1276,6 +1360,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             $".riker-combine-{Guid.NewGuid():N}.tmp");
         var buffer = new byte[1024 * 1024];
         var parts = 0;
+        var crcVerified = false;
         try
         {
             await using (var output = new FileStream(
@@ -1291,6 +1376,34 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                 }
             }
 
+            var crcPath = prefix + ".crc";
+            if (File.Exists(crcPath))
+            {
+                if (!SplitCrcInfo.TryParse(await File.ReadAllTextAsync(crcPath), out var expected))
+                {
+                    await OpenReportAsync("combine-files", $"Combine failed: CRC metadata is malformed: {crcPath}. No output was written.");
+                    return;
+                }
+                if (!string.Equals(expected.FileName, Path.GetFileName(prefix), StringComparison.OrdinalIgnoreCase) ||
+                    expected.PartCount > 0 && expected.PartCount != firstMissingPart - 1)
+                {
+                    await OpenReportAsync("combine-files",
+                        $"Combine failed: CRC metadata does not match the selected parts ({expected.FileName}, {expected.PartCount} parts). No output was written.");
+                    return;
+                }
+
+                var actualSize = new FileInfo(temporaryPath).Length;
+                var actualCrc = await SplitCrcInfo.ComputeCrc32Async(temporaryPath);
+                if (actualSize != expected.Size || actualCrc != expected.Crc32)
+                {
+                    await OpenReportAsync("combine-files",
+                        $"Combine failed verification against {crcPath}: expected {expected.Size} bytes, CRC32 {expected.Crc32:X8}; got {actualSize} bytes, CRC32 {actualCrc:X8}. No output was written.");
+                    return;
+                }
+
+                crcVerified = true;
+            }
+
             File.Move(temporaryPath, destination);
         }
         finally
@@ -1302,13 +1415,14 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
 
         Execute(ActivePanel?.RefreshCommand);
-        await OpenReportAsync("combine-files", $"Combined {parts} parts into {destination}.");
+        await OpenReportAsync("combine-files",
+            $"Combined {parts} parts into {destination}.{(crcVerified ? " CRC32 verified." : string.Empty)}");
     }
 
     private async Task EncodeFileAsync()
     {
-        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
-        if (source is null)
+        var sources = GetSelectedOrCurrentNodes().Select(node => node.FullPath).Where(File.Exists).ToArray();
+        if (sources.Length == 0)
         {
             return;
         }
@@ -1322,30 +1436,64 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             return;
         }
 
-        var bytes = await File.ReadAllBytesAsync(source);
         var format = requestedFormat.Trim().ToUpperInvariant();
-        var (extension, encoded) = format switch
-        {
-            "MIME" or "BASE64" or "B64" => (".b64", LegacyTransferEncoding.EncodeMime(bytes, Path.GetFileName(source))),
-            "UUE" or "UU" or "UUENCODE" => (".uue", LegacyTransferEncoding.EncodeUu(bytes, Path.GetFileName(source))),
-            "XXE" or "XX" or "XXENCODE" => (".xxe", LegacyTransferEncoding.EncodeXx(bytes, Path.GetFileName(source))),
-            _ => (null, null)
-        };
-        if (encoded is null)
+        if (format is not ("MIME" or "BASE64" or "B64" or "UUE" or "UU" or "UUENCODE" or "XXE" or "XX" or "XXENCODE"))
         {
             await OpenReportAsync("encode-file", "Choose MIME, UUE, or XXE.");
             return;
         }
 
-        var destination = GetUniqueCopyPath(source + extension);
-        await File.WriteAllTextAsync(destination, encoded, Encoding.ASCII);
+        var created = new List<string>();
+        foreach (var source in sources)
+        {
+            var bytes = await File.ReadAllBytesAsync(source);
+            var name = Path.GetFileName(source);
+            var (extension, encoded) = format switch
+            {
+                "MIME" or "BASE64" or "B64" => (".b64", LegacyTransferEncoding.EncodeMime(bytes, name)),
+                "UUE" or "UU" or "UUENCODE" => (".uue", LegacyTransferEncoding.EncodeUu(bytes, name)),
+                _ => (".xxe", LegacyTransferEncoding.EncodeXx(bytes, name))
+            };
+            var destination = GetUniqueCopyPath(source + extension);
+            await File.WriteAllTextAsync(destination, encoded, Encoding.ASCII);
+            created.Add(destination);
+        }
+
         Execute(ActivePanel?.RefreshCommand);
-        await OpenReportAsync("encode-file", $"{format} encoded file created: {destination}");
+        await OpenReportAsync("encode-file", $"{format} encoded file(s) created:\n{string.Join('\n', created)}");
+    }
+
+    public static string DetectTransferFormat(string path, string text)
+    {
+        if (Regex.IsMatch(text ?? string.Empty, @"^begin-base64\s", RegexOptions.Multiline))
+        {
+            return "MIME";
+        }
+
+        if ((text ?? string.Empty).Contains("(This file must be converted with BinHex", StringComparison.Ordinal))
+        {
+            return "BINHEX";
+        }
+
+        if (Regex.IsMatch(text ?? string.Empty, @"^begin \d{3,4} ", RegexOptions.Multiline))
+        {
+            // Full 45-byte lines start with 'M' in UU and 'h' in XX encoding.
+            return Regex.IsMatch(text, @"^begin \d{3,4} [^\n]*\n\s*h", RegexOptions.Multiline) ? "XXE" : "UUE";
+        }
+
+        return Path.GetExtension(path ?? string.Empty).ToLowerInvariant() switch
+        {
+            ".uue" or ".uu" => "UUE",
+            ".xxe" => "XXE",
+            ".hqx" => "BINHEX",
+            _ => "MIME"
+        };
     }
 
     private async Task DecodeFileAsync()
     {
-        var source = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
+        var sources = GetSelectedOrCurrentNodes().Select(node => node.FullPath).Where(File.Exists).ToArray();
+        var source = sources.FirstOrDefault();
         if (source is null)
         {
             return;
@@ -1353,13 +1501,15 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
         try
         {
-            var text = await File.ReadAllTextAsync(source, Encoding.ASCII);
-            var defaultFormat = source.EndsWith(".uue", StringComparison.OrdinalIgnoreCase)
-                                || source.EndsWith(".uu", StringComparison.OrdinalIgnoreCase)
-                ? "UUE"
-                : source.EndsWith(".xxe", StringComparison.OrdinalIgnoreCase)
-                    ? "XXE"
-                    : source.EndsWith(".hqx", StringComparison.OrdinalIgnoreCase) ? "BINHEX" : "MIME";
+            var parts = new List<string>();
+            foreach (var partPath in sources)
+            {
+                parts.Add(await File.ReadAllTextAsync(partPath, Encoding.ASCII));
+            }
+
+            // Multi-part messages are decoded as one stream in selection order.
+            var text = string.Join("\n", parts);
+            var defaultFormat = DetectTransferFormat(source, text);
             var requestedFormat = await PromptAsync(
                 "Decode file",
                 "Encoding format (MIME, UUE, XXE, or BinHex):",
@@ -1436,10 +1586,11 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
     private async Task PrintCurrentFileAsync()
     {
-        var file = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault(File.Exists);
-        if (file is not null)
+        var files = GetSelectedOrCurrentNodes().Select(node => node.FullPath)
+            .Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (files.Length > 0)
         {
-            var parameter = new PrintNavigationParameter(PrintSourceKind.File, file);
+            var parameter = new PrintNavigationParameter(PrintSourceKind.File, files);
             await _dialogService.ShowDialogAsync(nameof(PrintDialogViewModel), parameter);
         }
     }
@@ -1536,23 +1687,87 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
         var sourceFiles = sourcePanel.FileSystemNodes.OfType<IFileViewModel>().ToArray();
         var targetFiles = targetPanel.FileSystemNodes.OfType<IFileViewModel>().ToArray();
-        var sourceDifferences = FindDifferentFiles(sourceFiles, targetFiles, options);
-        var targetDifferences = FindDifferentFiles(targetFiles, sourceFiles, options);
+        var sourceDifferences = await FindDifferentFilesAsync(sourceFiles, targetFiles, options);
+        var targetDifferences = await FindDifferentFilesAsync(targetFiles, sourceFiles, options);
         sourcePanel.SetSelectedPaths(sourceDifferences);
         targetPanel.SetSelectedPaths(targetDifferences);
     }
 
-    private static string[] FindDifferentFiles(
+    private static async Task<string[]> FindDifferentFilesAsync(
         IFileViewModel[] source, IFileViewModel[] target, CompareDirectoriesDialogResult options)
     {
         var comparer = options.CaseSensitiveNames ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         var targetByName = target.ToLookup(file => file.FullName, comparer);
-        return source.Where(file => !targetByName[file.FullName].Any(opposite =>
-                (!options.CompareFileSizes || file.Size == opposite.Size) &&
-                (!options.CompareFileTimes || file.LastModifiedDateTime == opposite.LastModifiedDateTime)))
-            .Select(file => file.FullPath)
-            .ToArray();
+        var differences = new List<string>();
+        foreach (var file in source)
+        {
+            var hasMatch = false;
+            foreach (var opposite in targetByName[file.FullName])
+            {
+                if (options.CompareFileSizes && file.Size != opposite.Size ||
+                    options.CompareFileTimes && !TimestampsMatch(file.LastModifiedDateTime, opposite.LastModifiedDateTime,
+                        TimeSpan.FromSeconds(options.TimestampToleranceSeconds)))
+                {
+                    continue;
+                }
+
+                if (options.CompareFileContents &&
+                    !await HaveSameFileContentsAsync(file.FullPath, opposite.FullPath))
+                {
+                    continue;
+                }
+
+                hasMatch = true;
+                break;
+            }
+
+            if (!hasMatch)
+            {
+                differences.Add(file.FullPath);
+            }
+        }
+
+        return differences.ToArray();
     }
+
+    private static async Task<bool> HaveSameFileContentsAsync(string firstPath, string secondPath)
+    {
+        await using var first = new FileStream(firstPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var second = new FileStream(secondPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (first.Length != second.Length)
+        {
+            return false;
+        }
+
+        var firstBuffer = new byte[81920];
+        var secondBuffer = new byte[81920];
+        var remaining = first.Length;
+        while (remaining > 0)
+        {
+            var bytesToRead = (int)Math.Min(firstBuffer.Length, remaining);
+            await first.ReadExactlyAsync(firstBuffer.AsMemory(0, bytesToRead));
+            await second.ReadExactlyAsync(secondBuffer.AsMemory(0, bytesToRead));
+            for (var index = 0; index < bytesToRead; index++)
+            {
+                if (firstBuffer[index] != secondBuffer[index])
+                {
+                    return false;
+                }
+            }
+
+            remaining -= bytesToRead;
+        }
+
+        return first.ReadByte() == -1 && second.ReadByte() == -1;
+    }
+
+    // FAT stores two-second timestamps, so equal-looking files may differ by up to two seconds.
+    private static readonly TimeSpan TimestampTolerance = TimeSpan.FromSeconds(2);
+
+    public static bool TimestampsMatch(DateTime first, DateTime second, TimeSpan? tolerance = null) =>
+        (first - second).Duration() <= (tolerance ?? TimestampTolerance);
 
     private async Task MarkNewerFilesAsync()
     {
@@ -1591,13 +1806,13 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             }
 
             if (counterparts.Any(opposite => opposite.Size == file.Size &&
-                                             opposite.LastModifiedDateTime == file.LastModifiedDateTime))
+                                             TimestampsMatch(opposite.LastModifiedDateTime, file.LastModifiedDateTime)))
             {
                 continue;
             }
 
             visiblePaths.Add(file.FullPath);
-            if (file.LastModifiedDateTime > counterparts.Max(opposite => opposite.LastModifiedDateTime))
+            if (file.LastModifiedDateTime > counterparts.Max(opposite => opposite.LastModifiedDateTime).Add(TimestampTolerance))
             {
                 selectedPaths.Add(file.FullPath);
             }
@@ -1901,17 +2116,29 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             return;
         }
 
-        var changed = false;
-        for (var index = 0; index < nodes.Length; index++)
+        var entries = nodes.Select(node => new DirectoryCommentEntry(
+            node.FullPath, node.FullName, node.Comment ?? string.Empty)).ToArray();
+        var result = await _dialogService.ShowDialogAsync<DirectoryCommentsDialogResult, DirectoryCommentsNavigationParameter>(
+            nameof(DirectoryCommentsDialogViewModel), new DirectoryCommentsNavigationParameter(entries));
+        if (result is null)
         {
-            var node = nodes[index];
-            var comment = await PromptAllowEmptyAsync(
-                $"Edit comment ({index + 1} of {nodes.Length})",
-                $"Comment for {node.FullName}. Leave empty to remove the comment:",
-                node.Comment ?? string.Empty);
-            if (comment is null)
+            return;
+        }
+
+        var changed = false;
+        foreach (var entry in result.Entries)
+        {
+            var node = nodes.FirstOrDefault(candidate =>
+                string.Equals(candidate.FullPath, entry.FullPath, StringComparison.Ordinal));
+            if (node is null)
             {
-                break;
+                continue;
+            }
+
+            var comment = entry.Comment ?? string.Empty;
+            if (string.Equals(comment, node.Comment ?? string.Empty, StringComparison.Ordinal))
+            {
+                continue;
             }
 
             try
@@ -2042,12 +2269,41 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
     }
 
-    private void SendSelectedFilesByEmail()
+    private async Task SendSelectedFilesByEmailAsync()
     {
-        var files = GetSelectedOrCurrentNodes().Select(node => node.FullPath).ToArray();
-        var subject = WebUtility.UrlEncode("Files from RikerCommander");
-        var body = WebUtility.UrlEncode("Selected files:" + Environment.NewLine + string.Join(Environment.NewLine, files));
-        _resourceOpeningService?.Open($"mailto:?subject={subject}&body={body}");
+        var selectedNodes = GetSelectedOrCurrentNodes().ToArray();
+        if (selectedNodes.Length == 0)
+        {
+            await OpenReportAsync("email", "Select one or more files to attach to an email.");
+            return;
+        }
+
+        var nonFiles = selectedNodes.Where(node => !File.Exists(node.FullPath)).ToArray();
+        if (nonFiles.Length > 0)
+        {
+            await OpenReportAsync("email", "Email attachments must be existing files. Remove folders or unavailable items from the selection.");
+            return;
+        }
+
+        if (_emailComposerService is null)
+        {
+            await OpenReportAsync("email", "The email composer is unavailable in this application configuration.");
+            return;
+        }
+
+        try
+        {
+            var opened = await _emailComposerService.ComposeWithAttachmentsAsync(
+                selectedNodes.Select(node => node.FullPath).ToArray());
+            if (!opened)
+            {
+                await OpenReportAsync("email", "Email composition was cancelled in the mail client.");
+            }
+        }
+        catch (Exception exception)
+        {
+            await OpenReportAsync("email", $"Unable to create an email with the selected attachments.\n\n{exception.Message}");
+        }
     }
 
     private void ShowV5Preset()
@@ -2429,18 +2685,6 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         return statePath;
     }
 
-    private async Task ShowAdministrativeSharesAsync()
-    {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-        {
-            await OpenReportAsync("admin-shares", "Administrative shares are a Windows feature. This command is available only on Windows.");
-            return;
-        }
-
-        var result = await RunProcessAsync("net.exe", new[] {"share"});
-        await OpenReportAsync("admin-shares", "Windows local shares (administrative shares include names ending in $):\n\n" + result);
-    }
-
     private async Task OpenPortConnectionAsync()
     {
         var connection = await _dialogService
@@ -2500,56 +2744,15 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
         }
     }
 
-    private async Task MapNetworkDriveAsync()
-    {
-        var value = await PromptAsync("Map network drive", @"Enter drive|UNC path, for example Z:|\\server\share:", @"Z:|\\server\share");
-        var parts = value?.Split('|', 2, StringSplitOptions.TrimEntries);
-        if (parts is null || parts.Length != 2)
-        {
-            return;
-        }
-        await RunWindowsNetCommandAsync("map-network-drive", "use", parts[0], parts[1], "/persistent:yes");
-    }
+    private Task ShareDirectoryAsync() => ShowLocalSharesAsync();
 
-    private async Task UnmapNetworkDriveAsync()
-    {
-        var drive = await PromptAsync("Disconnect network drive", "Drive letter, for example Z:", "Z:");
-        if (!string.IsNullOrWhiteSpace(drive))
-        {
-            await RunWindowsNetCommandAsync("unmap-network-drive", "use", drive.Trim(), "/delete", "/y");
-        }
-    }
+    private Task UnshareDirectoryAsync() => ShowLocalSharesAsync();
 
-    private async Task ShareDirectoryAsync()
+    private Task ShowLocalSharesAsync()
     {
-        var share = await PromptAsync("Share current directory", "Share name:", Path.GetFileName(ActivePanel?.CurrentDirectory?.TrimEnd(Path.DirectorySeparatorChar)) ?? "RikerCommanderShare");
-        if (!string.IsNullOrWhiteSpace(share) && !string.IsNullOrWhiteSpace(ActivePanel?.CurrentDirectory))
-        {
-            await RunWindowsNetCommandAsync("share-directory", "share", $"{share.Trim()}={ActivePanel.CurrentDirectory}");
-        }
-    }
-
-    private async Task UnshareDirectoryAsync()
-    {
-        var share = await PromptAsync("Stop sharing directory", "Share name:", string.Empty);
-        if (!string.IsNullOrWhiteSpace(share))
-        {
-            await RunWindowsNetCommandAsync("unshare-directory", "share", share.Trim(), "/delete", "/y");
-        }
-    }
-
-    private async Task RunWindowsNetCommandAsync(string reportName, params string[] arguments)
-    {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-        {
-            await OpenReportAsync(reportName, "This operation is available only on Windows. Use the platform mount/share administration tools on this operating system.");
-            return;
-        }
-
-        var result = await RunProcessAsync("net.exe", arguments);
-        await OpenReportAsync(reportName, result);
-        Execute(ActivePanel?.RefreshCommand);
-        Execute(InactivePanel?.RefreshCommand);
+        var currentDirectory = ActivePanel?.CurrentDirectory ?? string.Empty;
+        return _dialogService.ShowDialogAsync<LocalSharesNavigationParameter>(
+            nameof(LocalSharesDialogViewModel), new LocalSharesNavigationParameter(currentDirectory));
     }
 
     private async Task RunUserCommandAsync()
@@ -2567,9 +2770,37 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             return;
         }
 
-        var result = await RunShellCommandAsync(entry[1], ActivePanel?.CurrentDirectory);
+        var selectedPath = GetSelectedOrCurrentNodes().Select(node => node.FullPath).FirstOrDefault();
+        var allSelected = GetSelectedOrCurrentNodes().Select(node => node.FullPath).ToArray();
+        var expanded = ExpandUserCommandPlaceholders(entry[1], ActivePanel?.CurrentDirectory, selectedPath,
+            InactivePanel?.CurrentDirectory, allSelected);
+        var result = await RunShellCommandAsync(expanded, ActivePanel?.CurrentDirectory);
         await OpenReportAsync("user-command", $"Command: {entry[0]}\n\n{result}");
         Execute(ActivePanel?.RefreshCommand);
+    }
+
+    // %P = current directory with trailing separator, %N = selected name, %S = selected full path,
+    // %T = target directory with trailing separator, %L = all selected paths (quoted), %% = literal percent.
+    public static string ExpandUserCommandPlaceholders(string command, string directory, string selectedPath,
+        string targetDirectory = null, IEnumerable<string> selectedPaths = null)
+    {
+        var target = string.IsNullOrEmpty(targetDirectory)
+            ? string.Empty
+            : targetDirectory.EndsWith(Path.DirectorySeparatorChar) ? targetDirectory : targetDirectory + Path.DirectorySeparatorChar;
+        var list = string.Join(' ', (selectedPaths ?? Array.Empty<string>()).Select(path => "\"" + path + "\""));
+        var parent = string.IsNullOrEmpty(directory)
+            ? string.Empty
+            : directory.EndsWith(Path.DirectorySeparatorChar) ? directory : directory + Path.DirectorySeparatorChar;
+        var name = string.IsNullOrEmpty(selectedPath) ? string.Empty : Path.GetFileName(selectedPath.TrimEnd('\\', '/'));
+        return Regex.Replace(command ?? string.Empty, "%(?:([PNSTL])(?![A-Za-z0-9_])|(%))", match => match.Groups[1].Value switch
+        {
+            "T" => target,
+            "L" => list,
+            "P" => parent,
+            "N" => name,
+            "S" => selectedPath ?? string.Empty,
+            _ => "%"
+        });
     }
 
     private Task EditStartMenuAsync()
@@ -2663,6 +2894,21 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             }
         }
     }
+
+    private async Task OpenSettingsFilesAsync()
+    {
+        var settingsPath = GetApplicationSettingsFilePath(AppContext.BaseDirectory);
+        if (!File.Exists(settingsPath))
+        {
+            await OpenReportAsync("settings-files", $"The active appsettings.json file could not be found:\n{settingsPath}");
+            return;
+        }
+
+        _resourceOpeningService?.Open(settingsPath);
+    }
+
+    public static string GetApplicationSettingsFilePath(string applicationDirectory) =>
+        Path.Combine(applicationDirectory ?? throw new ArgumentNullException(nameof(applicationDirectory)), "appsettings.json");
 
     private void OpenConfigurationEditor(string fileName, string template)
     {

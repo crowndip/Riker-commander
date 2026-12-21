@@ -244,10 +244,11 @@ public sealed class ContentCompareDialogViewModel :
         try
         {
             var text = await File.ReadAllTextAsync(path, encoding, cancellationToken);
-            if (text.Contains('\0'))
+            if (ContainsBinaryControlCharacters(text))
             {
-                throw new DecoderFallbackException("The file contains binary zero bytes.");
+                return await ReadBinarySnapshotAsync(path, encoding, cancellationToken);
             }
+
             var newLine = text.Contains("\r\n", StringComparison.Ordinal)
                 ? "\r\n"
                 : text.Contains('\n') ? "\n" : text.Contains('\r') ? "\r" : Environment.NewLine;
@@ -261,20 +262,47 @@ public sealed class ContentCompareDialogViewModel :
         }
         catch (DecoderFallbackException)
         {
-            var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
-            var lines = new List<string>((bytes.Length + BytesPerBinaryRow - 1) / BytesPerBinaryRow);
-            for (var offset = 0; offset < bytes.Length; offset += BytesPerBinaryRow)
-            {
-                var count = Math.Min(BytesPerBinaryRow, bytes.Length - offset);
-                var hex = Convert.ToHexString(bytes.AsSpan(offset, count));
-                lines.Add($"{offset:X8}  {GroupHex(hex)}");
-            }
-            if (lines.Count == 0)
-            {
-                lines.Add("00000000");
-            }
-            return new TextSnapshot(lines, Environment.NewLine, encoding, true);
+            return await ReadBinarySnapshotAsync(path, encoding, cancellationToken);
         }
+    }
+
+    private static bool ContainsBinaryControlCharacters(string text)
+    {
+        var controlCount = 0;
+        foreach (var character in text)
+        {
+            if (character == '\0')
+            {
+                return true;
+            }
+
+            if (char.IsControl(character) && character is not '\t' and not '\n' and not '\r' and not '\f')
+            {
+                controlCount++;
+            }
+        }
+
+        return controlCount >= 2 && controlCount * 100 >= text.Length;
+    }
+
+    private static async Task<TextSnapshot> ReadBinarySnapshotAsync(
+        string path,
+        Encoding encoding,
+        CancellationToken cancellationToken)
+    {
+        var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
+        var lines = new List<string>((bytes.Length + BytesPerBinaryRow - 1) / BytesPerBinaryRow);
+        for (var offset = 0; offset < bytes.Length; offset += BytesPerBinaryRow)
+        {
+            var count = Math.Min(BytesPerBinaryRow, bytes.Length - offset);
+            var hex = Convert.ToHexString(bytes.AsSpan(offset, count));
+            lines.Add($"{offset:X8}  {GroupHex(hex)}");
+        }
+        if (lines.Count == 0)
+        {
+            lines.Add("00000000");
+        }
+        return new TextSnapshot(lines, Environment.NewLine, encoding, true);
     }
 
     private static string GroupHex(string value)

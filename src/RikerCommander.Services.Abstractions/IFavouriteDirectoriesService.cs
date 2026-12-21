@@ -12,7 +12,13 @@ public interface IFavouriteDirectoriesService
 
     event EventHandler<FavouriteDirectoriesListChangedEventArgs> DirectoryRemoved;
 
+    event EventHandler DirectoryOrderChanged;
+
     void AddDirectory(string fullPath);
+
+    string GetDirectoryName(string fullPath);
+
+    void SetDirectoryName(string fullPath, string name);
 
     void RemoveDirectory(string fullPath);
 

@@ -74,6 +74,23 @@ public sealed class DirectorySynchronizationPlannerTests : IDisposable
     }
 
     [Fact]
+    public void ContentComparisonIgnoresTimestampDifferencesWhenContentsMatch()
+    {
+        var leftPath = Path.Combine(_left, "same-content.txt");
+        var rightPath = Path.Combine(_right, "same-content.txt");
+        File.WriteAllText(leftPath, "identical content");
+        File.WriteAllText(rightPath, "identical content");
+        var timestamp = DateTime.UtcNow.AddMinutes(-5);
+        File.SetLastWriteTimeUtc(leftPath, timestamp);
+        File.SetLastWriteTimeUtc(rightPath, timestamp.AddHours(1));
+
+        var item = Assert.Single(DirectorySynchronizationPlanner.Build(
+            _left, _right, DirectorySynchronizationMode.LeftToRight, "*", "", 2, false, true));
+
+        Assert.Equal(DirectorySynchronizationAction.None, item.Action);
+    }
+
+    [Fact]
     public void NewerWinsUsesToleranceAndReportsEqualTimestampConflict()
     {
         var leftPath = Path.Combine(_left, "data.txt");

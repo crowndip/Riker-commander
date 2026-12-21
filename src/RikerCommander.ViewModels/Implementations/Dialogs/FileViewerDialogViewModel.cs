@@ -37,7 +37,15 @@ public sealed class FileViewerDialogViewModel :
     {
         _fileViewerService = fileViewerService;
         Modes = new[] {FileViewerMode.Text, FileViewerMode.Hex};
-        Encodings = new[] {"Auto", "utf-8", "utf-16", "utf-16BE", "utf-32"};
+        Encodings = new[]
+        {
+            "Auto", "utf-8", "utf-16", "utf-16BE", "utf-32", "us-ascii", "iso-8859-1",
+            "windows-874", "windows-1250", "windows-1251", "windows-1252", "windows-1253",
+            "windows-1254", "windows-1255", "windows-1256", "windows-1257", "windows-1258",
+            "ibm437", "ibm850", "ibm852", "ibm866", "iso-8859-2", "iso-8859-5", "iso-8859-7",
+            "iso-8859-9", "iso-8859-15", "koi8-r", "koi8-u", "shift_jis", "euc-jp", "gb2312",
+            "big5", "euc-kr"
+        };
         PreviousPageCommand = ReactiveCommand.CreateFromTask(PreviousPageAsync);
         NextPageCommand = ReactiveCommand.CreateFromTask(NextPageAsync);
         ReloadCommand = ReactiveCommand.CreateFromTask(() => LoadPageAsync(_page?.Offset ?? 0));

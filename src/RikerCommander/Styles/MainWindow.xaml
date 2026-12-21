@@ -297,6 +297,28 @@
         <Setter Property="Fill" Value="{DynamicResource InactiveHighlightBrush}" />
     </Style>
 
+    <Style Selector="Border.briefItem">
+        <Setter Property="Padding" Value="3,0" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <Style Selector="Border.briefItem.cursor">
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+    </Style>
+
+    <Style Selector="Border.briefItem.marked">
+        <Setter Property="Background" Value="{DynamicResource HighlightBrush}" />
+    </Style>
+
+    <Style Selector="Border.briefItem.marked TextBlock.filePanelTextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource HighlightForegroundBrush}" />
+    </Style>
+
+    <Style Selector="ScrollViewer.inactivePane Border.briefItem.marked">
+        <Setter Property="Background" Value="{DynamicResource InactiveHighlightBrush}" />
+    </Style>
+
     <Style Selector="DataGrid#FilesDataGrid DataGridRow:selected TextBlock.filePanelTextBlock">
         <Setter Property="Foreground" Value="{DynamicResource HighlightForegroundBrush}" />
     </Style>

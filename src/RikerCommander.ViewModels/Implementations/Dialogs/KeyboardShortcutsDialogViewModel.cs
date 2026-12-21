@@ -6,7 +6,7 @@ public sealed class KeyboardShortcutsDialogViewModel : DialogViewModelBase
 {
     public IReadOnlyList<KeyboardShortcutItem> Shortcuts { get; } = new[]
     {
-        new KeyboardShortcutItem("F1", "Open the Riker Commander home page"),
+        new KeyboardShortcutItem("F1", "Open Help and project documentation"),
         new KeyboardShortcutItem("F2", "Open settings"),
         new KeyboardShortcutItem("F3", "View selected file"),
         new KeyboardShortcutItem("F4", "Edit selected file"),
@@ -52,13 +52,13 @@ public sealed class KeyboardShortcutsDialogViewModel : DialogViewModelBase
         new KeyboardShortcutItem("Ctrl+F10 / F11 / F12", "Show all files / programs / custom filter"),
         new KeyboardShortcutItem("Ctrl+PageDown", "Open ZIP-compatible self-extracting archive"),
         new KeyboardShortcutItem("Alt+Left / Right", "Navigate backward / forward"),
-        new KeyboardShortcutItem("Ctrl+Plus / Minus", "Zoom in / out"),
+        new KeyboardShortcutItem("Ctrl+OemPlus / Ctrl+OemMinus", "Zoom in / out"),
         new KeyboardShortcutItem("Alt+D", "Focus the current-directory selector"),
         new KeyboardShortcutItem("Tab", "Switch panels"),
         new KeyboardShortcutItem("Ctrl+Tab / Ctrl+Shift+Tab", "Switch tabs right / left"),
         new KeyboardShortcutItem("Ctrl+PageUp", "Switch to the previous tab"),
-        new KeyboardShortcutItem("Ctrl+1-9 / Ctrl+NumPad1-9", "Switch to tab 1-9"),
-        new KeyboardShortcutItem("Ctrl+0 / Ctrl+NumPad0", "Switch to the last tab"),
+        new KeyboardShortcutItem("Ctrl+D1-D9 / Ctrl+NumPad1-9", "Switch to tab 1-9"),
+        new KeyboardShortcutItem("Ctrl+D0 / Ctrl+NumPad0", "Switch to the last tab"),
         new KeyboardShortcutItem("Ctrl/Command+T", "Open a new tab"),
         new KeyboardShortcutItem("Ctrl/Command+W", "Close current tab"),
         new KeyboardShortcutItem("Ctrl+Shift+T", "Reopen closed tab"),

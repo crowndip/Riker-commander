@@ -172,6 +172,8 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public PanelViewMode ViewMode => _viewMode;
 
+    public bool IsBriefView => _viewMode == PanelViewMode.Brief;
+
     public bool ShowExtensionColumn => _viewMode == PanelViewMode.Full ||
                                        _viewMode == PanelViewMode.Custom && _customColumns.Contains("extension");
 
@@ -307,6 +309,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
         _fileSystemNodes = new ObservableCollection<IFileSystemNodeViewModel>();
         _selectedFileSystemNodes = new ObservableCollection<IFileSystemNodeViewModel>();
+        _selectedFileSystemNodes.CollectionChanged += SelectedNodesOnCollectionChanged;
 
         ActivateCommand = ReactiveCommand.Create(Activate);
         RefreshCommand = ReactiveCommand.CreateFromTask(ReloadFilesAsync);
@@ -382,6 +385,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
                 CustomColumnProviderRegistry.Load(QuickViewProviderRegistry.GetDefaultPath()))
             : Array.Empty<CustomColumnProviderDefinition>();
         this.RaisePropertyChanged(nameof(ViewMode));
+        this.RaisePropertyChanged(nameof(IsBriefView));
         this.RaisePropertyChanged(nameof(ShowExtensionColumn));
         this.RaisePropertyChanged(nameof(ShowSizeColumn));
         this.RaisePropertyChanged(nameof(ShowDateColumn));
@@ -855,6 +859,22 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         }
 
         return isSelected;
+    }
+
+    private void SelectedNodesOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+        {
+            foreach (var node in e.OldItems.OfType<IFileSystemNodeViewModel>()) node.IsMarked = false;
+        }
+        if (e.NewItems is not null)
+        {
+            foreach (var node in e.NewItems.OfType<IFileSystemNodeViewModel>()) node.IsMarked = true;
+        }
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var node in _fileSystemNodes) node.IsMarked = false;
+        }
     }
 
     private void SelectNode(string nodePath) =>

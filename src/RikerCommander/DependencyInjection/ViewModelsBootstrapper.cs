@@ -219,6 +219,10 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<LanguageSettingsViewModel>(),
             resolver.GetRequiredService<ThemeSettingsViewModel>()
         ));
+        services.Register(() => new ArchivePackerSettingsViewModel(
+            resolver.GetRequiredService<ICreateArchiveStateService>(),
+            resolver.GetRequiredService<IArchiveTypeViewModelFactory>()
+        ));
         services.Register(() => new LanguageSettingsViewModel(
             resolver.GetRequiredService<ILocalizationService>(),
             resolver.GetRequiredService<ILanguageManager>()
@@ -232,7 +236,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<AppearanceSettingsViewModel>(),
             resolver.GetRequiredService<TerminalSettingsViewModel>(),
             resolver.GetRequiredService<IconsSettingsViewModel>(),
-            resolver.GetRequiredService<EditorSettingsViewModel>()
+            resolver.GetRequiredService<EditorSettingsViewModel>(),
+            resolver.GetRequiredService<ArchivePackerSettingsViewModel>()
         ));
         services.Register(() => new IconsSettingsViewModel(
             resolver.GetRequiredService<IIconsSettingsService>()
@@ -298,6 +303,7 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IFavouriteDirectoriesService>(),
             resolver.GetRequiredService<IFilesOperationsMediator>()
         ));
+        services.Register(() => new DirectoryCommentsDialogViewModel());
         services.Register(() => new FtpRemoteBrowserDialogViewModel());
         services.Register(() => new InternalAssociationsDialogViewModel(
             resolver.GetRequiredService<ISystemDialogService>()
@@ -307,7 +313,19 @@ public static class ViewModelsBootstrapper
         ));
         services.Register(() => new PrintDialogViewModel());
         services.Register(() => new NetworkConnectionsDialogViewModel(
-            resolver.GetRequiredService<IResourceOpeningService>()
+            resolver.GetRequiredService<IResourceOpeningService>(),
+            resolver.GetRequiredService<IDialogService>()
+        ));
+        services.Register(() => new NetworkNeighborhoodDialogViewModel(
+            resolver.GetRequiredService<IResourceOpeningService>(),
+            resolver.GetRequiredService<IFilesOperationsMediator>()
+        ));
+        services.Register(() => new AdministrativeSharesDialogViewModel(
+            resolver.GetRequiredService<IResourceOpeningService>(),
+            resolver.GetRequiredService<IFilesOperationsMediator>()
+        ));
+        services.Register(() => new LocalSharesDialogViewModel(
+            resolver.GetRequiredService<ISystemDialogService>()
         ));
         services.Register(() => new PortConnectionDialogViewModel());
         services.Register(() => new ContentCompareDialogViewModel());
@@ -372,7 +390,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IPathService>(),
             resolver.GetRequiredService<Microsoft.Extensions.Logging.ILogger>(),
             resolver.GetRequiredService<IOperationsService>(),
-            resolver.GetRequiredService<IShellOpenWithService>()
+            resolver.GetRequiredService<IShellOpenWithService>(),
+            resolver.GetRequiredService<IEmailComposerService>()
         ));
         services.Register(() => new OpenWithDialogViewModel(
             resolver.GetRequiredService<IApplicationService>(),

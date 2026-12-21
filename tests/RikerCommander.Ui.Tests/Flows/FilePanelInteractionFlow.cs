@@ -94,6 +94,64 @@ public class FilePanelInteractionFlow
         }
     }
 
+    [Fact]
+    public async Task BriefViewUsesMultipleColumnsAndPreservesExtendedMarks()
+    {
+        var window = AvaloniaApp.GetMainWindow();
+        var panel = window.GetVisualDescendants().OfType<FilesPanelView>().First();
+        var viewModel = (IFilesPanelViewModel)panel.DataContext;
+        var previousDirectory = viewModel.CurrentDirectory;
+        var previousMode = viewModel.ViewMode;
+        var directory = Directory.CreateTempSubdirectory("riker-brief-view-");
+        var paths = Enumerable.Range(0, 60)
+            .Select(index => Path.Combine(directory.FullName, $"entry-{index:D2}.txt"))
+            .ToArray();
+        try
+        {
+            foreach (var path in paths) await File.WriteAllTextAsync(path, Path.GetFileName(path));
+            viewModel.CurrentDirectory = directory.FullName;
+            viewModel.SetViewMode(PanelViewMode.Brief);
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewModel.IsLoading &&
+                viewModel.FileSystemNodes.OfType<IFileViewModel>().Count() == paths.Length));
+            window.UpdateLayout();
+
+            var brief = panel.FindControl<ScrollViewer>("BriefScrollViewer");
+            var grid = panel.FindControl<DataGrid>("FilesDataGrid");
+            Assert.True(brief.IsVisible);
+            Assert.False(grid.IsVisible);
+            var itemPositions = brief.GetVisualDescendants().OfType<TextBlock>()
+                .Where(text => text.Name == "BriefNameTextBlock")
+                .Select(text => text.TranslatePoint(new Point(0, 0), brief))
+                .Where(point => point.HasValue)
+                .Select(point => point.Value.X)
+                .ToArray();
+            Assert.Contains(itemPositions, x => x >= 250);
+
+            var first = FindBriefFileName(panel, paths[0]);
+            var second = FindBriefFileName(panel, paths[1]);
+            Click(window, first);
+            Click(window, second, RawInputModifiers.Control);
+
+            Assert.Equal(2, viewModel.SelectedFileSystemNodes.Count);
+            Assert.All(viewModel.SelectedFileSystemNodes, node => Assert.True(node.IsMarked));
+
+            viewModel.SetViewMode(PanelViewMode.Full);
+            window.UpdateLayout();
+            Assert.False(brief.IsVisible);
+            Assert.True(grid.IsVisible);
+            Assert.Equal(2, grid.SelectedItems.Count);
+        }
+        finally
+        {
+            viewModel.UnselectAllCommand.Execute(null);
+            viewModel.SetViewMode(previousMode);
+            viewModel.CurrentDirectory = previousDirectory;
+            Assert.True(await WaitService.WaitForConditionAsync(() => !viewModel.IsLoading &&
+                viewModel.CurrentDirectory == previousDirectory));
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(1300, 780, 0.75)]
     [InlineData(900, 600, 0.65)]
@@ -140,6 +198,12 @@ public class FilePanelInteractionFlow
         .GetVisualDescendants()
         .OfType<TextBlock>()
         .FirstOrDefault(text => text.Name == "NameTextBlock" &&
+            text.DataContext is IFileSystemNodeViewModel node && node.FullPath == path);
+
+    private static TextBlock FindBriefFileName(FilesPanelView panel, string path) => panel
+        .GetVisualDescendants()
+        .OfType<TextBlock>()
+        .FirstOrDefault(text => text.Name == "BriefNameTextBlock" &&
             text.DataContext is IFileSystemNodeViewModel node && node.FullPath == path);
 
     private static void Click(MainWindow window, TextBlock target, RawInputModifiers modifiers = RawInputModifiers.None)

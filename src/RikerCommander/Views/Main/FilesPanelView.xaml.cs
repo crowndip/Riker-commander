@@ -32,6 +32,10 @@ public partial class FilesPanelView : UserControl
 
     private DataGrid FilesDataGrid => this.FindControl<DataGrid>("FilesDataGrid")!;
 
+    private ScrollViewer BriefScrollViewer => this.FindControl<ScrollViewer>("BriefScrollViewer")!;
+
+    private ItemsControl BriefItemsControl => this.FindControl<ItemsControl>("BriefItemsControl")!;
+
     private const string PasteFromClipboardMenuItemName = "PasteFromClipboard";
     private const string ShellContextMenuItemName = "ShellContextMenu";
     private const string ShellContextMenuSeparatorName = "ShellContextMenuSeparator";
@@ -50,6 +54,7 @@ public partial class FilesPanelView : UserControl
     private bool _shellContextMenuExtendedVerbs;
     private IDataContextProvider _dataContextProvider;
     private IFilesPanelViewModel _subscribedViewModel;
+    private global::System.ComponentModel.INotifyPropertyChanged _subscribedPropertyViewModel;
     private IFilesPanelViewModel ViewModel => (IFilesPanelViewModel) DataContext;
 
     public FilesPanelView()
@@ -58,11 +63,17 @@ public partial class FilesPanelView : UserControl
         SubscribeToEvents();
         // Tunnel routing is required because DataGrid handles Enter before bubbling handlers run.
         FilesDataGrid.AddHandler(KeyDownEvent, OnDataGridPreviewKeyDown, RoutingStrategies.Tunnel);
+        BriefScrollViewer.AddHandler(KeyDownEvent, OnDataGridPreviewKeyDown, RoutingStrategies.Tunnel);
         FilesDataGrid.AddHandler(KeyUpEvent, (_, args) =>
         {
             if (args.Key is Key.LeftShift or Key.RightShift) _rangeAnchor = null;
         }, RoutingStrategies.Tunnel);
+        BriefScrollViewer.AddHandler(KeyUpEvent, (_, args) =>
+        {
+            if (args.Key is Key.LeftShift or Key.RightShift) _rangeAnchor = null;
+        }, RoutingStrategies.Tunnel);
         FilesDataGrid.AddHandler(DragDrop.DropEvent, OnDrop);
+        BriefScrollViewer.AddHandler(DragDrop.DropEvent, OnDrop);
         DirectorySelectorControl.DirectoryTextBox.GotFocus += OnDirectoryTextBoxGotFocus;
 
         _timer = new Timer {Interval = DragAndDropDelay};
@@ -81,6 +92,12 @@ public partial class FilesPanelView : UserControl
             _subscribedViewModel = null;
         }
 
+        if (_subscribedPropertyViewModel is not null)
+        {
+            _subscribedPropertyViewModel.PropertyChanged -= ViewModelOnPropertyChanged;
+            _subscribedPropertyViewModel = null;
+        }
+
         if (DataContext is not IFilesPanelViewModel viewModel)
         {
             return;
@@ -89,17 +106,42 @@ public partial class FilesPanelView : UserControl
         _subscribedViewModel = viewModel;
         viewModel.Activated += ViewModelOnActivated;
         viewModel.Deactivated += ViewModelOnDeactivated;
+        if (viewModel is global::System.ComponentModel.INotifyPropertyChanged propertyViewModel)
+        {
+            _subscribedPropertyViewModel = propertyViewModel;
+            propertyViewModel.PropertyChanged += ViewModelOnPropertyChanged;
+        }
+        SetListingVisibility(viewModel.IsBriefView);
         FilesDataGrid.Classes.Set(InactivePaneClass, !viewModel.IsActive);
+        BriefScrollViewer.Classes.Set(InactivePaneClass, !viewModel.IsActive);
         viewModel.SelectionAdded += ViewModelOnSelectionAdded;
         viewModel.SelectionRemoved += ViewModelOnSelectionRemoved;
     }
 
-    private void ViewModelOnDeactivated(object sender, EventArgs e) =>
+    private void ViewModelOnPropertyChanged(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(IFilesPanelViewModel.IsBriefView) or null)
+        {
+            SetListingVisibility(ViewModel.IsBriefView);
+        }
+    }
+
+    private void SetListingVisibility(bool isBriefView)
+    {
+        BriefScrollViewer.IsVisible = isBriefView;
+        FilesDataGrid.IsVisible = !isBriefView;
+    }
+
+    private void ViewModelOnDeactivated(object sender, EventArgs e)
+    {
         FilesDataGrid.Classes.Set(InactivePaneClass, true);
+        BriefScrollViewer.Classes.Set(InactivePaneClass, true);
+    }
 
     private void ViewModelOnActivated(object sender, EventArgs e)
     {
         FilesDataGrid.Classes.Set(InactivePaneClass, false);
+        BriefScrollViewer.Classes.Set(InactivePaneClass, false);
         if (ViewModel.HasVirtualPanel)
         {
             this.GetVisualDescendants().OfType<IVirtualPanelView>().FirstOrDefault()?.FocusListing();
@@ -164,22 +206,25 @@ public partial class FilesPanelView : UserControl
     {
         if (!_isUpdatingSelection)
         {
-            // Clicking only moves the cursor; the DataGrid selection holds explicit marks only.
-            var marked = ViewModel.SelectedFileSystemNodes;
-            var unwanted = args.AddedItems.Cast<IFileSystemNodeViewModel>().Where(i => !marked.Contains(i)).ToArray();
-            var lost = args.RemovedItems.Cast<IFileSystemNodeViewModel>().Where(marked.Contains).ToArray();
-            if (lost.Length > 0)
-            {
-                // Items removed by a reload or reset are gone from the list and cannot be re-marked.
-                var present = FilesDataGrid.ItemsSource?.Cast<object>().ToHashSet() ?? new HashSet<object>();
-                lost = lost.Where(present.Contains).ToArray();
-            }
+            var userAddedItems = args.AddedItems
+                .Cast<IFileSystemNodeViewModel>()
+                .Where(i => i is not IDirectoryViewModel {IsParentDirectory: true})
+                .ToArray();
+            var userRemovedItems = args.RemovedItems
+                .Cast<IFileSystemNodeViewModel>()
+                .ToArray();
 
-            UpdateSelection(() =>
+            ViewModel.SelectedFileSystemNodes.AddRange(userAddedItems.Where(i => !ViewModel.SelectedFileSystemNodes.Contains(i)));
+            ViewModel.SelectedFileSystemNodes.RemoveMany(userRemovedItems);
+            userAddedItems.Concat(userRemovedItems).ForEach(StopEditing);
+            if (userAddedItems.Length > 0)
             {
-                foreach (var item in unwanted) FilesDataGrid.SelectedItems.Remove(item);
-                foreach (var item in lost) FilesDataGrid.SelectedItems.Add(item);
-            });
+                ViewModel.FocusedNode = userAddedItems[^1];
+                if (FilesDataGrid.SelectedItem is null)
+                {
+                    UpdateSelection(() => FilesDataGrid.SelectedItem = userAddedItems[^1]);
+                }
+            }
             return;
         }
 
@@ -275,7 +320,8 @@ public partial class FilesPanelView : UserControl
         args.Handled = true;
         var index = Array.IndexOf(nodes, ViewModel.FocusedNode);
         if (index < 0) index = 0;
-        var step = Math.Max(1, (int) (FilesDataGrid.Bounds.Height / ViewModel.PanelRowHeight) - 1);
+        var listingHeight = ViewModel.IsBriefView ? BriefScrollViewer.Bounds.Height : FilesDataGrid.Bounds.Height;
+        var step = Math.Max(1, (int) (listingHeight / ViewModel.PanelRowHeight) - 1);
         var next = args.Key switch
         {
             Key.Up => index - 1,
@@ -316,8 +362,92 @@ public partial class FilesPanelView : UserControl
             _rangeAnchor = null;
         }
         ViewModel.FocusedNode = nodes[next];
-        FilesDataGrid.ScrollIntoView(nodes[next], FilesDataGrid.Columns.FirstOrDefault());
+        if (ViewModel.IsBriefView)
+        {
+            var item = BriefItemsControl.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.DataContext is IFileSystemNodeViewModel node &&
+                                           ReferenceEquals(node, nodes[next]));
+            item?.BringIntoView();
+        }
+        else
+        {
+            FilesDataGrid.ScrollIntoView(nodes[next], FilesDataGrid.Columns.FirstOrDefault());
+        }
         return true;
+    }
+
+    private void OnBriefItemPointerPressed(object sender, PointerPressedEventArgs args)
+    {
+        if (sender is not Control item || item.DataContext is not IFileSystemNodeViewModel node) return;
+        CancelPendingRename();
+        ActivateViewModel();
+        BriefScrollViewer.Focus();
+        var previousFocus = ViewModel.FocusedNode;
+        ViewModel.FocusedNode = node;
+        var point = args.GetCurrentPoint(this);
+        var markedPaths = ViewModel.SelectedFileSystemNodes.Select(item => item.FullPath).ToHashSet(StringComparer.Ordinal);
+
+        if (point.Properties.IsRightButtonPressed)
+        {
+            _shellContextMenuExtendedVerbs = args.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (!markedPaths.Contains(node.FullPath) && node is not IDirectoryViewModel {IsParentDirectory: true})
+                ViewModel.SetSelectedPaths(markedPaths.Append(node.FullPath));
+            return;
+        }
+        if (point.Properties.IsMiddleButtonPressed && node is IDirectoryViewModel directory)
+        {
+            args.Handled = true;
+            directory.OpenInNewTabCommand.Execute(null);
+            return;
+        }
+        if (!point.Properties.IsLeftButtonPressed) return;
+
+        var wasMarked = markedPaths.Contains(node.FullPath);
+        if (args.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            var nodes = ViewModel.FileSystemNodes.ToArray();
+            var anchor = _rangeAnchor is not null && nodes.Contains(_rangeAnchor) ? _rangeAnchor : previousFocus ?? node;
+            var anchorIndex = Array.IndexOf(nodes, anchor);
+            var targetIndex = Array.IndexOf(nodes, node);
+            var paths = new HashSet<string>(_rangeBasePaths ?? markedPaths, StringComparer.Ordinal);
+            for (var index = Math.Min(anchorIndex, targetIndex); index <= Math.Max(anchorIndex, targetIndex); index++)
+                if (nodes[index] is not IDirectoryViewModel {IsParentDirectory: true}) paths.Add(nodes[index].FullPath);
+            _rangeAnchor = anchor;
+            _rangeBasePaths ??= new HashSet<string>(markedPaths, StringComparer.Ordinal);
+            ViewModel.SetSelectedPaths(paths);
+        }
+        else if (args.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            if (!markedPaths.Add(node.FullPath)) markedPaths.Remove(node.FullPath);
+            ViewModel.SetSelectedPaths(markedPaths);
+            _rangeAnchor = node;
+            _rangeBasePaths = new HashSet<string>(markedPaths, StringComparer.Ordinal);
+        }
+        else
+        {
+            if (!markedPaths.Contains(node.FullPath)) ViewModel.SetSelectedPaths(new[] {node.FullPath});
+            _rangeAnchor = node;
+            _rangeBasePaths = new HashSet<string>(StringComparer.Ordinal);
+            if (wasMarked && args.ClickCount == 1 && args.Source is TextBlock {Name: "BriefNameTextBlock"} textBlock)
+                ScheduleRename(node, textBlock);
+        }
+        PrepareDrag(item, node, args);
+        args.Handled = true;
+    }
+
+    private void OnBriefItemDoubleTapped(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Control {DataContext: IFileSystemNodeViewModel node}) return;
+        CancelPendingRename();
+        args.Handled = true;
+        try
+        {
+            node.OpenCommand.Execute(null);
+        }
+        catch (Exception exception) when (!UiExceptionGuard.IsFatal(exception))
+        {
+            UiExceptionGuard.Handle(exception, "Opening a file-system item");
+        }
     }
 
     private static async Task CalculateDirectorySizeAsync(IDirectoryViewModel directory)
@@ -380,7 +510,7 @@ public partial class FilesPanelView : UserControl
         }
 
         ProcessPointerClickInCell(args.PointerPressedEventArgs, args.Cell);
-        PrepareDrag(args);
+        PrepareDrag(args.Cell, node, args.PointerPressedEventArgs);
     }
 
     private void OnDirectoryTextBoxGotFocus(object sender, FocusChangedEventArgs args) => ActivateViewModel();
@@ -450,37 +580,27 @@ public partial class FilesPanelView : UserControl
 
     private static void StopEditing(IFileSystemNodeViewModel viewModel) => viewModel.IsEditing = false;
 
-    private void PrepareDrag(DataGridCellPointerPressedEventArgs e)
+    private void PrepareDrag(Control item, IFileSystemNodeViewModel node, PointerPressedEventArgs args)
     {
         _timer.Stop();
 
-        if (!e.PointerPressedEventArgs.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        if (e.Cell.DataContext is not IFileSystemNodeViewModel {IsEditing: false})
-        {
-            return;
-        }
-
-        if (e.Cell.DataContext is IDirectoryViewModel {IsParentDirectory: true})
+        if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed || node is null or {IsEditing: true} ||
+            node is IDirectoryViewModel {IsParentDirectory: true})
         {
             return;
         }
 
         _isCellPressed = true;
-        e.Cell.PointerReleased += CellOnPointerReleased;
+        item.PointerReleased += CellOnPointerReleased;
 
-        _pointerEventArgs = e.PointerPressedEventArgs;
-        _dataContextProvider = e.Cell;
+        _pointerEventArgs = args;
+        _dataContextProvider = item;
         _timer.Start();
     }
 
     private void CellOnPointerReleased(object sender, PointerReleasedEventArgs e)
     {
-        var cell = (DataGridCell) sender;
-        cell.PointerReleased -= CellOnPointerReleased;
+        if (sender is Control item) item.PointerReleased -= CellOnPointerReleased;
         _isCellPressed = false;
     }
 

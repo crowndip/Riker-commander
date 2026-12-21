@@ -40,6 +40,8 @@ public abstract partial class FileSystemNodeViewModelBase : ViewModelBase, IFile
 
     [Reactive] private bool _isCursor;
 
+    [Reactive] private bool _isMarked;
+
     public bool IsArchive => _fileSystemNodeFacade.CheckIfNodeIsArchive(FullPath);
 
     public bool ShouldShowOpenSubmenu { get; }

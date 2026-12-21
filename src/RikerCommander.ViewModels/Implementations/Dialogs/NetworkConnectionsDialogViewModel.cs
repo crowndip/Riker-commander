@@ -10,6 +10,9 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using RikerCommander.Avalonia.Interfaces;
 using RikerCommander.Services.Abstractions;
+using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
+using RikerCommander.ViewModels.Services;
+using RikerCommander.ViewModels.Services.Interfaces;
 using ReactiveUI.Reactive;
 using ReactiveUI.SourceGenerators;
 
@@ -406,9 +409,11 @@ public static class NetworkConnectionService
 /// Integrated equivalent of Total Commander's Network Connections dialog.
 /// It inventories active mappings/mounts and safely delegates authentication to the OS.
 /// </summary>
-public sealed partial class NetworkConnectionsDialogViewModel : DialogViewModelBase
+public sealed partial class NetworkConnectionsDialogViewModel :
+    ParameterizedDialogViewModelBase<DialogResultBase, NetworkConnectionsNavigationParameter>
 {
     private readonly IResourceOpeningService _resourceOpeningService;
+    private readonly IDialogService _dialogService;
     private readonly NetworkConnectionPlatform _platform;
 
     public ObservableCollection<NetworkConnectionInfo> Connections { get; } = new();
@@ -418,27 +423,38 @@ public sealed partial class NetworkConnectionsDialogViewModel : DialogViewModelB
     [Reactive] private string _remotePath;
     [Reactive] private bool _persistent = true;
     [Reactive] private bool _isBusy;
+    [Reactive] private bool _isDisconnectOnly;
     [Reactive] private string _statusMessage;
+
+    public string DialogTitle => IsDisconnectOnly ? "Disconnect Network Drives" : "Network Connections";
+    public bool ShowConnectionInput => !IsDisconnectOnly;
+    public bool ShowConnectButton => !IsDisconnectOnly;
+    public bool ShowBrowseButtons => !IsDisconnectOnly;
 
     public string LocalNameLabel => _platform == NetworkConnectionPlatform.Windows
         ? "Drive letter (optional)"
         : "Local name is assigned by the operating system";
 
-    public string PlatformHelp => _platform switch
-    {
-        NetworkConnectionPlatform.Windows => @"Enter a UNC path such as \\server\share. Windows Credential Manager handles authentication.",
-        NetworkConnectionPlatform.Linux => "Enter an smb://, sftp://, ftp(s)://, dav(s):// or nfs:// URI. GIO handles authentication and mounting.",
-        _ => "Enter an smb://, sftp://, ftp(s)://, dav(s):// or nfs:// URI. macOS handles authentication and mounting."
-    };
+    public string PlatformHelp => IsDisconnectOnly
+        ? "Select an active network mapping or mount and choose Disconnect selected."
+        : _platform switch
+        {
+            NetworkConnectionPlatform.Windows => @"Enter a UNC path such as \\server\share. Windows Credential Manager handles authentication.",
+            NetworkConnectionPlatform.Linux => "Enter an smb://, sftp://, ftp(s)://, dav(s):// or nfs:// URI. GIO handles authentication and mounting.",
+            _ => "Enter an smb://, sftp://, ftp(s)://, dav(s):// or nfs:// URI. macOS handles authentication and mounting."
+        };
 
     public ICommand RefreshCommand { get; }
     public ICommand ConnectCommand { get; }
     public ICommand DisconnectCommand { get; }
     public ICommand BrowseCommand { get; }
+    public ICommand BrowseNetworkCommand { get; }
 
-    public NetworkConnectionsDialogViewModel(IResourceOpeningService resourceOpeningService)
+    public NetworkConnectionsDialogViewModel(
+        IResourceOpeningService resourceOpeningService, IDialogService dialogService = null)
     {
         _resourceOpeningService = resourceOpeningService;
+        _dialogService = dialogService;
         _platform = NetworkConnectionService.CurrentPlatform;
         LocalName = _platform == NetworkConnectionPlatform.Windows ? "Z:" : string.Empty;
         RemotePath = _platform == NetworkConnectionPlatform.Windows ? @"\\server\share" : "smb://server/share";
@@ -446,7 +462,33 @@ public sealed partial class NetworkConnectionsDialogViewModel : DialogViewModelB
         ConnectCommand = ReactiveCommand.CreateFromTask(ConnectAsync);
         DisconnectCommand = ReactiveCommand.CreateFromTask(DisconnectAsync);
         BrowseCommand = ReactiveCommand.Create(BrowseSelected);
+        BrowseNetworkCommand = ReactiveCommand.CreateFromTask(BrowseNetworkAsync);
         _ = RefreshAsync();
+    }
+
+    public override void Activate(NetworkConnectionsNavigationParameter parameter)
+    {
+        IsDisconnectOnly = parameter.DisconnectOnly;
+        this.RaisePropertyChanged(nameof(DialogTitle));
+        this.RaisePropertyChanged(nameof(ShowConnectionInput));
+        this.RaisePropertyChanged(nameof(ShowConnectButton));
+        this.RaisePropertyChanged(nameof(ShowBrowseButtons));
+        this.RaisePropertyChanged(nameof(PlatformHelp));
+        if (IsDisconnectOnly)
+        {
+            StatusMessage = "Select an active network mapping or mount to disconnect.";
+        }
+    }
+
+    private Task BrowseNetworkAsync()
+    {
+        if (_dialogService is null)
+        {
+            StatusMessage = "The network browser is unavailable in this application configuration.";
+            return Task.CompletedTask;
+        }
+
+        return _dialogService.ShowDialogAsync(nameof(NetworkNeighborhoodDialogViewModel));
     }
 
     private async Task RefreshAsync()

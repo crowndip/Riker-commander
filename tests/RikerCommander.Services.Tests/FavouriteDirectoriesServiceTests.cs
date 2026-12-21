@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RikerCommander.DataAccess.Models;
@@ -77,6 +78,7 @@ public class FavouriteDirectoriesServiceTests
         var path = service.FavouriteDirectories.Single();
 
         Assert.Equal(DirectoryPath, path);
+        Assert.Equal(DirectoryPath, service.GetDirectoryName(path));
     }
 
     [Fact]
@@ -277,8 +279,41 @@ public class FavouriteDirectoriesServiceTests
                 Times.Once);
     }
 
+    [Fact]
+    public void TestSetDirectoryNamePersistsAliasAndKeepsPathIdentity()
+    {
+        var savedDirectories = new FavouriteDirectories
+        {
+            Directories = new List<FavouriteDirectory> { new() { FullPath = DirectoryPath } }
+        };
+        var repository = new Mock<IRepository<FavouriteDirectories>>();
+        repository.Setup(m => m.GetById(FavouriteDirectoriesKey)).Returns(() => savedDirectories);
+        repository.Setup(m => m.Upsert(FavouriteDirectoriesKey,
+                It.Is<FavouriteDirectories>(directories => directories.Directories.Count == 1 &&
+                    directories.Directories[0].FullPath == DirectoryPath && directories.Directories[0].Name == "Work")))
+            .Callback<string, FavouriteDirectories>((_, directories) => savedDirectories = directories)
+            .Verifiable();
+        var uow = new Mock<IUnitOfWork>();
+        uow.Setup(m => m.GetRepository<FavouriteDirectories>()).Returns(repository.Object);
+        _autoMocker.Setup<IUnitOfWorkFactory, IUnitOfWork>(m => m.Create()).Returns(uow.Object);
+        _autoMocker.Setup<IPathService, string>(m => m.RightTrimPathSeparators(DirectoryPath)).Returns(DirectoryPath);
+
+        var service = _autoMocker.CreateInstance<FavouriteDirectoriesService>();
+        Assert.Equal(DirectoryPath, service.GetDirectoryName(DirectoryPath));
+
+        service.SetDirectoryName(DirectoryPath, "Work");
+
+        Assert.Equal("Work", service.GetDirectoryName(DirectoryPath));
+        Assert.Equal(DirectoryPath, Assert.Single(service.FavouriteDirectories));
+
+        var reloadedService = _autoMocker.CreateInstance<FavouriteDirectoriesService>();
+        Assert.Equal("Work", reloadedService.GetDirectoryName(DirectoryPath));
+        Assert.Equal(DirectoryPath, Assert.Single(reloadedService.FavouriteDirectories));
+        repository.Verify();
+    }
+
     [Theory]
-    [InlineData(0, 2, ThirdDirectory, DirectoryPath, SecondDirectory)]
+    [InlineData(0, 2, SecondDirectory, ThirdDirectory, DirectoryPath)]
     [InlineData(1, 1, DirectoryPath, SecondDirectory, ThirdDirectory)]
     [InlineData(0, 1, SecondDirectory, DirectoryPath, ThirdDirectory)]
     [InlineData(2, 1, DirectoryPath, ThirdDirectory, SecondDirectory)]
@@ -326,11 +361,37 @@ public class FavouriteDirectoriesServiceTests
 
         service.MoveDirectory(fromIndex, toIndex);
 
-        repository
-            .Setup(m => m.Upsert(FavouriteDirectoriesKey,
-                It.Is<FavouriteDirectories>(fd =>
-                    fd.Directories.Equals(updatedDirectories))))
-            .Verifiable();
+        repository.Verify(m => m.Upsert(FavouriteDirectoriesKey,
+            It.Is<FavouriteDirectories>(fd => fd.Directories.Select(directory => directory.FullPath)
+                .SequenceEqual(new[] {newFirst, newSecond, newThird}))), Times.Once);
+    }
+
+    [Fact]
+    public void MoveDirectoryRaisesOrderChangedAfterPersistingTheNewOrder()
+    {
+        var service = CreateServiceWithFavorites(DirectoryPath, SecondDirectory, ThirdDirectory);
+        var orderChanged = false;
+        service.DirectoryOrderChanged += (_, _) => orderChanged = true;
+
+        service.MoveDirectory(0, 2);
+
+        Assert.True(orderChanged);
+        Assert.Equal(new[] {SecondDirectory, ThirdDirectory, DirectoryPath}, service.FavouriteDirectories);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(3, 0)]
+    [InlineData(0, -1)]
+    [InlineData(0, 3)]
+    public void MoveDirectoryRejectsOutOfRangeIndexesWithoutMutatingFavorites(int fromIndex, int toIndex)
+    {
+        var service = CreateServiceWithFavorites(DirectoryPath, SecondDirectory, ThirdDirectory);
+        var before = service.FavouriteDirectories.ToArray();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => service.MoveDirectory(fromIndex, toIndex));
+
+        Assert.Equal(before, service.FavouriteDirectories);
     }
 
     [Theory]
@@ -367,5 +428,21 @@ public class FavouriteDirectoriesServiceTests
 
         var actualResult = service.ContainsDirectory(directory);
         Assert.Equal(expectedResult, actualResult);
+    }
+
+    private FavouriteDirectoriesService CreateServiceWithFavorites(params string[] favorites)
+    {
+        var repository = new Mock<IRepository<FavouriteDirectories>>();
+        repository.Setup(value => value.GetById(FavouriteDirectoriesKey)).Returns(new FavouriteDirectories
+        {
+            Directories = favorites.Select(path => new FavouriteDirectory {FullPath = path}).ToList()
+        });
+        var uow = new Mock<IUnitOfWork>();
+        uow.Setup(value => value.GetRepository<FavouriteDirectories>()).Returns(repository.Object);
+        _autoMocker.Setup<IUnitOfWorkFactory, IUnitOfWork>(value => value.Create()).Returns(uow.Object);
+        _autoMocker.Setup<IPathService, string>(value => value.RightTrimPathSeparators(It.IsAny<string>()))
+            .Returns<string>(path => path);
+
+        return _autoMocker.CreateInstance<FavouriteDirectoriesService>();
     }
 }

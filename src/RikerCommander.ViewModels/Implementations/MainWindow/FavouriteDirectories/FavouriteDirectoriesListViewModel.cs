@@ -36,6 +36,7 @@ public class FavouriteDirectoriesListViewModel : ViewModelBase, IFavouriteDirect
     {
         _favouriteDirectoriesService.DirectoryAdded += FavouriteDirectoriesServiceOnDirectoryAdded;
         _favouriteDirectoriesService.DirectoryRemoved += FavouriteDirectoriesServiceOnDirectoryRemoved;
+        _favouriteDirectoriesService.DirectoryOrderChanged += FavouriteDirectoriesServiceOnDirectoryOrderChanged;
     }
 
     private void FavouriteDirectoriesServiceOnDirectoryAdded(object sender, FavouriteDirectoriesListChangedEventArgs args)
@@ -52,6 +53,21 @@ public class FavouriteDirectoriesListViewModel : ViewModelBase, IFavouriteDirect
 
         UnsubscribeFromEvents(viewModel);
         _directories.Remove(viewModel);
+    }
+
+    private void FavouriteDirectoriesServiceOnDirectoryOrderChanged(object sender, System.EventArgs args)
+    {
+        var orderedDirectories = _favouriteDirectoriesService.FavouriteDirectories
+            .Select(path => _directoriesDictionary[path])
+            .ToArray();
+        for (var index = 0; index < orderedDirectories.Length; index++)
+        {
+            var currentIndex = _directories.IndexOf(orderedDirectories[index]);
+            if (currentIndex != index)
+            {
+                _directories.Move(currentIndex, index);
+            }
+        }
     }
 
     private IFavouriteDirectoryViewModel CreateFrom(string fullPath)

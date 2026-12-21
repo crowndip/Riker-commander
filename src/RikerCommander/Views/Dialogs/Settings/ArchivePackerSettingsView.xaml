@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RikerCommander.Views.Dialogs.Settings.ArchivePackerSettingsView">
+    <Grid Margin="10" RowDefinitions="Auto,Auto,Auto">
+        <TextBlock Classes="settingsTabTextBlock" Text="Preferred format for new archives" />
+        <ComboBox Grid.Row="1" Margin="0,8" ItemsSource="{Binding AvailableArchiveTypes}"
+                  SelectedItem="{Binding SelectedArchiveType, Mode=TwoWay}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Grid.Row="2" TextWrapping="Wrap"
+                   Text="This sets the default format selected by Pack. The Pack dialog can still choose another supported format. Compression tuning, encryption, multi-volume archives and external packer programs are not currently supported." />
+    </Grid>
+</UserControl>

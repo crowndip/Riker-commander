@@ -95,6 +95,30 @@ public class FavouriteDirectoriesListViewModelTests
         Assert.Empty(viewModel.Directories);
     }
 
+    [Fact]
+    public void DirectoryOrderChangedRefreshesFavoriteBarFromServiceOrder()
+    {
+        var paths = new List<string> {Dir, SecondDir, ThirdDir};
+        var first = new Mock<IFavouriteDirectoryViewModel>();
+        var second = new Mock<IFavouriteDirectoryViewModel>();
+        var third = new Mock<IFavouriteDirectoryViewModel>();
+        var service = _autoMocker.GetMock<IFavouriteDirectoriesService>();
+        service.SetupGet(value => value.FavouriteDirectories).Returns(() => paths);
+        _autoMocker.Setup<IFavouriteDirectoryViewModelFactory, IFavouriteDirectoryViewModel>(value => value.Create(Dir))
+            .Returns(first.Object);
+        _autoMocker.Setup<IFavouriteDirectoryViewModelFactory, IFavouriteDirectoryViewModel>(value => value.Create(SecondDir))
+            .Returns(second.Object);
+        _autoMocker.Setup<IFavouriteDirectoryViewModelFactory, IFavouriteDirectoryViewModel>(value => value.Create(ThirdDir))
+            .Returns(third.Object);
+        var viewModel = _autoMocker.CreateInstance<FavouriteDirectoriesListViewModel>();
+        paths.RemoveAt(2);
+        paths.Insert(0, ThirdDir);
+
+        service.Raise(value => value.DirectoryOrderChanged += null, System.EventArgs.Empty);
+
+        Assert.Equal(new[] {third.Object, first.Object, second.Object}, viewModel.Directories);
+    }
+
     [Theory]
     [InlineData(0, 2, 1, 2, 0)]
     [InlineData(1, 1, 0, 1, 2)]

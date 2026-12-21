@@ -80,8 +80,9 @@ public static class DirectorySynchronizationPlanner
         }
 
         if (leftFile.Length == rightFile.Length &&
-            Math.Abs((leftFile.LastWriteUtc - rightFile.LastWriteUtc).TotalSeconds) <= tolerance &&
-            (!compareFileContents || string.Equals(leftFile.ContentHash, rightFile.ContentHash, StringComparison.Ordinal)))
+            (compareFileContents
+                ? string.Equals(leftFile.ContentHash, rightFile.ContentHash, StringComparison.Ordinal)
+                : Math.Abs((leftFile.LastWriteUtc - rightFile.LastWriteUtc).TotalSeconds) <= tolerance))
         {
             return new DirectorySynchronizationItem(relativePath, Describe(leftFile), Describe(rightFile),
                 DirectorySynchronizationAction.None);

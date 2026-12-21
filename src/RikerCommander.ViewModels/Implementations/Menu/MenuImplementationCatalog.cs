@@ -58,6 +58,9 @@ public static class MenuImplementationCatalog
         MenuCommandIds.UnmapNetworkDrive,
         MenuCommandIds.ShareDirectory,
         MenuCommandIds.UnshareDirectory,
+        MenuCommandIds.ShowAdminShares,
+        MenuCommandIds.ArchiveSettings,
+        MenuCommandIds.SendEmail,
         MenuCommandIds.ConnectFtp,
         MenuCommandIds.NewFtpConnection,
         MenuCommandIds.ToggleFtpHiddenFiles,
@@ -87,10 +90,7 @@ public static class MenuImplementationCatalog
 
     private static readonly HashSet<string> MissingIds = new(StringComparer.OrdinalIgnoreCase)
     {
-        MenuCommandIds.ArchiveSettings,
-        MenuCommandIds.ShowAdminShares,
-        MenuCommandIds.PortConnection,
-        MenuCommandIds.SendEmail
+        MenuCommandIds.PortConnection
     };
 
     public static MenuImplementationStatus GetStatus(string commandId)

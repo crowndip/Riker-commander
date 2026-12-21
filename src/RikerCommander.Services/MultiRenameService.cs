@@ -19,7 +19,7 @@ public sealed class MultiRenameService : IMultiRenameService
 {
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
     private static readonly Regex PlaceholderRegex = new(
-        @"\[(?<key>[A-Za-z])(?<args>[0-9\-]*)\]",
+        @"\[(?<key>[A-Za-z])(?<args>-?\d+(?:[-,]-?\d*)?)?\]",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         RegexTimeout);
     private static readonly HashSet<string> WindowsReservedNames = new(
@@ -308,27 +308,40 @@ public sealed class MultiRenameService : IMultiRenameService
             ? DateTime.Now
             : item.LastModifiedDateTime;
 
-        string Expand(string pattern) => PlaceholderRegex.Replace(pattern ?? string.Empty, match =>
+        string Expand(string pattern)
         {
-            var key = match.Groups["key"].Value;
-            var args = match.Groups["args"].Value;
-
-            return key switch
+            var inlineCase = 0;
+            return PlaceholderRegex.Replace(pattern ?? string.Empty, match =>
             {
-                "N" => Slice(baseName, args),
-                "E" => Slice(extension, args),
-                "P" => _pathService.GetFileName(_pathService.GetParentDirectory(item.FullPath)),
-                "C" => counter.ToString(CultureInfo.InvariantCulture)
-                    .PadLeft(Math.Max(1, rule.CounterDigits), '0'),
-                "Y" => timestamp.ToString("yyyy", CultureInfo.InvariantCulture),
-                "M" => timestamp.ToString("MM", CultureInfo.InvariantCulture),
-                "D" => timestamp.ToString("dd", CultureInfo.InvariantCulture),
-                "h" => timestamp.ToString("HH", CultureInfo.InvariantCulture),
-                "m" => timestamp.ToString("mm", CultureInfo.InvariantCulture),
-                "s" => timestamp.ToString("ss", CultureInfo.InvariantCulture),
-                _ => match.Value
-            };
-        });
+                var key = match.Groups["key"].Value;
+                var args = match.Groups["args"].Value;
+                if (key is "U" or "L" or "n")
+                {
+                    inlineCase = key switch {"U" => 1, "L" => -1, _ => 2};
+                    return string.Empty;
+                }
+
+                var expanded = key switch
+                {
+                    "N" => Slice(baseName, args),
+                    "E" => Slice(extension, args),
+                    "P" => Slice(_pathService.GetFileName(_pathService.GetParentDirectory(item.FullPath)), args),
+                    "G" => Slice(_pathService.GetFileName(_pathService.GetParentDirectory(
+                        _pathService.GetParentDirectory(item.FullPath))), args),
+                    "C" => counter.ToString(CultureInfo.InvariantCulture)
+                        .PadLeft(Math.Max(1, rule.CounterDigits), '0'),
+                    "Y" => timestamp.ToString("yyyy", CultureInfo.InvariantCulture),
+                    "M" => timestamp.ToString("MM", CultureInfo.InvariantCulture),
+                    "D" => timestamp.ToString("dd", CultureInfo.InvariantCulture),
+                    "h" => timestamp.ToString("HH", CultureInfo.InvariantCulture),
+                    "m" => timestamp.ToString("mm", CultureInfo.InvariantCulture),
+                    "s" => timestamp.ToString("ss", CultureInfo.InvariantCulture),
+                    _ => match.Value
+                };
+
+                return ApplyInlineCase(expanded, inlineCase);
+            });
+        }
 
         var name = Expand(rule.NamePattern);
         var newExtension = item.IsDirectory ? string.Empty : Expand(rule.ExtensionPattern);
@@ -524,6 +537,23 @@ public sealed class MultiRenameService : IMultiRenameService
         }
     }
 
+    private static string ApplyInlineCase(string value, int mode)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        var textInfo = CultureInfo.CurrentCulture.TextInfo;
+        return mode switch
+        {
+            1 => textInfo.ToUpper(value),
+            -1 => textInfo.ToLower(value),
+            2 => textInfo.ToUpper(value[..1]) + textInfo.ToLower(value[1..]),
+            _ => value
+        };
+    }
+
     private static string ApplyCase(string value, MultiRenameCase mode)
     {
         if (string.IsNullOrEmpty(value))
@@ -550,25 +580,49 @@ public sealed class MultiRenameService : IMultiRenameService
             return value;
         }
 
-        var parts = arguments.Split('-', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0 || !int.TryParse(parts[0], out var start))
+        var separatorIndex = arguments.IndexOfAny(new[] {'-', ','}, arguments[0] == '-' ? 1 : 0);
+        var startText = separatorIndex < 0 ? arguments : arguments[..separatorIndex];
+        if (!int.TryParse(startText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var start))
         {
             return value;
         }
 
-        start = Math.Max(1, start);
-        if (start > value.Length)
+        var startIndex = start < 0 ? value.Length + start : start - 1;
+        startIndex = Math.Clamp(startIndex, 0, value.Length);
+        if (separatorIndex < 0)
         {
-            return string.Empty;
+            return value[startIndex..];
         }
 
-        var end = value.Length;
-        if (parts.Length > 1 && int.TryParse(parts[1], out var parsedEnd))
+        var endText = arguments[(separatorIndex + 1)..];
+        if (endText.Length == 0)
         {
-            end = Math.Min(value.Length, Math.Max(start, parsedEnd));
+            return value[startIndex..];
         }
 
-        return value[(start - 1)..end];
+        if (!int.TryParse(endText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var end))
+        {
+            return value;
+        }
+
+        int endExclusive;
+        if (arguments[separatorIndex] == ',')
+        {
+            if (end <= 0)
+            {
+                return string.Empty;
+            }
+            endExclusive = startIndex + end;
+        }
+        else
+        {
+            endExclusive = end < 0
+                ? value.Length + end + 1
+                : start < 0 ? value.Length - end + 1 : end;
+        }
+
+        endExclusive = Math.Clamp(endExclusive, startIndex, value.Length);
+        return value[startIndex..endExclusive];
     }
 
     private sealed class StagedRename

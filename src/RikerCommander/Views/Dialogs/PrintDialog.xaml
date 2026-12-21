@@ -7,7 +7,7 @@
         x:Class="RikerCommander.Views.Dialogs.PrintDialog"
         Width="900" Height="650" MinWidth="700" MinHeight="500"
         Title="Print">
-    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="14">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="14">
         <TextBlock Text="{Binding SourceDescription}" FontWeight="Bold"
                    TextTrimming="CharacterEllipsis" Margin="0,0,0,10" />
 
@@ -29,19 +29,57 @@
                       Content="Landscape" IsChecked="{Binding Landscape}" />
         </Grid>
 
-        <Grid Grid.Row="2" RowDefinitions="Auto,*">
+        <WrapPanel Grid.Row="2" Margin="0,0,0,8" IsVisible="{Binding IsDirectoryListing}">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Masks" />
+            <TextBox Width="180" Margin="0,0,10,0" Text="{Binding NameMask}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Listing:" />
+            <CheckBox Margin="0,0,12,0" Content="Files" IsChecked="{Binding IncludeFiles}" />
+            <CheckBox Margin="0,0,12,0" Content="Directories" IsChecked="{Binding IncludeDirectories}" />
+            <CheckBox Margin="0,0,12,0" Content="Hidden" IsChecked="{Binding IncludeHidden}" />
+            <CheckBox Margin="0,0,12,0" Content="System" IsChecked="{Binding IncludeSystem}" />
+            <CheckBox Margin="0,0,12,0" Content="Modified date" IsChecked="{Binding IncludeModified}" />
+            <CheckBox Margin="0,0,12,0" Content="Size" IsChecked="{Binding IncludeSize}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Sort" />
+            <ComboBox Width="105" Margin="0,0,8,0" ItemsSource="{Binding SortOrders}" SelectedItem="{Binding SelectedSortOrder}" />
+            <CheckBox Margin="0,0,12,0" Content="Descending" IsChecked="{Binding SortDescending}" />
+            <CheckBox Margin="0,0,12,0" Content="Case-sensitive sort" IsChecked="{Binding CaseSensitiveSort}" />
+            <CheckBox Margin="0,0,12,0" Content="Directories first" IsChecked="{Binding DirectoriesFirst}" />
+            <CheckBox Margin="0,0,12,0" Content="Full paths" IsChecked="{Binding ShowFullPaths}" />
+            <CheckBox Margin="0,0,12,0" Content="Attributes" IsChecked="{Binding IncludeAttributes}" />
+            <CheckBox Margin="0,0,12,0" Content="Separate extension" IsChecked="{Binding SeparateExtension}" />
+            <CheckBox Margin="0,0,12,0" Content="Created" IsChecked="{Binding IncludeCreated}" />
+            <CheckBox Margin="0,0,12,0" Content="Accessed" IsChecked="{Binding IncludeAccessed}" />
+            <CheckBox Margin="0,0,12,0" Content="Readable sizes" IsChecked="{Binding HumanReadableSizes}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Date format" />
+            <ComboBox Width="105" Margin="0,0,8,0" ItemsSource="{Binding DateFormats}" SelectedItem="{Binding SelectedDateFormat}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Output" />
+            <ComboBox Width="145" Margin="0,0,8,0" ItemsSource="{Binding OutputFormats}" SelectedItem="{Binding SelectedOutputFormat}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Entry limit" />
+            <ComboBox Width="85" Margin="0,0,8,0" ItemsSource="{Binding EntryLimits}" SelectedItem="{Binding SelectedEntryLimit}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Depth" />
+            <ComboBox Width="65" Margin="0,0,8,0" ItemsSource="{Binding DepthLimits}" SelectedItem="{Binding SelectedDepthLimit}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Min bytes" />
+            <TextBox Width="80" Margin="0,0,8,0" Text="{Binding MinimumFileSizeText}" />
+            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="Max bytes" />
+            <TextBox Width="80" Margin="0,0,8,0" Text="{Binding MaximumFileSizeText}" />
+            <CheckBox Margin="0,0,12,0" Content="Directory headings" IsChecked="{Binding IncludeDirectoryHeadings}" />
+            <CheckBox Margin="0,0,12,0" Content="Summary" IsChecked="{Binding IncludeSummary}" />
+            <Button Content="Refresh preview" Command="{Binding RefreshPreviewCommand}" />
+        </WrapPanel>
+
+        <Grid Grid.Row="3" RowDefinitions="Auto,*">
             <TextBlock Text="Preview" Margin="0,0,0,6" />
             <TextBox Grid.Row="1" Text="{Binding PreviewText}" IsReadOnly="True" AcceptsReturn="True"
                      FontFamily="Consolas,Menlo,monospace" TextWrapping="NoWrap"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
         </Grid>
 
-        <StackPanel Grid.Row="3" Margin="0,10,0,0">
+        <StackPanel Grid.Row="4" Margin="0,10,0,0">
             <TextBlock Text="{Binding PlatformLayoutNote}" TextWrapping="Wrap" Opacity="0.75" />
             <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
-        <Grid Grid.Row="4" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto">
+        <Grid Grid.Row="5" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto">
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" VerticalAlignment="Center" />
             <Button Grid.Column="1" Classes="dialogButton transparentDialogButton"
                     Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />

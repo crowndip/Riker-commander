@@ -27,6 +27,8 @@ public interface IFileSystemNodeViewModel
 
     bool IsCursor { get; set; }
 
+    bool IsMarked { get; set; }
+
     ICommand OpenCommand { get; }
 
     ICommand OpenWithCommand { get; }

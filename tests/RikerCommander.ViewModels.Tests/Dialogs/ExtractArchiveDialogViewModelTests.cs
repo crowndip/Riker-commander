@@ -31,4 +31,47 @@ public sealed class ExtractArchiveDialogViewModelTests
         Assert.True(viewModel.CanExtract);
         Assert.Contains("2 of 3", viewModel.StatusMessage);
     }
+
+    [Fact]
+    public void MaskCommandsApplyIncludeAndExcludePatternsToArchivePaths()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SelectNoneCommand.Execute(null);
+        viewModel.Mask = "*.txt;*.cs|private/*;*.cs";
+
+        viewModel.SelectMatchingCommand.Execute(null);
+
+        Assert.True(viewModel.Entries.Single(entry => entry.Key == "docs/readme.txt").IsSelected);
+        Assert.False(viewModel.Entries.Single(entry => entry.Key == "src/main.cs").IsSelected);
+        Assert.False(viewModel.Entries.Single(entry => entry.Key == "private/notes.txt").IsSelected);
+        Assert.False(viewModel.Entries.Single(entry => entry.Key == "images/logo.png").IsSelected);
+    }
+
+    [Fact]
+    public void ExcludeOnlyMaskStartsFromAllArchiveEntries()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Mask = "*|*.tmp";
+
+        viewModel.UnselectMatchingCommand.Execute(null);
+
+        Assert.False(viewModel.Entries.Single(entry => entry.Key == "docs/readme.txt").IsSelected);
+        Assert.True(viewModel.Entries.Single(entry => entry.Key == "cache/state.tmp").IsSelected);
+    }
+
+    private static ExtractArchiveDialogViewModel CreateViewModel()
+    {
+        var viewModel = new ExtractArchiveDialogViewModel();
+        viewModel.Activate(new ExtractArchiveNavigationParameter(
+            "archive.zip",
+            new[]
+            {
+                new ArchiveEntryInfo("docs/readme.txt", false, 10, 5),
+                new ArchiveEntryInfo("src/main.cs", false, 20, 10),
+                new ArchiveEntryInfo("private/notes.txt", false, 30, 15),
+                new ArchiveEntryInfo("images/logo.png", false, 40, 20),
+                new ArchiveEntryInfo("cache/state.tmp", false, 50, 25)
+            }));
+        return viewModel;
+    }
 }

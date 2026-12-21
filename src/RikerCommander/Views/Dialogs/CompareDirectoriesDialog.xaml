@@ -2,9 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:p="clr-namespace:RikerCommander.Properties"
         x:Class="RikerCommander.Views.Dialogs.CompareDirectoriesDialog"
-        Width="540" Height="330"
+        Width="540" Height="360"
         Title="Compare Directories">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="16">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="16">
         <TextBlock Text="Mark files that differ between the two pane listings."
                    FontWeight="Bold" TextWrapping="Wrap" />
         <CheckBox Grid.Row="1" Margin="0,12,0,0"
@@ -14,9 +14,16 @@
                   IsChecked="{Binding CompareFileTimes}" />
         <CheckBox Grid.Row="3" Content="Case-sensitive filenames"
                   IsChecked="{Binding CaseSensitiveNames}" />
-        <TextBlock Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap"
-                   Text="Missing files and files that differ in any enabled property are marked in both panes, replacing previous marks. If both size and time are unchecked, names alone are compared. Folders and the parent entry are excluded; only listed files are compared." />
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right"
+        <CheckBox Grid.Row="4" Content="Compare file contents byte-for-byte"
+                  IsChecked="{Binding CompareFileContents}" />
+        <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,8,0,0" Spacing="8">
+            <TextBlock VerticalAlignment="Center" Text="Timestamp tolerance (seconds)" />
+            <ComboBox Width="90" ItemsSource="{Binding TimestampToleranceOptions}"
+                      SelectedItem="{Binding TimestampToleranceSeconds}" />
+        </StackPanel>
+        <TextBlock Grid.Row="6" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Text="Missing files and files that differ in any enabled property are marked in both panes, replacing previous marks. If size, time, and content are unchecked, names alone are compared. Content comparison reads matching local files; folders and the parent entry are excluded, and only listed files are compared." />
+        <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right"
                     VerticalAlignment="Bottom">
             <Button Classes="dialogButton transparentDialogButton" IsCancel="True"
                     Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />

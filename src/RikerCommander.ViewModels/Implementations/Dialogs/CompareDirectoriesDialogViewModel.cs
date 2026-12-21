@@ -9,13 +9,25 @@ public sealed partial class CompareDirectoriesDialogViewModel : DialogViewModelB
 {
     [Reactive] private bool _compareFileSizes = true;
     [Reactive] private bool _compareFileTimes = true;
+    [Reactive] private bool _compareFileContents;
     [Reactive] private bool _caseSensitiveNames;
+    private double _timestampToleranceSeconds = 2;
+
+    public double TimestampToleranceSeconds
+    {
+        get => _timestampToleranceSeconds;
+        set => this.RaiseAndSetIfChanged(ref _timestampToleranceSeconds, value);
+    }
+
+    public System.Collections.Generic.IReadOnlyList<double> TimestampToleranceOptions { get; } =
+        new[] {0d, 1d, 2d, 5d, 10d};
 
     public ICommand CompareCommand { get; }
 
     public CompareDirectoriesDialogViewModel()
     {
         CompareCommand = ReactiveCommand.Create(() =>
-            Close(new CompareDirectoriesDialogResult(CompareFileSizes, CaseSensitiveNames, CompareFileTimes)));
+            Close(new CompareDirectoriesDialogResult(
+                CompareFileSizes, CaseSensitiveNames, CompareFileTimes, CompareFileContents, TimestampToleranceSeconds)));
     }
 }

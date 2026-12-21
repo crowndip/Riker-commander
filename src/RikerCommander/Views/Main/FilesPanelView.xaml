@@ -120,6 +120,88 @@
         <tabs:TabsListView Grid.Row="1"
                            DataContext="{Binding TabsListViewModel}" />
 
+        <ScrollViewer x:Name="BriefScrollViewer" Grid.Row="2"
+                      IsVisible="{Binding IsBriefView}"
+                      Focusable="True" DragDrop.AllowDrop="True" KeyDown="OnDataGridKeyDown"
+                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="BriefItemsControl" ItemsSource="{Binding FileSystemNodes}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Vertical" ItemWidth="250" ItemHeight="24" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="briefItem" Classes.marked="{Binding IsMarked}"
+                                Classes.cursor="{Binding IsCursor}"
+                                PointerPressed="OnBriefItemPointerPressed"
+                                DoubleTapped="OnBriefItemDoubleTapped">
+                            <Border.ContextMenu>
+                                <ContextMenu Classes="smallContextMenu">
+                                    <MenuItem Header="{x:Static p:Resources.Open}" Command="{Binding OpenCommand}" />
+                                    <MenuItem Header="{x:Static p:Resources.OpenWith}" Command="{Binding OpenWithCommand}" />
+                                    <MenuItem Header="{x:Static p:Resources.Rename}" Command="{Binding RenameInDialogCommand}" />
+                                    <MenuItem Header="{x:Static p:Resources.ShowProperties}" Command="{Binding ShowPropertiesCommand}" />
+                                </ContextMenu>
+                            </Border.ContextMenu>
+                            <Grid ColumnDefinitions="24,*">
+                                <ContentControl Content="{Binding}">
+                                    <ContentControl.DataTemplates>
+                                        <DataTemplate DataType="{x:Type nodes:DirectoryViewModel}">
+                                            <Image Classes="iconImage" Margin="4,2" VerticalAlignment="Center">
+                                                <Image.Source>
+                                                    <DrawingImage>
+                                                        <DrawingImage.Drawing>
+                                                            <GeometryDrawing Brush="{DynamicResource MainWindowForegroundBrush}"
+                                                                             Geometry="M464 128H272l-64-64H48C21.49 64 0 85.49 0 112v288c0 26.51 21.49 48 48 48h416c26.51 0 48-21.49 48-48V176c0-26.51-21.49-48-48-48z" />
+                                                        </DrawingImage.Drawing>
+                                                    </DrawingImage>
+                                                </Image.Source>
+                                            </Image>
+                                        </DataTemplate>
+                                        <DataTemplate DataType="{x:Type nodes:FileViewModel}">
+                                            <controls:FileIconView />
+                                        </DataTemplate>
+                                    </ContentControl.DataTemplates>
+                                </ContentControl>
+                                <Grid Grid.Column="1">
+                                    <TextBlock Name="BriefNameTextBlock" Classes="filePanelTextBlock"
+                                               VerticalAlignment="Center" Text="{Binding FullName}"
+                                               TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsEditing}" />
+                                    <TextBox Classes="fileNameTextBox" Text="{Binding FullName}"
+                                             IsVisible="{Binding IsEditing}" LostFocus="OnFullNameTextBoxLostFocus">
+                                        <TextBox.KeyBindings>
+                                            <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                                        </TextBox.KeyBindings>
+                                    </TextBox>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ScrollViewer.KeyBindings>
+                <KeyBinding Gesture="Ctrl+C" Command="{Binding ClipboardOperationsViewModel.CopyToClipboardCommand}" />
+                <KeyBinding Gesture="Meta+C" Command="{Binding ClipboardOperationsViewModel.CopyToClipboardCommand}" />
+                <KeyBinding Gesture="Ctrl+X" Command="{Binding ClipboardOperationsViewModel.CutToClipboardCommand}" />
+                <KeyBinding Gesture="Meta+X" Command="{Binding ClipboardOperationsViewModel.CutToClipboardCommand}" />
+                <KeyBinding Gesture="Ctrl+V" Command="{Binding ClipboardOperationsViewModel.PasteFromClipboardCommand}" />
+                <KeyBinding Gesture="Meta+V" Command="{Binding ClipboardOperationsViewModel.PasteFromClipboardCommand}" />
+                <KeyBinding Gesture="Ctrl+M" Command="{Binding MultiRenameCommand}" />
+                <KeyBinding Gesture="Meta+M" Command="{Binding MultiRenameCommand}" />
+                <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding ChecksumCommand}" />
+                <KeyBinding Gesture="Meta+Shift+C" Command="{Binding ChecksumCommand}" />
+                <KeyBinding Gesture="F3" Command="{Binding ViewFileCommand}" />
+                <KeyBinding Gesture="F4" Command="{Binding OperationsViewModel.OpenInDefaultEditorCommand}" />
+                <KeyBinding Gesture="Shift+F4" Command="{Binding OperationsViewModel.OpenInAssociatedApplicationCommand}" />
+                <KeyBinding Gesture="F5" Command="{Binding OperationsViewModel.CopyCommand}" />
+                <KeyBinding Gesture="F6" Command="{Binding OperationsViewModel.MoveCommand}" />
+                <KeyBinding Gesture="F7" Command="{Binding OperationsViewModel.CreateNewDirectoryCommand}" />
+                <KeyBinding Gesture="F8" Command="{Binding OperationsViewModel.MoveToTrashCommand}" />
+                <KeyBinding Gesture="Shift+Delete" Command="{Binding OperationsViewModel.RemoveCommand}" />
+            </ScrollViewer.KeyBindings>
+        </ScrollViewer>
+
         <DataGrid x:Name="FilesDataGrid" Grid.Row="2"
                   ItemsSource="{Binding FileSystemNodes}"
                   RowHeight="{Binding PanelRowHeight}"

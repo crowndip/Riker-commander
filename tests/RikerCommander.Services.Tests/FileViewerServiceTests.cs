@@ -45,6 +45,99 @@ public sealed class FileViewerServiceTests
     }
 
     [Fact]
+    public async Task ReadPageAsyncSupportsExplicitLatin1Encoding()
+    {
+        var service = CreateService(new byte[] {0x63, 0x61, 0x66, 0xE9});
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "iso-8859-1");
+
+        Assert.Equal("café", page.Content);
+        Assert.Equal("iso-8859-1", page.EncodingName);
+        Assert.False(page.IsProbablyBinary);
+    }
+
+    [Fact]
+    public async Task ReadPageAsyncSupportsExplicitAsciiEncoding()
+    {
+        var service = CreateService(Encoding.ASCII.GetBytes("plain ASCII text"));
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "us-ascii");
+
+        Assert.Equal("plain ASCII text", page.Content);
+        Assert.Equal("us-ascii", page.EncodingName);
+    }
+
+    [Fact]
+    public async Task ReadPageAsyncSupportsExplicitWindows1252Encoding()
+    {
+        var service = CreateService(new byte[] {0x50, 0x72, 0x69, 0x63, 0x65, 0x3A, 0x20, 0x80});
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "windows-1252");
+
+        Assert.Equal("Price: €", page.Content);
+        Assert.Equal("windows-1252", page.EncodingName);
+        Assert.False(page.IsProbablyBinary);
+    }
+
+    [Fact]
+    public async Task ReadPageAsyncSupportsExplicitWindows1251Encoding()
+    {
+        var service = CreateService(new byte[] {0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2});
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "windows-1251");
+
+        Assert.Equal("Привет", page.Content);
+        Assert.Equal("windows-1251", page.EncodingName);
+        Assert.False(page.IsProbablyBinary);
+    }
+
+    [Fact]
+    public async Task ReadPageAsyncSupportsExplicitWindows1250Encoding()
+    {
+        var service = CreateService(new byte[] {0xA3});
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "windows-1250");
+
+        Assert.Equal("Ł", page.Content);
+        Assert.False(page.IsProbablyBinary);
+    }
+
+    [Theory]
+    [InlineData("iso-8859-2", new byte[] {0xA3}, "Ł")]
+    [InlineData("iso-8859-15", new byte[] {0xA4}, "€")]
+    [InlineData("koi8-r", new byte[] {0xC1}, "а")]
+    [InlineData("shift_jis", new byte[] {0x82, 0xA0}, "あ")]
+    [InlineData("euc-jp", new byte[] {0xA4, 0xA2}, "あ")]
+    [InlineData("gb2312", new byte[] {0xD6, 0xD0}, "中")]
+    [InlineData("big5", new byte[] {0xA4, 0xA4}, "中")]
+    [InlineData("euc-kr", new byte[] {0xB0, 0xA1}, "가")]
+    public async Task ReadPageAsyncSupportsAdditionalLegacyEncodings(string encoding, byte[] bytes, string expected)
+    {
+        var service = CreateService(bytes);
+
+        var page = await service.ReadPageAsync("file.txt", 0, 1024, FileViewerMode.Text, encoding);
+
+        Assert.Equal(expected, page.Content);
+    }
+
+    [Fact]
+    public async Task ReadPageAsyncSupportsExplicitDosCyrillicEncoding()
+    {
+        var service = CreateService(new byte[] {0x80, 0x81, 0x82});
+
+        var page = await service.ReadPageAsync(
+            "file.txt", 0, 1024, FileViewerMode.Text, "ibm866");
+
+        Assert.Equal("АБВ", page.Content);
+        Assert.False(page.IsProbablyBinary);
+    }
+
+    [Fact]
     public async Task ReadPageAsyncFlagsBinaryDataAndSupportsHexView()
     {
         var service = CreateService(new byte[] {0x41, 0x00, 0x42, 0xFF});

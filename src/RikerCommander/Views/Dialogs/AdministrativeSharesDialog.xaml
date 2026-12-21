@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="clr-namespace:RikerCommander.Properties"
+        x:Class="RikerCommander.Views.Dialogs.AdministrativeSharesDialog"
+        Width="760" Height="480" MinWidth="600" MinHeight="360"
+        Title="Administrative Shares">
+    <Grid Margin="14" RowDefinitions="Auto,*,Auto,Auto">
+        <StackPanel>
+            <TextBlock Text="Browse administrative shares on a Windows computer" FontWeight="Bold" />
+            <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"
+                       Text="Lists hidden shares ending in $ that the server permits your Windows account to see. Browse in the active pane or open externally. Access is controlled by Windows; no credentials are collected or stored by Riker Commander." />
+        </StackPanel>
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Shares}" SelectedItem="{Binding SelectedShare}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" GridLinesVisibility="All"
+                  IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Width="140" Header="Share" Binding="{Binding Name}" />
+                <DataGridTextColumn Width="90" Header="Type" Binding="{Binding Type}" />
+                <DataGridTextColumn Width="*" Header="Comment" Binding="{Binding Comment}" />
+                <DataGridTextColumn Width="230" Header="Network path" Binding="{Binding NetworkPath}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Server" />
+            <TextBox Grid.Column="1" Text="{Binding ServerName}" Watermark="computer name or IPv4 address" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="List shares" Command="{Binding RefreshCommand}" />
+        </Grid>
+        <Grid Grid.Row="3" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+            <ProgressBar Width="120" Height="4" VerticalAlignment="Center" IsIndeterminate="True"
+                         IsVisible="{Binding IsBusy}" />
+            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="{Binding StatusMessage}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" Content="Browse in active pane" Command="{Binding BrowseCommand}" />
+            <Button Grid.Column="3" Margin="8,0,0,0" Content="Open externally" Command="{Binding OpenExternallyCommand}" />
+            <Button Grid.Column="4" Margin="8,0,0,0" Classes="dialogButton" Content="{x:Static p:Resources.Close}"
+                    IsDefault="True" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

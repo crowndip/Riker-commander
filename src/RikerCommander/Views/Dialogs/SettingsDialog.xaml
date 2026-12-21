@@ -145,6 +145,11 @@
                         <settings:EditorSettingsView DataContext="{Binding EditorSettingsViewModel}" />
                     </Border>
                 </TabItem>
+                <TabItem Name="Archive" Header="Archive / Packers" VerticalContentAlignment="Center">
+                    <Border Classes="settingsContentBorder">
+                        <settings:ArchivePackerSettingsView DataContext="{Binding ArchivePackerSettingsViewModel}" />
+                    </Border>
+                </TabItem>
             </TabControl>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">

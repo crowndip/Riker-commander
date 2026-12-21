@@ -1,5 +1,6 @@
 using System.Text;
 using System.IO;
+using System.Linq;
 using RikerCommander.ViewModels.Implementations.Menu;
 using Xunit;
 
@@ -51,6 +52,33 @@ public sealed class LegacyTransferEncodingTests
             LegacyTransferEncoding.EncodeUu(System.Array.Empty<byte>(), "empty.bin")));
         Assert.Empty(LegacyTransferEncoding.DecodeXx(
             LegacyTransferEncoding.EncodeXx(System.Array.Empty<byte>(), "empty.bin")));
+    }
+
+    [Theory]
+    [InlineData("MIME")]
+    [InlineData("UUE")]
+    [InlineData("XXE")]
+    public void StreamEncodersMatchByteArrayEncodersAcrossChunkBoundaries(string format)
+    {
+        var payload = Enumerable.Range(0, 4097).Select(value => (byte)(value * 37)).ToArray();
+        using var input = new MemoryStream(payload);
+        using var output = new StringWriter();
+
+        switch (format)
+        {
+            case "MIME":
+                LegacyTransferEncoding.EncodeMime(input, output, "sample.bin");
+                Assert.Equal(LegacyTransferEncoding.EncodeMime(payload, "sample.bin"), output.ToString());
+                break;
+            case "UUE":
+                LegacyTransferEncoding.EncodeUu(input, output, "sample.bin");
+                Assert.Equal(LegacyTransferEncoding.EncodeUu(payload, "sample.bin"), output.ToString());
+                break;
+            default:
+                LegacyTransferEncoding.EncodeXx(input, output, "sample.bin");
+                Assert.Equal(LegacyTransferEncoding.EncodeXx(payload, "sample.bin"), output.ToString());
+                break;
+        }
     }
 
     [Fact]

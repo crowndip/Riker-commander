@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RikerCommander.Services.Abstractions.AdvancedSearch;
 using RikerCommander.ViewModels.Services;
 
 namespace RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
@@ -39,6 +40,8 @@ public sealed class FindFilesState
     public string ContentText { get; set; }
 
     public bool ContentCaseSensitive { get; set; }
+
+    public AdvancedSearchTextEncoding ContentEncoding { get; set; } = AdvancedSearchTextEncoding.AutoDetect;
 
     public string MinSize { get; set; }
 

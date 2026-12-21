@@ -32,11 +32,14 @@
                       IsChecked="{Binding NameCaseSensitive}" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="0,0,0,4">
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,4">
             <TextBlock Text="Containing text:" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBox x:Name="ContentTextBox" Grid.Column="1" Text="{Binding ContentText}"
-                     PlaceholderText="Searched as UTF-8, UTF-16 or UTF-32 text; no regular expressions" />
-            <WrapPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                     PlaceholderText="Search text; no regular expressions" />
+            <TextBlock Grid.Column="2" Text="Encoding:" VerticalAlignment="Center" Margin="8,0,4,0" />
+            <ComboBox Grid.Column="3" ItemsSource="{Binding ContentEncodings}" SelectedItem="{Binding ContentEncoding}"
+                      ToolTip.Tip="Auto detects Unicode; choose a legacy encoding when searching text without a Unicode signature." />
+            <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
                 <CheckBox Margin="0,0,12,0" Content="Match case" IsChecked="{Binding ContentCaseSensitive}" />
                 <CheckBox Margin="0,0,12,0" Content="Folders also" IsChecked="{Binding IncludeDirectories}" />
                 <CheckBox Margin="0,0,12,0" Content="Search inside archives (read-only)" IsChecked="{Binding SearchArchives}" />

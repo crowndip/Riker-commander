@@ -79,6 +79,7 @@ public class FindFilesDialogTests : IDisposable
         _dialog.NameMasks = "*.txt|b*";
         _dialog.ContentText = "needle";
         _dialog.ContentCaseSensitive = true;
+        _dialog.ContentEncoding = AdvancedSearchTextEncoding.Windows1252;
         _dialog.MinSize = "1";
         _dialog.MinSizeUnit = SizeUnit.KiB;
         _dialog.MaxSize = "2";
@@ -103,6 +104,7 @@ public class FindFilesDialogTests : IDisposable
         Assert.Equal(FileAttributes.Hidden, _criteria.ExcludedAttributes);
         Assert.True(_criteria.SearchArchives);
         Assert.True(_criteria.ContentCaseSensitive);
+        Assert.Equal(AdvancedSearchTextEncoding.Windows1252, _criteria.ContentEncoding);
         Assert.Equal("*.txt|b*", _criteria.NameMasks);
     }
 
@@ -290,6 +292,7 @@ public class FindFilesDialogTests : IDisposable
         var first = new FindFilesDialogViewModel(_search.Object, _opening.Object, _system.Object);
         first.Activate(new FindFilesNavigationParameter(_root, state));
         first.ContentText = "needle";
+        first.ContentEncoding = AdvancedSearchTextEncoding.Windows1252;
         first.SearchSqliteDatabases = true;
         await Execute(first.SearchCommand);
         first.SelectedResult = first.Results[0];
@@ -299,6 +302,7 @@ public class FindFilesDialogTests : IDisposable
         second.Activate(new FindFilesNavigationParameter(_root, state));
 
         Assert.Equal("needle", second.ContentText);
+        Assert.Equal(AdvancedSearchTextEncoding.Windows1252, second.ContentEncoding);
         Assert.True(second.SearchSqliteDatabases);
         Assert.Single(second.Results);
     }

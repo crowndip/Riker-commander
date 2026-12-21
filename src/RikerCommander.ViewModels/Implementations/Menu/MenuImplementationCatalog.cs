@@ -20,6 +20,7 @@ public static class MenuImplementationCatalog
 {
     private static readonly HashSet<string> PartialIds = new(StringComparer.OrdinalIgnoreCase)
     {
+        MenuCommandIds.FindFiles,
         MenuCommandIds.ChangeAttributes,
         MenuCommandIds.ShowProperties,
         MenuCommandIds.AssociateWindows,

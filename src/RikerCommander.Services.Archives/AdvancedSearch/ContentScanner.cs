@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading;
+using RikerCommander.Services.Abstractions.AdvancedSearch;
 
 namespace RikerCommander.Services.Archives.AdvancedSearch;
 
@@ -34,13 +35,16 @@ internal static class ContentScanner
     private const int ChunkBytes = 64 * 1024;
     private const int SniffBytes = 512;
 
+    static ContentScanner() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
     public static ContentScanResult Scan(
         Stream stream,
         string pattern,
         bool matchCase,
         long maxBytes,
         CancellationToken cancellationToken,
-        int chunkBytes = ChunkBytes)
+        int chunkBytes = ChunkBytes,
+        AdvancedSearchTextEncoding textEncoding = AdvancedSearchTextEncoding.AutoDetect)
     {
         var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var buffer = new byte[chunkBytes];
@@ -51,7 +55,22 @@ internal static class ContentScanner
             return new ContentScanResult(false, string.Empty, false, 0);
         }
 
-        var encoding = DetectEncoding(buffer, read, out var skip);
+        var detectedEncoding = DetectEncoding(buffer, read, out var skip);
+        var encoding = textEncoding switch
+        {
+            AdvancedSearchTextEncoding.AutoDetect => detectedEncoding,
+            AdvancedSearchTextEncoding.Utf8 => new UTF8Encoding(false),
+            AdvancedSearchTextEncoding.Utf16LittleEndian => new UnicodeEncoding(false, false),
+            AdvancedSearchTextEncoding.Utf16BigEndian => new UnicodeEncoding(true, false),
+            AdvancedSearchTextEncoding.Utf32LittleEndian => new UTF32Encoding(false, false),
+            AdvancedSearchTextEncoding.Utf32BigEndian => new UTF32Encoding(true, false),
+            AdvancedSearchTextEncoding.Windows1250 => Encoding.GetEncoding(1250),
+            AdvancedSearchTextEncoding.Windows1252 => Encoding.GetEncoding(1252),
+            AdvancedSearchTextEncoding.Iso8859_1 => Encoding.Latin1,
+            AdvancedSearchTextEncoding.Dos850 => Encoding.GetEncoding(850),
+            AdvancedSearchTextEncoding.ShiftJis => Encoding.GetEncoding(932),
+            _ => throw new ArgumentOutOfRangeException(nameof(textEncoding))
+        };
         var decoder = encoding.GetDecoder();
         var carryCapacity = pattern.Length - 1;
         var window = new char[carryCapacity + encoding.GetMaxCharCount(chunkBytes) + 1];

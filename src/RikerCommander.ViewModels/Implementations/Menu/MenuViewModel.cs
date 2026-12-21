@@ -1443,20 +1443,56 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             return;
         }
 
+        var extension = format switch
+        {
+            "MIME" or "BASE64" or "B64" => ".b64",
+            "UUE" or "UU" or "UUENCODE" => ".uue",
+            _ => ".xxe"
+        };
         var created = new List<string>();
         foreach (var source in sources)
         {
-            var bytes = await File.ReadAllBytesAsync(source);
             var name = Path.GetFileName(source);
-            var (extension, encoded) = format switch
-            {
-                "MIME" or "BASE64" or "B64" => (".b64", LegacyTransferEncoding.EncodeMime(bytes, name)),
-                "UUE" or "UU" or "UUENCODE" => (".uue", LegacyTransferEncoding.EncodeUu(bytes, name)),
-                _ => (".xxe", LegacyTransferEncoding.EncodeXx(bytes, name))
-            };
             var destination = GetUniqueCopyPath(source + extension);
-            await File.WriteAllTextAsync(destination, encoded, Encoding.ASCII);
-            created.Add(destination);
+            var destinationCreated = false;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    using var input = new FileStream(source, FileMode.Open, FileAccess.Read,
+                        FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
+                    using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write,
+                        FileShare.None, 64 * 1024, FileOptions.SequentialScan);
+                    destinationCreated = true;
+                    using var writer = new StreamWriter(output, Encoding.ASCII);
+                    switch (format)
+                    {
+                        case "MIME":
+                        case "BASE64":
+                        case "B64":
+                            LegacyTransferEncoding.EncodeMime(input, writer, name);
+                            break;
+                        case "UUE":
+                        case "UU":
+                        case "UUENCODE":
+                            LegacyTransferEncoding.EncodeUu(input, writer, name);
+                            break;
+                        default:
+                            LegacyTransferEncoding.EncodeXx(input, writer, name);
+                            break;
+                    }
+                });
+                created.Add(destination);
+            }
+            catch
+            {
+                if (destinationCreated && File.Exists(destination))
+                {
+                    File.Delete(destination);
+                }
+
+                throw;
+            }
         }
 
         Execute(ActivePanel?.RefreshCommand);

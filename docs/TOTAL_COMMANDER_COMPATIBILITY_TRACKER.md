@@ -106,13 +106,25 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 |---|---|---|
 | Improved; still Partial | F17-F18 | Both menu entries now open the Archive / Packers settings tab directly. It persists the preferred built-in multi-file archive format used by the Pack dialog. ZIP compression tuning and third-party packer selection/configuration remain unsupported. Full solution build succeeded; six targeted settings/navigation tests passed. |
 
-Validation evidence and remaining manual acceptance are recorded at the end of this document.
-
 ## Implementation progress - batch 10: remote administrative shares
 
 | State | Rows / area | Delivered behavior and remaining limits |
 |---|---|---|
 | Improved; still Partial | N05 | Opens a dedicated browser to query a named Windows server with `net view /all`, lists hidden shares ending in `$`, and opens a selected UNC path through the registered OS handler. Host input is validated and passed as a separate process argument; no credentials are collected. Windows server policy/permissions may hide or deny shares. Full solution build succeeded; 10 targeted parsing and validation tests passed. |
+
+## Implementation progress - batch 11: streamed legacy encoding
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F21 | MIME/Base64, UUE and XXE encoders now read and write bounded-size chunks on a worker thread; failed writes remove partial outputs. Existing byte-array encoders remain available. Output destination workflow remains limited. The stream and File-menu regression tests passed. |
+
+## Implementation progress - batch 12: legacy text search encodings
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F08 | Find Files now supports explicit Windows-1250/1252, ISO-8859-1, DOS-850 and Shift-JIS text decoding alongside Unicode modes; the setting applies to local files and read-only archive entries and is retained when reopening the dialog. Auto-detection remains the default. Search and dialog regression tests verify the feature. Nested-archive/plugin search and complete legacy syntax remain open. |
+
+Validation evidence and remaining manual acceptance are recorded at the end of this document.
 
 ## File
 
@@ -127,7 +139,7 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 | F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Partial | Ordered wildcard/executable editor supports portable `%commander_path%` and `%commander_drive%` macros in executable and argument templates. Full Total Commander verb definitions, remaining parameter macros, selection semantics and association-file interchange remain unsupported. |
 | F06 | Calculate Occupied Space | `CalculateOccupiedSpace` | Partial | Calculates selected/current paths and populates directory sizes, but adds an external report and uses a bounded scan that skips links/inaccessible entries. |
 | F07 | Show Occupied Space | `ShowOccupiedSpace` | Partial | Calculates visible entries and displays complete directory sizes in the active panel's Full view; incomplete scans produce a detailed warning report. Scanning is bounded, skips links/inaccessible entries, and does not continuously refresh changed directories. |
-| F08 | Search | `FindFiles` | Partial | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, read-only ZIP/7z search, cancellation, results viewing/location and source-pane projection. Scan/preview limits and skipped entries are explicit. No nested-archive/plugin search, complete legacy syntax or general legacy-encoding support. |
+| F08 | Search | `FindFiles` | Partial | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, read-only ZIP/7z search, cancellation, results viewing/location and source-pane projection. Content search auto-detects Unicode and offers explicit UTF-8/16/32, Windows-1250/1252, ISO-8859-1, DOS-850 and Shift-JIS encodings for files and archive entries. Scan/preview limits and skipped entries are explicit. No nested-archive/plugin search or complete legacy syntax. |
 | F09 | Compare By Content | `CompareContents` | Partial | Editable aligned text comparison and read-only hex exist. Valid-UTF8 binary files with NUL or a high density of non-whitespace control characters are now detected and shown in hex. Limited to 8 MiB per file; lacks the reference's full comparison options and binary editing workflow. |
 | F10 | Compare By Content (internal) | `CompareContentsInternal` | Partial | Same handler/dialog as F09; no distinct configurable external-versus-internal comparison path. Same size and editing limits. |
 | F11 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview supports directions, masks, deletion propagation, staged actions and optional streaming SHA-256 content comparison. With content comparison enabled, matching same-size content is considered equal regardless of timestamps; without it, size/timestamp policy is unchanged. Archive/FTP synchronization, expanded selection and other native TC options remain unavailable. |
@@ -140,7 +152,7 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 | F18 | Pack > Configure Other Packers | `ArchiveSettings` | Partial | Opens Archive / Packers settings, where the preferred built-in multi-file format used by Pack can be selected. No external packer registry, selection or program-specific configuration is available. |
 | F19 | Split/Combine > Split File | `SplitFile` | Partial | Splits one file into numbered parts with B/K/KB/KiB/M/MB/MiB/G/GB/GiB sizes or media presets; enforces 999 parts, stages outputs, and refuses collisions with numbered parts or an existing `.crc`. `auto` uses target-drive free space (capped at 2 GiB); generated CRC metadata includes original filename, byte size, CRC32 and part count. Other TC sizing/workflow options remain unavailable. |
 | F20 | Split/Combine > Combine Files | `CombineFiles` | Partial | Accepts any numbered part, detects gaps, stages output and verifies `.crc` metadata before publishing. Malformed/duplicate fields, unsafe or mismatching original filenames, part-count mismatch, size mismatch and CRC32 mismatch fail closed. No TC destination/workflow options. |
-| F21 | Encode/Decode > Encode File (MIME,UUE,XXE) | `EncodeFile` | Partial | Implements the named codecs for every selected file. Whole-file buffering and fixed sibling-output workflow replace a complete destination/batch interaction. |
+| F21 | Encode/Decode > Encode File (MIME,UUE,XXE) | `EncodeFile` | Partial | Implements the named codecs for every selected file using bounded-memory streaming; partial outputs are removed if encoding fails. Output still uses a fixed sibling path rather than a complete destination/batch interaction. |
 | F22 | Encode/Decode > Decode File (MIME,UUE,XXE,BinHex) | `DecodeFile` | Partial | Named decoders exist; multiple selected parts are joined in order; the default format is detected from content markers before the extension; BinHex writes the data fork only. Buffered, prompt/report workflow rather than full transfer-file handling. |
 | F23 | Checksums > Create Checksum File(s) | `CreateChecksums` | Partial | CRC32/SFV, MD5 and SHA manifests are supported; selected directories can contribute direct or recursively contained files with reparse points skipped. Scan bounds and skipped entries are surfaced, and manifest creation refuses incomplete scans. Full TC manifest options and directory-picker workflows remain absent. |
 | F24 | Checksums > Verify Checksums | `VerifyChecksums` | Full | Opens directly in verification mode and starts verifying every selected supported manifest. Results report verified, mismatched, missing, and rejected entries. Existing SFV/MD5/SHA support and safe path validation apply. |
@@ -258,7 +270,7 @@ Evidence: PANEL, GRID, TREE, PREVIEW, COLUMNS, SORT, MENU.
 | S11 | Custom View Modes | `CustomViewModes` | Partial | Named built-in-column layouts and ordered directory masks exist. No complete TC view-mode/filter/sort/tab-color option model or config interchange. |
 | S12 | All Files | `ShowAllFiles` | Full | Clears the pane's temporary path/search filters and returns to a normal nonrecursive listing. |
 | S13 | Programs | `ShowPrograms` | Full (product-scoped) | Applies a live, current-directory filter that retains directories and platform-executable files; refreshes and filesystem changes keep the filter active until All Files is selected. |
-| S14 | *v5* | `ShowV5Preset` | Full | Applies the literal case-insensitive current-directory name preset. This preset is user-specific, not a universal TC feature. |
+| S14 | v5 | `ShowV5Preset` | Full | Applies the literal case-insensitive current-directory name preset. This preset is user-specific, not a universal TC feature. |
 | S15 | Custom | `CustomFilter` | Partial | Prompts for shared wildcard include/exclude masks, then filters the captured local pane. Saved TC filter definitions and plugin conditions remain unsupported. |
 | S16 | Only Selected Files | `ShowSelectedFilesOnly` | Full | Snapshots marked paths into the active local listing's reversible visibility filter. |
 | S17 | Name | `SortName` | Full (product-scoped) | Sorts filenames naturally by numeric runs using the current culture, with deterministic case tie-breaking. |

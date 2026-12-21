@@ -149,7 +149,7 @@
                 <MenuItem Header="Custom View Modes" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CustomViewModes}" />
                 <MenuItem Header="All Files (Ctrl+F10)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowAllFiles}" />
                 <MenuItem Header="Programs (Ctrl+F11)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowPrograms}" />
-                <MenuItem Header="*v5*" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowV5Preset}" />
+                <MenuItem Header="v5" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowV5Preset}" />
                 <MenuItem Header="Custom… (Ctrl+F12)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CustomFilter}" />
                 <MenuItem Header="Only Selected Files" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.ShowSelectedFilesOnly}" />
                 <MenuItem Header="Name (Ctrl+F3)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SortName}" />

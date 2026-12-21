@@ -183,6 +183,104 @@ public static class LegacyTransferEncoding
         return null;
     }
 
+    public static void EncodeMime(Stream data, TextWriter output, string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(output);
+        var safeName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeName) || safeName.IndexOfAny(new[] {'\r', '\n', '\0', '"'}) >= 0)
+        {
+            throw new ArgumentException("A safe file name is required.", nameof(fileName));
+        }
+
+        output.WriteLine("MIME-Version: 1.0");
+        output.WriteLine($"Content-Type: application/octet-stream; name=\"{safeName}\"");
+        output.WriteLine("Content-Transfer-Encoding: base64");
+        output.WriteLine($"Content-Disposition: attachment; filename=\"{safeName}\"");
+        output.WriteLine();
+
+        var buffer = new byte[57];
+        while (true)
+        {
+            var count = ReadUpTo(data, buffer, buffer.Length);
+            if (count == 0)
+            {
+                return;
+            }
+
+            output.WriteLine(Convert.ToBase64String(buffer, 0, count));
+        }
+    }
+
+    public static void EncodeUu(Stream data, TextWriter output, string fileName, int mode = 644) =>
+        EncodeSixBit(data, output, fileName, mode, EncodeUuValue, EncodeUuLength, "`");
+
+    public static void EncodeXx(Stream data, TextWriter output, string fileName, int mode = 644) =>
+        EncodeSixBit(data, output, fileName, mode, value => XxAlphabet[value], value => XxAlphabet[value], "+");
+
+    private static void EncodeSixBit(
+        Stream data,
+        TextWriter output,
+        string fileName,
+        int mode,
+        Func<int, char> encodeValue,
+        Func<int, char> encodeLength,
+        string zeroLengthLine)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(output);
+        var safeName = Path.GetFileName(fileName);
+        if (string.IsNullOrWhiteSpace(safeName) || safeName.IndexOfAny(new[] {'\r', '\n', '\0'}) >= 0)
+        {
+            throw new ArgumentException("A safe file name is required.", nameof(fileName));
+        }
+
+        output.WriteLine($"begin {mode} {safeName}");
+        var buffer = new byte[45];
+        while (true)
+        {
+            var count = ReadUpTo(data, buffer, buffer.Length);
+            if (count == 0)
+            {
+                break;
+            }
+
+            var line = new StringBuilder(61).Append(encodeLength(count));
+            for (var index = 0; index < count; index += 3)
+            {
+                var first = buffer[index];
+                var second = index + 1 < count ? buffer[index + 1] : 0;
+                var third = index + 2 < count ? buffer[index + 2] : 0;
+                line.Append(encodeValue((first >> 2) & 0x3f));
+                line.Append(encodeValue(((first << 4) | (second >> 4)) & 0x3f));
+                line.Append(encodeValue(((second << 2) | (third >> 6)) & 0x3f));
+                line.Append(encodeValue(third & 0x3f));
+            }
+
+            output.WriteLine(line);
+        }
+
+        output.WriteLine(zeroLengthLine);
+        output.WriteLine("end");
+    }
+
+    private static int ReadUpTo(Stream stream, byte[] buffer, int count)
+    {
+        var total = 0;
+        while (total < count)
+        {
+            var read = stream.Read(buffer, total, count - total);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        return total;
+    }
+
     private static string EncodeSixBit(
         byte[] data,
         string fileName,

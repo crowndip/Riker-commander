@@ -117,6 +117,22 @@ public class AdvancedSearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ContentSearchSupportsExplicitWindows1252Encoding()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "legacy.txt"), new byte[] {99, 97, 102, 0xe9});
+        var criteria = new AdvancedSearchCriteria
+        {
+            RootDirectory = _root,
+            ContentText = "café",
+            ContentEncoding = AdvancedSearchTextEncoding.Windows1252
+        };
+
+        var (results, _) = await RunAsync(criteria);
+
+        Assert.Equal("legacy.txt", Assert.Single(results).Name);
+    }
+
+    [Fact]
     public async Task NameMasksSupportIncludeExcludeAndQuestionMark()
     {
         Write("a1.txt", "x");
@@ -299,6 +315,32 @@ public class AdvancedSearchServiceTests : IDisposable
         Assert.Equal(before, after);
         Assert.Equal(1, summary.ArchivesSearched);
         Assert.Equal(1, summary.NestedArchivesNotSearched);
+    }
+
+    [Fact]
+    public async Task ArchiveContentSearchSupportsExplicitWindows1252Encoding()
+    {
+        var zipPath = Path.Combine(_root, "legacy.zip");
+        using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            var entry = zip.CreateEntry("legacy.txt");
+            using var stream = entry.Open();
+            stream.Write(new byte[] {99, 97, 102, 0xe9});
+        }
+
+        var criteria = new AdvancedSearchCriteria
+        {
+            RootDirectory = _root,
+            ContentText = "café",
+            ContentEncoding = AdvancedSearchTextEncoding.Windows1252,
+            SearchArchives = true
+        };
+
+        var (results, _) = await RunAsync(criteria);
+
+        var hit = Assert.Single(results);
+        Assert.True(hit.IsArchiveEntry);
+        Assert.Equal("legacy.txt", hit.Name);
     }
 
     [Fact]

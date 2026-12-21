@@ -12,7 +12,7 @@ public class MenuImplementationCatalogTests
     [InlineData(MenuCommandIds.UnselectGroup, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.Delete, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.NotYetImplemented, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.FindFiles, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.FindFiles, MenuImplementationStatus.Partial)]
     [InlineData(MenuCommandIds.VerifyChecksums, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.SearchSeparateProcess, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.DirectoryTree, MenuImplementationStatus.Full)]

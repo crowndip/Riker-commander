@@ -12,6 +12,21 @@ public enum AdvancedSearchDateField
     Accessed
 }
 
+public enum AdvancedSearchTextEncoding
+{
+    AutoDetect,
+    Utf8,
+    Utf16LittleEndian,
+    Utf16BigEndian,
+    Utf32LittleEndian,
+    Utf32BigEndian,
+    Windows1250,
+    Windows1252,
+    Iso8859_1,
+    Dos850,
+    ShiftJis
+}
+
 public enum AdvancedSearchIssueSeverity
 {
     /// <summary>Informational note about how the search was interpreted.</summary>
@@ -54,6 +69,8 @@ public sealed class AdvancedSearchCriteria
     public string ContentText { get; init; } = string.Empty;
 
     public bool ContentCaseSensitive { get; init; }
+
+    public AdvancedSearchTextEncoding ContentEncoding { get; init; } = AdvancedSearchTextEncoding.AutoDetect;
 
     public long? MinSizeBytes { get; init; }
 
@@ -115,6 +132,11 @@ public sealed class AdvancedSearchCriteria
         if (ContentText != null && ContentText.Length > MaximumContentTextLength)
         {
             return $"The content text is limited to {MaximumContentTextLength} characters.";
+        }
+
+        if (!Enum.IsDefined(ContentEncoding))
+        {
+            return "Choose a supported text encoding.";
         }
 
         if (MinSizeBytes < 0 || MaxSizeBytes < 0)

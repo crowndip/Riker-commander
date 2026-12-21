@@ -448,7 +448,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                 using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
                     FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
                 var result = ContentScanner.Scan(stream, _criteria.ContentText, _criteria.ContentCaseSensitive,
-                    _criteria.MaxContentBytesPerFile, _token);
+                    _criteria.MaxContentBytesPerFile, _token, textEncoding: _criteria.ContentEncoding);
                 if (result.Truncated && !result.Found)
                 {
                     Issue(AdvancedSearchIssueSeverity.Warning, file.FullName,
@@ -572,7 +572,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                 var budget = Math.Min(_criteria.MaxArchiveEntryBytes, _criteria.MaxArchiveTotalBytes - totalBytes);
                 using var stream = reader.OpenEntryStream();
                 var result = ContentScanner.Scan(stream, _criteria.ContentText, _criteria.ContentCaseSensitive,
-                    budget, _token);
+                    budget, _token, textEncoding: _criteria.ContentEncoding);
                 totalBytes += result.BytesRead;
                 if (result.Truncated && !result.Found)
                 {

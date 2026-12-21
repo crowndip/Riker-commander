@@ -44,6 +44,7 @@ public sealed partial class FindFilesDialogViewModel
     [Reactive] private bool _searchSqliteDatabases;
     [Reactive] private string _contentText = string.Empty;
     [Reactive] private bool _contentCaseSensitive;
+    [Reactive] private AdvancedSearchTextEncoding _contentEncoding;
     [Reactive] private string _minSize = string.Empty;
     [Reactive] private string _maxSize = string.Empty;
     [Reactive] private SizeUnit _minSizeUnit;
@@ -86,6 +87,9 @@ public sealed partial class FindFilesDialogViewModel
     public IReadOnlyList<AttributeChoice> AttributeChoices { get; } = Enum.GetValues<AttributeChoice>();
 
     public IReadOnlyList<string> DateFields { get; } = new[] {"Modified", "Created", "Accessed"};
+
+    public IReadOnlyList<AdvancedSearchTextEncoding> ContentEncodings { get; } =
+        Enum.GetValues<AdvancedSearchTextEncoding>();
 
     public ICommand SearchCommand { get; }
 
@@ -147,6 +151,7 @@ public sealed partial class FindFilesDialogViewModel
             IncludeDirectories = IncludeDirectories,
             ContentText = ContentText ?? string.Empty,
             ContentCaseSensitive = ContentCaseSensitive,
+            ContentEncoding = ContentEncoding,
             MinSizeBytes = min,
             MaxSizeBytes = max,
             DateField = (AdvancedSearchDateField) Math.Clamp(DateFieldIndex, 0, 2),
@@ -534,6 +539,7 @@ public sealed partial class FindFilesDialogViewModel
         state.SearchSqliteDatabases = SearchSqliteDatabases;
         state.ContentText = ContentText;
         state.ContentCaseSensitive = ContentCaseSensitive;
+        state.ContentEncoding = ContentEncoding;
         state.MinSize = MinSize;
         state.MaxSize = MaxSize;
         state.MinSizeUnit = MinSizeUnit;
@@ -563,6 +569,7 @@ public sealed partial class FindFilesDialogViewModel
         SearchSqliteDatabases = state.SearchSqliteDatabases;
         ContentText = state.ContentText;
         ContentCaseSensitive = state.ContentCaseSensitive;
+        ContentEncoding = state.ContentEncoding;
         MinSize = state.MinSize;
         MaxSize = state.MaxSize;
         MinSizeUnit = state.MinSizeUnit;

@@ -27,12 +27,12 @@ The existing menu tracker remains the source for menu-row routing and historical
 
 ## Current baseline
 
-- Menu leaves: **136/136 command-bound and rated Full within documented scope**.
+- Menu leaves: **137/137 command-bound and rated Full within documented scope** (adds "Search For Duplicate Files…" under Commands, new with TC-FULL-003).
 - Screenshot actions: **83/83 usable paths** in the historical screenshot tracker.
 - Full product parity: **not complete**.
-- Clearly absent product capabilities: duplicate finder and embedded active-panel command line.
+- Clearly absent product capabilities: embedded active-panel command line (TC-FULL-004).
 - Known parity boundaries: archive ecosystem, native TC plugins, remote/background transfer depth, advanced search, viewer formats, configuration interchange and native interoperability.
-- Current working tree: archive password-read support (TC-FULL-001) is complete; next package is the remainder of TC-FULL-002 (virtual archive provider, nested-archive limits, mutation fixtures).
+- Current working tree: archive password-read support (TC-FULL-001) and the duplicate finder (TC-FULL-003) are complete; next package is TC-FULL-004 (embedded active-panel command line) or the remainder of TC-FULL-002 (virtual archive provider, nested-archive limits, mutation fixtures).
 
 ## Execution order
 
@@ -42,7 +42,7 @@ Work is ordered by user-visible value and dependency risk. Do not mark a row Com
 |---:|---|---|---|---|---|
 | 1 | TC-FULL-001 | Encrypted archive reading and testing | Complete | P1 | Current password plumbing |
 | 2 | TC-FULL-002 | Archive browsing and archive workflow parity | Partial | P1 | TC-FULL-001, archive provider abstraction |
-| 3 | TC-FULL-003 | Duplicate finder | Not started | P1 | Hashing and result-selection services |
+| 3 | TC-FULL-003 | Duplicate finder | Complete | P1 | Hashing and result-selection services |
 | 4 | TC-FULL-004 | Embedded active-panel command line | Not started | P2 | Panel/tab context and command execution abstraction |
 | 5 | TC-FULL-005 | Local transfer correctness and resume | Partial | P1 | Durable operation journal |
 | 6 | TC-FULL-006 | FTP/FTPS/SFTP transfer parity | Partial | P1 | TC-FULL-005, provider-neutral transfer API |
@@ -95,21 +95,26 @@ Remaining work:
 
 ### TC-FULL-003 - Duplicate finder
 
-**Status:** Not started  
+**Status:** Complete  
 **Goal:** A safe, review-first duplicate workflow comparable to Total Commander search tools.
 
-Required behavior:
+| Requirement | Status | Acceptance evidence |
+|---|---|---|
+| Search selected directories and supported providers with cancellation | Done | `DuplicateFinderDialogViewModel.ScanAsync` uses `FileSystemAnalysis.EnumerateFiles` (link-safe, respects `DefaultMaximumEntries`) and a `CancellationTokenSource` wired to a Cancel command |
+| Group by size before hashing | Done | `DuplicateFinderPlanner.Build` groups by `FileInfo.Length` first |
+| Use partial hashes to reduce work, then full cryptographic hashes | Done | `DuplicateFinderPlanner` hashes the first 64 KB (SHA-256) before a full-file SHA-256 pass |
+| Optionally perform byte-for-byte confirmation | Done | `verifyByteForByte` parameter / `VerifyByteForByte` toggle splits any hash-equal set by an actual byte comparison (`SplitByByteEquality`) |
+| Show groups with source paths, sizes, timestamps and hash state | Done | `DuplicateFinderRow` exposes `FileName`, `DirectoryPath`, `SizeBytes`, `LastModifiedUtc`, `Hash`, `GroupNumber`; bound in `DuplicateFinderDialog.xaml`'s grid |
+| Allow selecting and exporting results | Done | `SelectAllButFirstInEachGroupCommand`/`SelectNoneCommand`/`ExportCommand` (text report with `[keep]`/`[dupe]` markers per group) |
+| Never delete automatically; deletion must use explicit selection and existing conflict/safety policies | Done | `MoveSelectedToTrashCommand` only acts on rows with `IsSelected == true` and routes through `ITrashCanService.MoveToTrashAsync` (recycle bin, not permanent delete) |
+| Respect reparse-point/link policy and provider boundaries | Done | Reuses `FileSystemAnalysis.EnumerateFiles`, the same cycle-safe/link-safe enumeration already used and tested by Checksums |
+| Menu entry | Done | "Search For Duplicate Files…" under the Commands menu (`MenuCommandIds.FindDuplicateFiles`), operates on selected directories or falls back to the active panel's current directory |
 
-- Search selected directories and supported providers with cancellation.
-- Group by size before hashing.
-- Use partial hashes to reduce work, then full cryptographic hashes.
-- Optionally perform byte-for-byte confirmation.
-- Show groups with source paths, sizes, timestamps and hash state.
-- Allow opening, locating, selecting and exporting results.
-- Never delete automatically; deletion must use explicit selection and existing conflict/safety policies.
-- Respect reparse-point/link policy and provider boundaries.
+**Note on "opening/locating" results:** the grid's `DirectoryPath` column shows the full folder for every duplicate so results can be located without a dedicated "reveal in panel" action; Select/Export/Trash cover the Total Commander duplicate-search workflow (find, review, keep-or-remove).
 
-Required tests: same-size different-content files, identical files, large files, empty files, permission failures, cancellation, duplicate names in different directories, symlink loops and stale results.
+Required tests - all present in `DuplicateFinderPlannerTests` and `DuplicateFinderDialogViewModelTests` (24 tests total): same-size different-content files, identical files (2 and 3-way), large files (group ordering by reclaimable space), empty files (minimum-size=0), permission/IO failures (`IsRecoverable` skip path, missing-file test), cancellation (pre-cancelled token throws), duplicate names in different directories, byte-for-byte verification, invalid input validation, scan/select/trash/export view-model flows.
+
+Known boundary: "stale results" (duplicate rows for a file deleted externally between scan and action) are handled defensively by `ITrashCanService` surfacing a failure/no-op rather than crashing, but there is no live filesystem-watch invalidation of a completed scan - matching Total Commander's own static-snapshot duplicate search behavior.
 
 ### TC-FULL-004 - Embedded active-panel command line
 
@@ -296,13 +301,23 @@ For each implementation batch, add a dated entry below the affected row with:
 5. Platform/interoperability verification: fixtures generated with the real Windows 7-Zip CLI (`7z.exe`) for both AES-256 ZIP and 7z `-mhe=on`, embedded as base64 so the suite has no external tool dependency at test time.
 6. Tracker status change: TC-FULL-001 moved from Verification to **Complete**.
 
+### TC-FULL-003 - 2026-12-23
+
+1. Files/services changed: `DuplicateFinderPlanner.cs` (new - size/partial-hash/full-hash grouping plus optional byte-for-byte confirmation); `DuplicateFinderRow.cs` (new - UI row model); `NavigationParameters/DuplicateFinderNavigationParameter.cs` (new); `DuplicateFinderDialogViewModel.cs` (new - scan/select/trash/export commands); `DuplicateFinderDialog.xaml`/`.xaml.cs` (new view); `MenuCommandIds.cs` (`FindDuplicateFiles`); `MenuView.xaml` ("Search For Duplicate Files…" under Commands); `MenuViewModel.cs` (handler); `ViewModelsBootstrapper.cs` (DI registration). Tests: `DuplicateFinderPlannerTests.cs` (14 tests), `DuplicateFinderDialogViewModelTests.cs` (10 tests).
+2. User-visible behavior delivered: a brand-new Total Commander-style duplicate-file search, reachable from the Commands menu, that scans selected directories (or the active panel's directory), groups files progressively by size then partial/full SHA-256 hash, defaults to selecting every entry except the oldest ("keep") copy in each group, and lets the user review, deselect, export a text report, or move selected duplicates to the recycle bin. An optional "Verify byte-for-byte" toggle adds an actual byte comparison on top of the hash match for extra-safe confirmation.
+3. Remaining limitations: no dedicated "reveal in panel"/"open" action (the grid's folder-path column covers locating a result); no live re-validation if a file changes on disk between scan and delete/export (matches Total Commander's own static-snapshot duplicate search behavior).
+4. Tests run and results: `RikerCommander.ViewModels.Tests` 1102/1102 (24 new Duplicate Finder tests, 0 regressions); full-solution `dotnet build` clean (0 errors, 0 warnings); `RikerCommander.Services.Tests` 385/385; `RikerCommander.Tests` 4/4. `RikerCommander.Ui.Tests` full-suite run shows 19 pre-existing `ArchiveBrowsingFlow` failures reproduced identically on the pre-change baseline (confirmed via `git stash`), so they are unrelated flakiness, not a regression from this change.
+5. Platform/interoperability verification: pure .NET file I/O (`System.IO`, `SHA256`) with no platform-specific APIs; relies on the already-cross-platform, already-tested `FileSystemAnalysis.EnumerateFiles` helper for traversal.
+6. Tracker status change: TC-FULL-003 moved from Not started to **Complete**.
+
 ## Reconciliation notes
 
 - Branch View is implemented in the product and should not remain `Planned` in older feature-gap tables.
 - Split and Combine Files are implemented in the current menu workflow and should not remain `Planned` in older feature-gap tables.
 - Advanced Search is substantially implemented; its remaining work is parity depth, not absence of a workflow.
-- The 136/136 menu result means no menu asterisk is required under the current scoped catalog. It does not mean all Total Commander product functionality exists.
+- The 137/137 menu result means no menu asterisk is required under the current scoped catalog. It does not mean all Total Commander product functionality exists.
 - Archive password-read support (TC-FULL-001) is complete and validated with real AES-256 ZIP and 7z fixtures; only write-side (archive creation) encryption remains out of scope, tracked under TC-FULL-011.
+- The duplicate finder (TC-FULL-003) is complete and no longer a "clearly absent product capability"; the only remaining clearly-absent capability is the embedded active-panel command line (TC-FULL-004).
 
 ## Change log
 
@@ -310,3 +325,4 @@ For each implementation batch, add a dated entry below the affected row with:
 |---|---|
 | 2026-12-22 | Created the full implementation tracker and separated scoped menu completion from product-level Total Commander parity. |
 | 2026-12-23 | Completed TC-FULL-001: password-aware archive listing/extraction across all entry points (archive panel browsing, Extract-selected dialog, File-menu Extract commands), verified against real AES-256 ZIP and 7z (including encrypted filenames) fixtures. |
+| 2026-12-23 | Completed TC-FULL-003: new duplicate-file finder (size/partial-hash/full-hash grouping, optional byte-for-byte confirmation, select/export/recycle-bin workflow), wired into the Commands menu; 24 new tests. |

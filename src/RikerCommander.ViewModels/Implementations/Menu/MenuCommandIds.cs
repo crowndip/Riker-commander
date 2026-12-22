@@ -109,6 +109,7 @@ public static class MenuCommandIds
     public const string VolumeInformation = nameof(VolumeInformation);
     public const string DirectoryHotlist = nameof(DirectoryHotlist);
     public const string EditComments = nameof(EditComments);
+    public const string FindDuplicateFiles = nameof(FindDuplicateFiles);
     public const string NetworkConnections = nameof(NetworkConnections);
     public const string SendEmail = nameof(SendEmail);
     public const string QuickView = nameof(QuickView);

@@ -274,6 +274,22 @@ placeholder behavior with an integrated opposite-panel preview:
 | Image preview | Decodes common local image formats up to 50 MiB and fits them inside the opposite panel. Unsupported or damaged images fail safely without breaking panel navigation. | Video, PDF, Office and plugin-defined previews remain outside the built-in renderer. |
 | Lifecycle safety | Selection changes cancel stale loads; closing Quick View releases image resources; all failures are shown inside the preview panel. | Operational without modal dialogs. |
 
+## Iteration 41 duplicate finder pass
+
+Iteration 41 adds the first genuinely new product capability beyond the 138-leaf
+baseline: a Commands-menu duplicate-file finder. This grows the inventory to 139
+leaves (137 command-bound-and-rated-Full plus the two retained Hidden entries);
+see `TOTAL_COMMANDER_COMPATIBILITY_TRACKER.md` row C20 for the authoritative entry.
+
+| Area | Iteration 41 implementation | Parity note |
+|---|---|---|
+| Commands → Search For Duplicate Files... | New menu entry (`FindDuplicateFiles`) scans selected/current directories recursively using the existing link-safe `FileSystemAnalysis.EnumerateFiles` helper. | Not a literal Total Commander menu leaf - TC exposes this as a checkbox inside Find Files' Advanced tab rather than a standalone command. |
+| Detection algorithm | Groups candidates by file size, then a cheap 64 KB partial SHA-256 hash, then a full-file SHA-256 hash; an optional "Verify byte-for-byte" toggle adds an actual byte comparison on top of the hash match. | Progressive filtering keeps expensive full-file hashing limited to already-strong candidates. |
+| Review-first safety | Scan results only ever populate a grid for review; "Select all but first in each group" defaults to keeping the oldest file per group selected for removal, and deletion always routes through `ITrashCanService` (recycle bin, never permanent delete). | Matches the tracker's "never delete automatically" requirement for TC-FULL-003. |
+| Export | A text report groups duplicates with `[keep]`/`[dupe]` markers per entry, written to a user-chosen folder/file name. | Mirrors Total Commander's duplicate-search result export workflow. |
+| Regression coverage | 24 new tests (`DuplicateFinderPlannerTests`, `DuplicateFinderDialogViewModelTests`) cover grouping, minimum-size filtering, byte-for-byte verification, cancellation, permission/missing-file handling and the full scan/select/trash/export view-model flow. | `RikerCommander.ViewModels.Tests` 1102/1102; full-solution `dotnet build` clean. |
+
+
 ## Iteration 17 behavioral-parity pass
 
 Iteration 17 keeps the 121/121 binding coverage while separating menu entries

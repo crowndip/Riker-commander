@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="640"
+        x:Class="RikerCommander.Views.Dialogs.DuplicateFinderDialog"
+        Width="980" Height="640"
+        Title="Search For Duplicate Files">
+  <Design.DataContext>
+    <dialogs:DuplicateFinderDialogViewModel />
+  </Design.DataContext>
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="14">
+    <Grid ColumnDefinitions="Auto,Auto,Auto,120,Auto,*,Auto" Margin="0,0,0,12">
+      <CheckBox VerticalAlignment="Center" Margin="0,0,16,0" Content="Include subdirectories" IsChecked="{Binding IncludeSubdirectories}" />
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Text="Minimum size (bytes)" />
+      <TextBox Grid.Column="2" Width="100" Margin="0,0,16,0" Text="{Binding MinimumSizeBytesText}" />
+      <CheckBox Grid.Column="4" VerticalAlignment="Center" Margin="0,0,16,0" Content="Verify byte-for-byte" IsChecked="{Binding VerifyByteForByte}" />
+      <Button Grid.Column="6" Classes="dialogButton" Content="Scan" Command="{Binding ScanCommand}" />
+    </Grid>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+      <Button Classes="dialogButton" Margin="0,0,8,0" Content="Select all but first in each group" Command="{Binding SelectAllButFirstInEachGroupCommand}" />
+      <Button Classes="dialogButton" Margin="0,0,8,0" Content="Select none" Command="{Binding SelectNoneCommand}" />
+      <Button Classes="dialogButton" Margin="0,0,8,0" Content="Move selected to recycle bin" Command="{Binding MoveSelectedToTrashCommand}" />
+      <Button Classes="dialogButton transparentDialogButton" Content="Cancel scan" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+    </StackPanel>
+    <DataGrid Grid.Row="2" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserSortColumns="True">
+      <DataGrid.Columns>
+        <DataGridCheckBoxColumn Width="Auto" Header="Sel" Binding="{Binding IsSelected}" />
+        <DataGridTextColumn Width="Auto" Header="Group" Binding="{Binding GroupNumber}" />
+        <DataGridTextColumn Width="2*" Header="Name" Binding="{Binding FileName}" />
+        <DataGridTextColumn Width="4*" Header="Folder" Binding="{Binding DirectoryPath}" />
+        <DataGridTextColumn Width="Auto" Header="Size" Binding="{Binding SizeBytes}" />
+        <DataGridTextColumn Width="Auto" Header="Modified (UTC)" Binding="{Binding LastModifiedUtc}" />
+        <DataGridCheckBoxColumn Width="Auto" Header="Keep" Binding="{Binding IsFirstInGroup}" IsReadOnly="True" />
+      </DataGrid.Columns>
+    </DataGrid>
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,12,0,0">
+      <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Export folder" />
+      <TextBox Grid.Column="1" Text="{Binding ExportDirectory}" Margin="0,0,8,0" />
+      <TextBox Grid.Column="2" Width="220" Text="{Binding ExportFileName}" Margin="0,0,8,0" />
+      <Button Grid.Column="3" Classes="dialogButton" Content="Export…" Command="{Binding ExportCommand}" />
+    </Grid>
+    <TextBlock Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap" Text="{Binding StatusMessage}" />
+    <StackPanel Grid.Row="5" Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Classes="dialogButton transparentDialogButton" Content="Close" Command="{Binding CloseCommand}" />
+    </StackPanel>
+  </Grid>
+</Window>

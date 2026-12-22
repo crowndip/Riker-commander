@@ -114,6 +114,7 @@
                 <MenuItem Header="Synchronize Dirs…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.SynchronizeDirectories}" />
                 <MenuItem Header="Directory Hotlist (Ctrl+D)" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.DirectoryHotlist}" />
                 <MenuItem Header="Compare Directories" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.CompareDirectories}" />
+                <MenuItem Header="Search For Duplicate Files…" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.FindDuplicateFiles}" />
                 <MenuItem Header="Edit Comments" Command="{Binding MenuCommand}" CommandParameter="{x:Static menu:MenuCommandIds.EditComments}" />
             </MenuItem>
 

@@ -411,6 +411,9 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
             case MenuCommandIds.EditComments:
                 await EditCommentsAsync();
                 break;
+            case MenuCommandIds.FindDuplicateFiles:
+                await FindDuplicateFilesAsync();
+                break;
             case MenuCommandIds.NetworkConnections:
                 await OpenNetworkConnectionsAsync();
                 break;
@@ -2670,6 +2673,26 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
         return _dialogService.ShowDialogAsync(nameof(DirectoryHotlistDialogViewModel),
             new DirectoryHotlistNavigationParameter(ActivePanel.CurrentDirectory));
+    }
+
+    private Task FindDuplicateFilesAsync()
+    {
+        if (ActivePanel is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var selectedDirectories = GetSelectedOrCurrentNodes()
+            .Select(node => node.FullPath)
+            .Where(Directory.Exists)
+            .ToArray();
+        var searchPaths = selectedDirectories.Length > 0
+            ? selectedDirectories
+            : new[] {ActivePanel.CurrentDirectory};
+
+        return _dialogService.ShowDialogAsync(
+            nameof(DuplicateFinderDialogViewModel),
+            new DuplicateFinderNavigationParameter(searchPaths));
     }
 
     private async Task SynchronizeDirectoriesAsync()

@@ -342,6 +342,10 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<ISystemDialogService>()
         ));
         services.Register(() => new DirectorySynchronizationDialogViewModel());
+        services.Register(() => new DuplicateFinderDialogViewModel(
+            resolver.GetRequiredService<ITrashCanService>(),
+            resolver.GetRequiredService<ISystemDialogService>()
+        ));
         services.Register(() => new MultiRenameDialogViewModel(
             resolver.GetRequiredService<IMultiRenameService>(),
             resolver.GetRequiredService<IMultiRenamePresetService>()

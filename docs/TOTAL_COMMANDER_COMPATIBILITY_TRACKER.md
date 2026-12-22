@@ -4,7 +4,7 @@ Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 
 
 ## Scope and meaning of the ratings
 
-This is the active **compatibility and implementation queue**, not a command-binding checklist. It inventories menu leaves and duplicate entry points in `MenuView.xaml`. The inventory has 138 rows: 136 visible actions and two retained historical entries marked Hidden (C01 and S05). Work proceeds through the rows, updating the implementation and evidence while retaining Partial status wherever a material compatibility gap remains. It compares observable workflows with the Windows Total Commander 10.50-style reference already used by this project, supplemented by the references below. It does not claim coverage of every menu or feature in later Total Commander versions.
+This is the active **compatibility and implementation queue**, not a command-binding checklist. It inventories menu leaves and duplicate entry points in `MenuView.xaml`. The inventory has 139 rows: 137 visible actions and two retained historical entries marked Hidden (C01 and S05). Work proceeds through the rows, updating the implementation and evidence while retaining Partial status wherever a material compatibility gap remains. It compares observable workflows with the Windows Total Commander 10.50-style reference already used by this project, supplemented by the references below. It does not claim coverage of every menu or feature in later Total Commander versions.
 
 | Status | Meaning |
 |---|---|
@@ -28,13 +28,13 @@ The older trackers' **138/138 command-bound** and **83/83 implemented screenshot
 |---|---:|---:|---:|---:|
 | File (called Files in earlier trackers) | 49 | 49 | 0 | 0 |
 | Mark | 16 | 16 | 0 | 0 |
-| Commands | 18 | 18 | 0 | 0 |
+| Commands | 19 | 19 | 0 | 0 |
 | Net | 13 | 13 | 0 | 0 |
 | Show | 22 | 22 | 0 | 0 |
 | Configuration | 10 | 10 | 0 | 0 |
 | Start | 3 | 3 | 0 | 0 |
 | Help | 5 | 5 | 0 | 0 |
-| **Total** | **136** | **136** | **0** | **0** |
+| **Total** | **137** | **137** | **0** | **0** |
 
 Counts are menu leaves, not unique handlers. For example, both packer-configuration leaves use `ArchiveSettings`, and Compare Directories appears in two menus. Container headings and separators are excluded. Ellipses, accelerators and shortcut suffixes are omitted from table labels; submenu paths are retained. The route column identifies `MenuCommandIds` values unless it names a direct command property.
 
@@ -178,6 +178,12 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 |---|---|---|
 | Improved; now Full (product-scoped) | F14-F15 | AES-256 ZIP and 7z archives (including 7z with encrypted filenames/headers, `-mhe=on`) now require and accept a password for both listing and extraction. Quick Extract, Extract to New Directory, Extract to..., Test Archive(s) and the archive virtual panel all detect a password-related failure and prompt for a password with one automatic retry. Verified with real 7-Zip-generated fixtures for both formats. Archive **creation** with a password remains out of scope (reader-only password support in the current archive library). |
 
+## Implementation progress - batch 22: duplicate file finder (new capability)
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| New; Full (new capability) | C20 | A new Commands-menu "Search For Duplicate Files..." entry, not a literal Total Commander menu leaf (TC exposes this as a checkbox inside Find Files' Advanced tab). Scans selected/current directories recursively (size -> partial SHA-256 -> full SHA-256, with an optional byte-for-byte confirmation pass), defaults to keeping only the oldest copy per group selected for review, and supports exporting a text report or moving selected duplicates to the recycle bin. Nothing is deleted automatically. 24 new unit tests (`DuplicateFinderPlannerTests`, `DuplicateFinderDialogViewModelTests`). |
+
 Validation evidence and remaining manual acceptance are recorded at the end of this document.
 
 ## File
@@ -284,6 +290,7 @@ Evidence: MENU, PANEL, TREE, OPS, SYNC, SESSION.
 | C17 | Directory Hotlist | `DirectoryHotlist` | Full (product-scoped) | Opens, adds, removes, renames, and reorders saved paths with persisted display-name aliases; move-up/down and direct top/bottom moves preserve selection, report boundary conditions, and immediately update the favorite-directory bar. Legacy path-only records fall back to their final path component. Hierarchical groups and per-entry parameters/commands remain unavailable. |
 | C18 | Compare Directories | `CompareDirectories` | Full (product-scoped) | Supports filename, exact size, last-modified-time and optional byte-for-byte content comparison, optional case-sensitive names, a selectable 0/1/2/5/10-second time tolerance, and an opt-in recursive comparison using relative paths. Content checks stream matching local files; reparse points are not traversed. Folder metadata, remote listings and virtual panels remain outside the product scope. |
 | C19 | Edit Comments | `EditComments` | Full (product-scoped) | A navigable editor now loads comments for all selected files/directories in one dialog; changes persist through atomic `descript.ion` sidecar replacement, blank values remove entries, and successful edits refresh the panel. Cancel discards pending edits. Other comment formats and metadata integration remain unsupported. |
+| C20 | Search For Duplicate Files | `FindDuplicateFiles` | Full (new capability) | A new Commands-menu entry, not a 1:1 Total Commander menu leaf - Total Commander exposes this as a "Find duplicate files" checkbox inside the Find Files (Alt+F7) Advanced tab rather than a standalone command. Scans selected/current directories recursively, groups by size then partial/full SHA-256 hash with an optional byte-for-byte confirmation pass, defaults to selecting every entry but the oldest ("keep") copy per group, and supports export to a text report or moving selected duplicates to the recycle bin. Nothing is ever deleted automatically. |
 
 ## Net
 

@@ -1,7 +1,9 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Archive;
+using RikerCommander.Services.Abstractions.Models.Archive;
 using RikerCommander.Services.Abstractions.Models.Enums;
 using RikerCommander.Services.Abstractions.Operations;
 using RikerCommander.Services.Archive;
@@ -110,14 +112,14 @@ public class ArchiveServiceTests
         }
 
         _autoMocker
-            .Setup<IOperationsService>(m => m.ExtractAsync(filePath, OutputDirPath, archiveType))
+            .Setup<IOperationsService>(m => m.ExtractAsync(filePath, OutputDirPath, archiveType, null, null))
             .Verifiable();
 
         var service = _autoMocker.CreateInstance<ArchiveService>();
         await service.ExtractToNewDirectoryAsync(filePath);
 
         _autoMocker
-            .Verify<IOperationsService>(m => m.ExtractAsync(filePath, OutputDirPath, archiveType), Times.Once);
+            .Verify<IOperationsService>(m => m.ExtractAsync(filePath, OutputDirPath, archiveType, null, null), Times.Once);
     }
 
     [Theory]
@@ -150,14 +152,14 @@ public class ArchiveServiceTests
         }
 
         _autoMocker
-            .Setup<IOperationsService>(m => m.ExtractAsync(FilePath, OutputDirPath, archiveType))
+            .Setup<IOperationsService>(m => m.ExtractAsync(FilePath, OutputDirPath, archiveType, null, null))
             .Verifiable();
 
         var service = _autoMocker.CreateInstance<ArchiveService>();
         await service.ExtractAsync(FilePath, outputDirPath);
 
         _autoMocker
-            .Verify<IOperationsService>(m => m.ExtractAsync(FilePath, OutputDirPath, archiveType), Times.Once);
+            .Verify<IOperationsService>(m => m.ExtractAsync(FilePath, OutputDirPath, archiveType, null, null), Times.Once);
     }
 
     [Fact]
@@ -176,5 +178,54 @@ public class ArchiveServiceTests
         Task ExtractAsync() => service.ExtractToNewDirectoryAsync(FilePath);
 
         await Assert.ThrowsAsync<InvalidOperationException>(ExtractAsync);
+    }
+
+    [Fact]
+    public async Task ListEntriesAsync_PassesPasswordToArchiveReaderFactory()
+    {
+        const string password = "secret";
+        var entries = Array.Empty<ArchiveEntryInfo>();
+        var reader = new Mock<IArchiveReader>();
+        reader
+            .Setup(m => m.ListEntriesAsync(FilePath, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entries);
+
+        _autoMocker
+            .Setup<IArchiveTypeMapper, ArchiveType?>(m => m.GetArchiveTypeFrom(FilePath))
+            .Returns(ArchiveType.Zip);
+        _autoMocker
+            .Setup<IArchiveProcessorFactory, IArchiveReader>(m => m.CreateReader(ArchiveType.Zip, password))
+            .Returns(reader.Object);
+
+        var service = _autoMocker.CreateInstance<ArchiveService>();
+        var actual = await service.ListEntriesAsync(FilePath, password);
+
+        Assert.Same(entries, actual);
+        _autoMocker
+            .Verify<IArchiveProcessorFactory>(m => m.CreateReader(ArchiveType.Zip, password), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListEntriesAsync_WithoutPassword_PassesNullToArchiveReaderFactory()
+    {
+        var entries = Array.Empty<ArchiveEntryInfo>();
+        var reader = new Mock<IArchiveReader>();
+        reader
+            .Setup(m => m.ListEntriesAsync(FilePath, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entries);
+
+        _autoMocker
+            .Setup<IArchiveTypeMapper, ArchiveType?>(m => m.GetArchiveTypeFrom(FilePath))
+            .Returns(ArchiveType.Zip);
+        _autoMocker
+            .Setup<IArchiveProcessorFactory, IArchiveReader>(m => m.CreateReader(ArchiveType.Zip, null))
+            .Returns(reader.Object);
+
+        var service = _autoMocker.CreateInstance<ArchiveService>();
+        var actual = await service.ListEntriesAsync(FilePath);
+
+        Assert.Same(entries, actual);
+        _autoMocker
+            .Verify<IArchiveProcessorFactory>(m => m.CreateReader(ArchiveType.Zip, null), Times.Once);
     }
 }

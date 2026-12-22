@@ -61,13 +61,17 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
     private const long MaximumViewBytes = 32L * 1024 * 1024;
     private readonly Func<string, string, Task<string>> _promptDestination;
     private readonly Func<string, Task> _showViewer;
+    private readonly Func<string, Task<string>> _promptPassword;
+    private string _password;
 
     public ArchivePanelViewModel(string archivePath, IArchiveService archiveService, ILogger logger,
         Action close, Func<string> getOutputDirectory,
-        Func<string, string, Task<string>> promptDestination = null, Func<string, Task> showViewer = null)
+        Func<string, string, Task<string>> promptDestination = null, Func<string, Task> showViewer = null,
+        Func<string, Task<string>> promptPassword = null)
     {
         _promptDestination = promptDestination;
         _showViewer = showViewer;
+        _promptPassword = promptPassword;
         ViewCommand = ReactiveCommand.CreateFromTask(ViewSelectedAsync);
         ArchivePath = archivePath;
         _archiveService = archiveService;
@@ -100,8 +104,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
         StatusMessage = "Reading archive...";
         try
         {
-            var entries = await Task.Run(() => _archiveService.ListEntriesAsync(ArchivePath, cancellation.Token),
-                cancellation.Token);
+            var entries = await LoadEntriesWithPasswordRetryAsync(cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             if (_closed)
             {
@@ -155,6 +158,37 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
         _closed = true;
         _loadingCancellation?.Cancel();
     }
+
+    // AES-encrypted ZIPs can require a password just to parse their headers, not only to
+    // decrypt content, so listing entries must be retried the same way extraction is.
+    private async Task<IReadOnlyList<ArchiveEntryInfo>> LoadEntriesWithPasswordRetryAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Task.Run(
+                () => _archiveService.ListEntriesAsync(ArchivePath, _password, cancellationToken),
+                cancellationToken);
+        }
+        catch (Exception exception) when (IsPasswordRelated(exception) && _promptPassword is not null)
+        {
+            var password = await _promptPassword(
+                $"'{Path.GetFileName(ArchivePath)}' is password protected. Enter the password to open it:");
+            if (string.IsNullOrEmpty(password))
+            {
+                throw;
+            }
+
+            _password = password;
+            return await Task.Run(
+                () => _archiveService.ListEntriesAsync(ArchivePath, _password, cancellationToken),
+                cancellationToken);
+        }
+    }
+
+    private static bool IsPasswordRelated(Exception exception) =>
+        exception is System.Security.Cryptography.CryptographicException ||
+        (exception.Message?.Contains("password", StringComparison.OrdinalIgnoreCase) ?? false);
 
     private void OpenSelected()
     {
@@ -278,7 +312,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
             var staging = Path.Combine(outputDirectory, ".rikercommander-extract-" + Guid.NewGuid().ToString("N"));
             try
             {
-                await _archiveService.ExtractSelectedAsync(ArchivePath, staging, keys);
+                await _archiveService.ExtractSelectedAsync(ArchivePath, staging, keys, _password);
                 foreach (var entry in selected)
                 {
                     var staged = Path.Combine(staging, entry.Key.Replace('/', Path.DirectorySeparatorChar));
@@ -356,7 +390,7 @@ public sealed class ArchivePanelViewModel : ViewModelBase, IVirtualPanelViewMode
         var staging = Path.Combine(Path.GetTempPath(), "RikerCommanderArchiveView", Guid.NewGuid().ToString("N"));
         try
         {
-            await _archiveService.ExtractSelectedAsync(ArchivePath, staging, GetEntryKeys(selected));
+            await _archiveService.ExtractSelectedAsync(ArchivePath, staging, GetEntryKeys(selected), _password);
             var staged = Path.Combine(staging, selected.Key.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(staged))
             {

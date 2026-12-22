@@ -196,7 +196,7 @@ public class TopOperationsViewModelTests
             .ReturnsAsync(Directory);
         _autoMocker
             .Setup<IArchiveService, Task<IReadOnlyList<ArchiveEntryInfo>>>(m => m.ListEntriesAsync(
-                FileToArchive, It.IsAny<CancellationToken>()))
+                FileToArchive, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] {new ArchiveEntryInfo("selected.txt", false, 10, 5)});
         _autoMocker
             .Setup<IDialogService, Task<ExtractArchiveDialogResult>>(m => m.ShowDialogAsync<ExtractArchiveDialogResult, ExtractArchiveNavigationParameter>(
@@ -217,6 +217,54 @@ public class TopOperationsViewModelTests
                     FileToArchive,
                     Directory,
                     It.Is<IReadOnlyCollection<string>>(entries => entries.Count == 1)),
+                Times.Once);
+    }
+
+    [Fact]
+    public void TestExtractCommand_WhenArchiveRequiresPassword_PromptsAndListsWithTheSuppliedPassword()
+    {
+        var nodes = new[] {FileToArchive};
+        _autoMocker
+            .Setup<INodesSelectionService, IReadOnlyList<string>>(m => m.SelectedNodes)
+            .Returns(nodes);
+        _autoMocker
+            .Setup<IArchiveService, bool>(m => m.CheckIfNodeIsArchive(FileToArchive))
+            .Returns(true);
+        _autoMocker
+            .Setup<ISystemDialogService, Task<string>>(m => m.GetDirectoryAsync(null))
+            .ReturnsAsync(Directory);
+        _autoMocker
+            .Setup<IArchiveService, Task<IReadOnlyList<ArchiveEntryInfo>>>(m => m.ListEntriesAsync(
+                FileToArchive, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new System.Security.Cryptography.CryptographicException(
+                "No password supplied for encrypted zip."));
+        _autoMocker
+            .Setup<IArchiveService, Task<IReadOnlyList<ArchiveEntryInfo>>>(m => m.ListEntriesAsync(
+                FileToArchive, "secret", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] {new ArchiveEntryInfo("selected.txt", false, 10, 5)});
+        _autoMocker
+            .Setup<IDialogService, Task<TextInputDialogResult>>(m => m.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                nameof(TextInputDialogViewModel), It.IsAny<TextInputNavigationParameter>()))
+            .ReturnsAsync(new TextInputDialogResult("secret"));
+        _autoMocker
+            .Setup<IDialogService, Task<ExtractArchiveDialogResult>>(m => m.ShowDialogAsync<ExtractArchiveDialogResult, ExtractArchiveNavigationParameter>(
+                nameof(ExtractArchiveDialogViewModel), It.IsAny<ExtractArchiveNavigationParameter>()))
+            .ReturnsAsync(new ExtractArchiveDialogResult(new[] {"selected.txt"}));
+        _autoMocker
+            .Setup<IArchiveService>(m => m.ExtractSelectedAsync(
+                FileToArchive, Directory, It.IsAny<IReadOnlyCollection<string>>(), "secret"))
+            .Verifiable();
+
+        var viewModel = _autoMocker.CreateInstance<TopOperationsViewModel>();
+
+        viewModel.ExtractCommand.Execute(null);
+
+        _autoMocker
+            .Verify<IArchiveService>(m => m.ExtractSelectedAsync(
+                    FileToArchive,
+                    Directory,
+                    It.Is<IReadOnlyCollection<string>>(entries => entries.Count == 1),
+                    "secret"),
                 Times.Once);
     }
 

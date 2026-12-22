@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -102,7 +103,7 @@ public class ArchivePanelViewModelTests
     public async Task ReadErrorsAreShownAndEmptyArchivesStillAllowReturningToParent()
     {
         var service = new Mock<IArchiveService>();
-        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<CancellationToken>()))
+        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidDataException("Damaged archive"));
         var closed = false;
         var browser = CreateBrowser(service.Object, () => closed = true);
@@ -126,7 +127,7 @@ public class ArchivePanelViewModelTests
         await browser.LoadAsync();
         browser.SelectedEntry = browser.Entries.Single(entry => entry.Name == "file.txt");
         browser.SelectedEntries.Add(browser.SelectedEntry);
-        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<CancellationToken>()))
+        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidDataException("Archive changed"));
 
         await browser.LoadAsync();
@@ -154,7 +155,7 @@ public class ArchivePanelViewModelTests
             IReadOnlyCollection<string> requested = null;
             service.Setup(service => service.ExtractSelectedAsync("sample.zip", It.IsAny<string>(),
                     It.IsAny<IReadOnlyCollection<string>>()))
-                .Returns((string _, string output, IReadOnlyCollection<string> keys) =>
+                .Returns((string _, string output, IReadOnlyCollection<string> keys, string _) =>
                 {
                     requested = keys;
                     Directory.CreateDirectory(Path.Combine(output, "folder", "nested"));
@@ -206,7 +207,7 @@ public class ArchivePanelViewModelTests
             var service = CreateService(entries);
             string[] requested = null;
             service.Setup(s => s.ExtractSelectedAsync("sample.zip", It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>()))
-                .Returns((string _, string output, IReadOnlyCollection<string> keys) =>
+                .Returns((string _, string output, IReadOnlyCollection<string> keys, string _) =>
                 {
                     requested = keys.ToArray();
                     foreach (var key in keys)
@@ -338,7 +339,7 @@ public class ArchivePanelViewModelTests
             var service = CreateService(new ArchiveEntryInfo("first.txt", false, 1, 1),
                 new ArchiveEntryInfo("second.txt", false, 1, 1));
             service.Setup(s => s.ExtractSelectedAsync("sample.zip", It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>()))
-                .Returns((string _, string output, IReadOnlyCollection<string> _) =>
+                .Returns((string _, string output, IReadOnlyCollection<string> _, string _) =>
                 {
                     Directory.CreateDirectory(output);
                     File.WriteAllText(Path.Combine(output, "first.txt"), "first");
@@ -401,7 +402,7 @@ public class ArchivePanelViewModelTests
             var service = CreateService(new ArchiveEntryInfo("first.txt", false, 1, 1),
                 new ArchiveEntryInfo("second.txt", false, 1, 1));
             service.Setup(s => s.ExtractSelectedAsync("sample.zip", It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>()))
-                .Returns((string _, string output, IReadOnlyCollection<string> _) =>
+                .Returns((string _, string output, IReadOnlyCollection<string> _, string _) =>
                 {
                     Directory.CreateDirectory(output);
                     File.WriteAllText(Path.Combine(output, "first.txt"), "first");
@@ -465,7 +466,7 @@ public class ArchivePanelViewModelTests
         var service = CreateService(new ArchiveEntryInfo("dir/file.txt", false, 4, 4));
         service.Setup(service => service.ExtractSelectedAsync("sample.zip", It.IsAny<string>(),
                 It.IsAny<IReadOnlyCollection<string>>()))
-            .Returns((string _, string output, IReadOnlyCollection<string> _) =>
+            .Returns((string _, string output, IReadOnlyCollection<string> _, string _) =>
             {
                 Directory.CreateDirectory(Path.Combine(output, "dir"));
                 File.WriteAllText(Path.Combine(output, "dir", "file.txt"), "data");
@@ -517,8 +518,8 @@ public class ArchivePanelViewModelTests
         var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new Mock<IArchiveService>();
-        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<CancellationToken>()))
-            .Returns(async (string _, CancellationToken token) =>
+        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string _, string _, CancellationToken token) =>
             {
                 started.SetResult(true);
                 try
@@ -542,10 +543,48 @@ public class ArchivePanelViewModelTests
         Assert.False(browser.IsLoading);
     }
 
+    [Fact]
+    public async Task LoadAsync_WhenPasswordRequired_PromptsAndRetriesWithTheSuppliedPassword()
+    {
+        var service = new Mock<IArchiveService>();
+        service.SetupSequence(s => s.ListEntriesAsync("sample.zip", null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CryptographicException("No password supplied for encrypted zip."));
+        service.Setup(s => s.ListEntriesAsync("sample.zip", "secret", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] {new ArchiveEntryInfo("file.txt", false, 1, 1)});
+        string promptedMessage = null;
+        var browser = new ArchivePanelViewModel("sample.zip", service.Object, NullLogger.Instance, () => { },
+            () => "destination", null, null, prompt =>
+            {
+                promptedMessage = prompt;
+                return Task.FromResult("secret");
+            });
+
+        await browser.LoadAsync();
+
+        Assert.Contains("sample.zip", promptedMessage);
+        Assert.Equal(new[] {"[..]", "file.txt"}, browser.Entries.Select(entry => entry.Name));
+        Assert.False(browser.IsLoading);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WhenPasswordRequired_AndPromptCancelled_ShowsTheOriginalError()
+    {
+        var service = new Mock<IArchiveService>();
+        service.Setup(s => s.ListEntriesAsync("sample.zip", null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CryptographicException("No password supplied for encrypted zip."));
+        var browser = new ArchivePanelViewModel("sample.zip", service.Object, NullLogger.Instance, () => { },
+            () => "destination", null, null, _ => Task.FromResult<string>(null));
+
+        await browser.LoadAsync();
+
+        Assert.Contains("No password supplied", browser.StatusMessage);
+        Assert.False(browser.IsLoading);
+    }
+
     private static Mock<IArchiveService> CreateService(params ArchiveEntryInfo[] entries)
     {
         var service = new Mock<IArchiveService>();
-        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<CancellationToken>()))
+        service.Setup(service => service.ListEntriesAsync("sample.zip", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(entries);
         return service;
     }

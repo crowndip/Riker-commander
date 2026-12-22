@@ -16,14 +16,17 @@ public class ArchiveReader : IArchiveReader
 {
     private readonly IFileService _fileService;
     private readonly ArchiveExtractionLimits _limits;
+    private readonly string _password;
 
     public ArchiveReader(
         IFileService fileService,
-        ArchiveExtractionLimits limits = null)
+        ArchiveExtractionLimits limits = null,
+        string password = null)
     {
         _fileService = fileService;
         _limits = limits ?? new ArchiveExtractionLimits();
         _limits.Validate();
+        _password = string.IsNullOrEmpty(password) ? null : password;
     }
 
     public Task<IReadOnlyList<ArchiveEntryInfo>> ListEntriesAsync(
@@ -33,8 +36,9 @@ public class ArchiveReader : IArchiveReader
         cancellationToken.ThrowIfCancellationRequested();
         var entries = new List<ArchiveEntryInfo>();
         using var inStream = _fileService.OpenRead(archivePath);
-        using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream);
-        using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream);
+        var readerOptions = CreateReaderOptions();
+        using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream, readerOptions);
+        using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream, readerOptions);
 
         while (reader.MoveToNextEntry())
         {
@@ -88,8 +92,9 @@ public class ArchiveReader : IArchiveReader
         progress?.Report(0);
 
         using var inStream = _fileService.OpenRead(archivePath);
-        using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream);
-        using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream);
+        var readerOptions = CreateReaderOptions();
+        using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream, readerOptions);
+        using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream, readerOptions);
         var entryCount = 0;
         var fileCount = 0;
         var totalBytes = 0L;
@@ -165,8 +170,9 @@ public class ArchiveReader : IArchiveReader
         try
         {
             await using var inStream = _fileService.OpenRead(archivePath);
-            using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream);
-            using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream);
+            var readerOptions = CreateReaderOptions();
+            using var sevenZipArchive = OpenSevenZipArchive(archivePath, inStream, readerOptions);
+            using var reader = sevenZipArchive?.ExtractAllEntries() ?? ReaderFactory.OpenReader(inStream, readerOptions);
             var lastReportedProgress = 0d;
 
             void ReportProgress()
@@ -275,9 +281,13 @@ public class ArchiveReader : IArchiveReader
         }
     }
 
-    private static SharpCompress.Archives.IArchive OpenSevenZipArchive(string archivePath, Stream stream) =>
+    private ReaderOptions CreateReaderOptions() =>
+        new() {Password = _password};
+
+    private static SharpCompress.Archives.IArchive OpenSevenZipArchive(
+        string archivePath, Stream stream, ReaderOptions readerOptions) =>
         Path.GetExtension(archivePath).Equals(".7z", StringComparison.OrdinalIgnoreCase)
-            ? SevenZipArchive.OpenArchive(stream)
+            ? SevenZipArchive.OpenArchive(stream, readerOptions)
             : null;
 
     private void ValidateEntrySize(string entryKey, long entrySize, long totalBytes)

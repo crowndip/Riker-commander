@@ -4,7 +4,7 @@ namespace RikerCommander.Services.Abstractions.Archive;
 
 public interface IArchiveProcessorFactory
 {
-    IArchiveReader CreateReader(ArchiveType archiveType);
+    IArchiveReader CreateReader(ArchiveType archiveType, string password = null);
 
     IArchiveWriter CreateWriter(ArchiveType archiveType, int compressionLevel = 5);
 }

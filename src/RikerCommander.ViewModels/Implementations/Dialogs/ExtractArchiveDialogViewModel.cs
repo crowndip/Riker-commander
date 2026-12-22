@@ -21,6 +21,7 @@ public sealed class ExtractArchiveDialogViewModel :
     private string _mask = "*";
     private string _statusMessage = string.Empty;
     private bool _canExtract;
+    private string _password = string.Empty;
 
     public ExtractArchiveDialogViewModel()
     {
@@ -66,6 +67,16 @@ public sealed class ExtractArchiveDialogViewModel :
     {
         get => _canExtract;
         private set => this.RaiseAndSetIfChanged(ref _canExtract, value);
+    }
+
+    /// <summary>
+    /// Optional password used to decrypt archives that were encrypted by another tool.
+    /// Riker Commander cannot create encrypted archives; it can only open ones that already are.
+    /// </summary>
+    public string Password
+    {
+        get => _password;
+        set => this.RaiseAndSetIfChanged(ref _password, value);
     }
 
     public override void Activate(ExtractArchiveNavigationParameter parameter)
@@ -153,6 +164,7 @@ public sealed class ExtractArchiveDialogViewModel :
             }
         }
 
-        Close(new ExtractArchiveDialogResult(selectedKeys.ToArray()));
+        var password = string.IsNullOrWhiteSpace(Password) ? null : Password;
+        Close(new ExtractArchiveDialogResult(selectedKeys.ToArray(), password));
     }
 }

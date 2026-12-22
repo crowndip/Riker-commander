@@ -172,6 +172,12 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 |---|---|---|
 | Improved; still Partial | F14-F15 | Read-only archive-panel navigation now delegates supported-format detection to the archive service, covering configured TAR, compressed TAR, ZIP-compatible JAR/NuGet/CBZ and RAR formats instead of only ZIP/7z. RAR uses the existing path-safe reader and extraction/test workflows; encrypted archives and plugin packers remain unsupported. Extension-mapping, reader-factory and archive-panel tests passed; the app build succeeded. |
 
+## Implementation progress - batch 21: encrypted archive password support
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; now Full (product-scoped) | F14-F15 | AES-256 ZIP and 7z archives (including 7z with encrypted filenames/headers, `-mhe=on`) now require and accept a password for both listing and extraction. Quick Extract, Extract to New Directory, Extract to..., Test Archive(s) and the archive virtual panel all detect a password-related failure and prompt for a password with one automatic retry. Verified with real 7-Zip-generated fixtures for both formats. Archive **creation** with a password remains out of scope (reader-only password support in the current archive library). |
+
 Validation evidence and remaining manual acceptance are recorded at the end of this document.
 
 ## File
@@ -193,8 +199,8 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 | F11 | Synchronize Dirs | `SynchronizeDirectories` | Full (product-scoped) | Local recursive preview supports directions, include/exclude masks, timestamp tolerance, deletion propagation, per-row selection, staged transactional actions and optional streaming SHA-256 content comparison. Archive/FTP synchronization and provider-specific options are outside the product scope. |
 | F12 | Multi-Rename Tool | `MultiRename` | Full (product-scoped) | Preview, counters, regex replacement, sorting by original/name/extension/modified time/size, persistent presets, `[G]`, inclusive and negative `[N]`/`[E]`/`[P]` slices, and atomic last-batch undo are implemented. Plugin-specific fields and external-editor name-list integration are outside the product scope. |
 | F13 | Pack > Pack | `Pack` | Full (product-scoped) | Creates supported built-in archive formats through a path/type dialog with a persistent 0–9 compression-level selector, recursively plans entries, excludes the destination, reports progress and atomically publishes the archive. Passwords, multi-volume output and external WCX packers are outside the product scope. |
-| F14 | Pack > Unpack Specific Files | `Extract` | Full (product-scoped) | Destination picker, per-entry/directory selection and TC-style include/exclude masks build a path-safe extraction plan with quota checks. Central archive mapping covers ZIP/7z/TAR/compressed TAR/RAR and mapped ZIP-compatible formats. Encrypted archives and external WCX formats are outside the product scope. |
-| F15 | Pack > Test Archive(s) | `TestArchives` | Full (product-scoped) | Streams and validates every selected supported archive and reports entry/file/expanded-byte totals or explicit errors. Central dispatch includes TAR/compressed TAR, ZIP-compatible containers and unencrypted RAR. Password interaction and external WCX formats are outside the product scope. |
+| F14 | Pack > Unpack Specific Files | `Extract` | Full (product-scoped) | Destination picker, per-entry/directory selection and TC-style include/exclude masks build a path-safe extraction plan with quota checks. Central archive mapping covers ZIP/7z/TAR/compressed TAR/RAR and mapped ZIP-compatible formats. Password-protected AES-256 ZIP and 7z archives (including 7z with encrypted filenames) are supported: a missing/incorrect password is detected and the user is prompted and retried, for Quick Extract, Extract to New Directory, Extract to... and the archive virtual panel. External WCX formats are outside the product scope. |
+| F15 | Pack > Test Archive(s) | `TestArchives` | Full (product-scoped) | Streams and validates every selected supported archive and reports entry/file/expanded-byte totals or explicit errors. Central dispatch includes TAR/compressed TAR, ZIP-compatible containers and unencrypted and password-protected RAR/ZIP/7z. A password-related failure prompts for a password and retries once. External WCX formats are outside the product scope. |
 | F16 | Pack > Open Self-Extracting Archive | `OpenSelfExtractingArchive` | Full (product-scoped) | Safely opens ZIP-compatible self-extracting archives by extracting to a unique temporary directory, navigating the active panel there and reporting the location. Non-ZIP executable formats and external unpacker plugins are outside the product scope. |
 | F17 | Pack > Configure ZIP Packer | `ArchiveSettings` | Full (product-scoped) | Opens persistent Archive / Packers settings and selects the preferred built-in format used by Pack. External packer binaries and their vendor-specific option dialogs are outside the product scope. |
 | F18 | Pack > Configure Other Packers | `ArchiveSettings` | Full (product-scoped) | Opens persistent Archive / Packers settings and selects the preferred supported multi-file format used by Pack. External packer registry and program-specific configuration are outside the product scope. |
@@ -593,7 +599,7 @@ Implementation batch 28:
 
 - Unpack Specific Files now uses the shared Total Commander-style include/exclude filename-filter semantics: semicolon/whitespace-separated include masks followed by optional `|` exclude masks. Matching applies to archive entry paths; the UI labels the syntax explicitly.
 - The ViewModels build succeeded; all **3 `ExtractArchiveDialogViewModelTests` passed**, including nested-path include/exclude selection and selection preservation for excluded entries.
-- F14 remains Partial: encrypted archive password prompts, more formats and the full reference extraction options remain unavailable.
+- F14 is now Full (product-scoped): encrypted archive password prompts are implemented for AES-256 ZIP and 7z (including encrypted filenames); remaining gaps are additional formats and the full reference extraction options.
 
 Implementation batch 29:
 

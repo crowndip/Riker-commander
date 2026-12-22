@@ -36,7 +36,8 @@ public interface IOperationsService
         string archivePath,
         string outputDirectory,
         ArchiveType archiveType,
-        IReadOnlyCollection<string> selectedEntries);
+        IReadOnlyCollection<string> selectedEntries,
+        string password = null);
 
     void CreateDirectory(string sourceDirectory, string directoryName);
 

@@ -129,9 +129,10 @@ public class OperationsService : IOperationsService
         string archivePath,
         string outputDirectory,
         ArchiveType archiveType,
-        IReadOnlyCollection<string> selectedEntries)
+        IReadOnlyCollection<string> selectedEntries,
+        string password = null)
     {
-        var settings = GetExtractOperationSettings(archivePath, outputDirectory, archiveType, selectedEntries);
+        var settings = GetExtractOperationSettings(archivePath, outputDirectory, archiveType, selectedEntries, password);
         var extractOperation = _operationsFactory.CreateExtractOperation(settings);
         _operationsStateService.AddOperation(extractOperation);
 
@@ -308,8 +309,9 @@ public class OperationsService : IOperationsService
         string archivePath,
         string outputDirectory,
         ArchiveType archiveType,
-        IReadOnlyCollection<string> selectedEntries) =>
-        new(archivePath, outputDirectory, archiveType, selectedEntries);
+        IReadOnlyCollection<string> selectedEntries,
+        string password = null) =>
+        new(archivePath, outputDirectory, archiveType, selectedEntries, password);
 
     private string GetDestinationPath(string sourceDirectory,
         string sourcePath, string destinationDirectory)

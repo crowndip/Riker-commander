@@ -93,7 +93,7 @@ public class OperationsFactory : IOperationsFactory
 
     public IOperation CreateExtractOperation(ExtractArchiveOperationSettings settings)
     {
-        var archiveProcessor = CreateArchiveReader(settings.ArchiveType);
+        var archiveProcessor = CreateArchiveReader(settings.ArchiveType, settings.Password);
         var extractOperation = CreateExtractOperation(
             archiveProcessor,
             settings.InputTopLevelFile,
@@ -155,8 +155,8 @@ public class OperationsFactory : IOperationsFactory
         IReadOnlyCollection<string> selectedEntries) =>
         new ExtractOperation(archiveReader, _directoryService, archiveFilePath, outputDirectory, selectedEntries);
 
-    private IArchiveReader CreateArchiveReader(ArchiveType archiveType) =>
-        _archiveProcessorFactory.CreateReader(archiveType);
+    private IArchiveReader CreateArchiveReader(ArchiveType archiveType, string password = null) =>
+        _archiveProcessorFactory.CreateReader(archiveType, password);
 
     private IArchiveWriter CreateArchiveWriter(ArchiveType archiveType, int compressionLevel) =>
         _archiveProcessorFactory.CreateWriter(archiveType, compressionLevel);

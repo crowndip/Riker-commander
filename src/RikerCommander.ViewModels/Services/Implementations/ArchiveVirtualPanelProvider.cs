@@ -21,5 +21,5 @@ public sealed class ArchiveVirtualPanelProvider : IVirtualPanelProvider
 
     public IVirtualPanelViewModel Create(string fullPath, VirtualPanelContext context) =>
         new ArchivePanelViewModel(fullPath, _archiveService, _logger, context.Close,
-            context.GetOutputDirectory, context.PromptDestination, context.ShowViewer);
+            context.GetOutputDirectory, context.PromptDestination, context.ShowViewer, context.PromptPassword);
 }

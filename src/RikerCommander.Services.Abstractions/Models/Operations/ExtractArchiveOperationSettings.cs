@@ -13,15 +13,19 @@ public class ExtractArchiveOperationSettings
 
     public IReadOnlyCollection<string> SelectedEntries { get; }
 
+    public string Password { get; }
+
     public ExtractArchiveOperationSettings(
         string inputTopLevelFile,
         string targetDirectory,
         ArchiveType archiveType,
-        IReadOnlyCollection<string> selectedEntries = null)
+        IReadOnlyCollection<string> selectedEntries = null,
+        string password = null)
     {
         InputTopLevelFile = inputTopLevelFile;
         TargetDirectory = targetDirectory;
         ArchiveType = archiveType;
         SelectedEntries = selectedEntries;
+        Password = password;
     }
 }

@@ -29,7 +29,7 @@ public class ArchiveProcessorFactory : IArchiveProcessorFactory
         _pathService = pathService;
     }
 
-    public IArchiveReader CreateReader(ArchiveType archiveType)
+    public IArchiveReader CreateReader(ArchiveType archiveType, string password = null)
     {
         switch (archiveType)
         {
@@ -42,7 +42,7 @@ public class ArchiveProcessorFactory : IArchiveProcessorFactory
             case ArchiveType.Gz:
             case ArchiveType.SevenZip:
             case ArchiveType.Rar:
-                return CreateDefaultArchiveReader();
+                return CreateDefaultArchiveReader(password);
             case ArchiveType.Xz:
                 return SingleFileZipArchiveReader(new XzStreamFactory());
             case ArchiveType.Lz:
@@ -74,7 +74,8 @@ public class ArchiveProcessorFactory : IArchiveProcessorFactory
         };
     }
 
-    private IArchiveReader CreateDefaultArchiveReader() => new ArchiveReader(_fileService);
+    private IArchiveReader CreateDefaultArchiveReader(string password = null) =>
+        new ArchiveReader(_fileService, password: password);
 
     private IArchiveReader SingleFileZipArchiveReader(IStreamFactory streamFactory) =>
         new SingleFileZipArchiveReader(_fileService, _fileNameGenerationService, _pathService, streamFactory);

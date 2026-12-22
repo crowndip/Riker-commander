@@ -19,4 +19,5 @@ public sealed record VirtualPanelContext(
     Action Close,
     Func<string> GetOutputDirectory,
     Func<string, string, Task<string>> PromptDestination,
-    Func<string, Task> ShowViewer);
+    Func<string, Task> ShowViewer,
+    Func<string, Task<string>> PromptPassword = null);

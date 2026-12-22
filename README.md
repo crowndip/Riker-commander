@@ -101,6 +101,7 @@ Version 0.7.0 retains the complete **Riker Commander** identity and hosts manage
 All 138 main-menu leaves are command-bound. Historical screenshot trackers record 83 usable actions; these counts do not establish full Total Commander compatibility. The compatibility tracker records scoped ratings, delivered batches, remaining differences and targeted validation. The latest local-workflow batch adds clipboard move intent, shared queued transfers, independent cursor/marks, include/exclude filtering, advanced search and the in-app backlog. Full Total Commander option, plugin and provider parity is not claimed; side-by-side and native integration acceptance remain outstanding. See:
 
 - [`docs/TOTAL_COMMANDER_COMPATIBILITY_TRACKER.md`](docs/TOTAL_COMMANDER_COMPATIBILITY_TRACKER.md) - per-item ratings, evidence, remaining gaps and suggested priorities
+- [`docs/TOTAL_COMMANDER_FULL_IMPLEMENTATION_TRACKER.md`](docs/TOTAL_COMMANDER_FULL_IMPLEMENTATION_TRACKER.md) - execution tracker for full product-level Total Commander parity
 - [`docs/MENU_FEATURE_TRACKER.md`](docs/MENU_FEATURE_TRACKER.md)
 - [`docs/TOTAL_COMMANDER_SCREENSHOT_GAP_TRACKER.md`](docs/TOTAL_COMMANDER_SCREENSHOT_GAP_TRACKER.md)
 - [`docs/ITERATION_33_RELEASE_NOTES.md`](docs/ITERATION_33_RELEASE_NOTES.md)

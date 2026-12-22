@@ -44,7 +44,7 @@ public class ArchiveService : IArchiveService
         await ExtractAsync(archivePath, fullName);
     }
 
-    public async Task ExtractAsync(string archivePath, string outputDirectory = null)
+    public async Task ExtractAsync(string archivePath, string outputDirectory = null, string password = null)
     {
         if (!CheckIfNodeIsArchive(archivePath))
         {
@@ -55,13 +55,14 @@ public class ArchiveService : IArchiveService
         // ReSharper disable once PossibleInvalidOperationException
         var archiveType = _archiveTypeMapper.GetArchiveTypeFrom(archivePath).Value;
 
-        await _operationsService.ExtractAsync(archivePath, outputDirectory, archiveType);
+        await _operationsService.ExtractAsync(archivePath, outputDirectory, archiveType, null, password);
     }
 
     public async Task ExtractSelectedAsync(
         string archivePath,
         string outputDirectory,
-        IReadOnlyCollection<string> selectedEntries)
+        IReadOnlyCollection<string> selectedEntries,
+        string password = null)
     {
         if (selectedEntries is null)
         {
@@ -73,23 +74,26 @@ public class ArchiveService : IArchiveService
             archivePath,
             outputDirectory,
             archiveType,
-            selectedEntries);
+            selectedEntries,
+            password);
     }
 
     public Task<IReadOnlyList<ArchiveEntryInfo>> ListEntriesAsync(
         string archivePath,
+        string password = null,
         CancellationToken cancellationToken = default)
     {
-        var reader = _archiveProcessorFactory.CreateReader(GetArchiveType(archivePath));
+        var reader = _archiveProcessorFactory.CreateReader(GetArchiveType(archivePath), password);
         return reader.ListEntriesAsync(archivePath, cancellationToken);
     }
 
     public Task<ArchiveTestResult> TestAsync(
         string archivePath,
+        string password = null,
         CancellationToken cancellationToken = default,
         IProgress<double> progress = null)
     {
-        var reader = _archiveProcessorFactory.CreateReader(GetArchiveType(archivePath));
+        var reader = _archiveProcessorFactory.CreateReader(GetArchiveType(archivePath), password);
         return reader.TestAsync(archivePath, cancellationToken, progress);
     }
 

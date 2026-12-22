@@ -185,10 +185,10 @@ public class FileSystemNodeFacadeTests
             .Setup<IArchiveService, bool>(m => m.CheckIfNodeIsArchive(FullPath))
             .Returns(isArchive);
         _autoMocker
-            .Setup<IArchiveService>(m => m.ExtractAsync(FullPath, null))
+            .Setup<IArchiveService>(m => m.ExtractAsync(FullPath, null, null))
             .Verifiable();
         _autoMocker
-            .Setup<IArchiveService>(m => m.ExtractAsync(FullPath, directory))
+            .Setup<IArchiveService>(m => m.ExtractAsync(FullPath, directory, null))
             .Verifiable();
         _autoMocker
             .Setup<IArchiveService>(m => m.ExtractToNewDirectoryAsync(FullPath))
@@ -202,10 +202,10 @@ public class FileSystemNodeFacadeTests
         await facade.ExtractAsync(command, FullPath);
 
         _autoMocker
-            .Verify<IArchiveService>(m => m.ExtractAsync(FullPath, null),
+            .Verify<IArchiveService>(m => m.ExtractAsync(FullPath, null, null),
                 Times.Exactly(extractCallsCount));
         _autoMocker
-            .Verify<IArchiveService>(m => m.ExtractAsync(FullPath, directory),
+            .Verify<IArchiveService>(m => m.ExtractAsync(FullPath, directory, null),
                 Times.Exactly(extractWithDirCallsCount));
         _autoMocker
             .Verify<IArchiveService>(m => m.ExtractToNewDirectoryAsync(FullPath),
@@ -226,6 +226,54 @@ public class FileSystemNodeFacadeTests
         Task ExtractAsync() => facade.ExtractAsync(command, FullPath);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(ExtractAsync);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_WhenPasswordRequired_PromptsAndRetriesWithTheSuppliedPassword()
+    {
+        _autoMocker
+            .Setup<IArchiveService, bool>(m => m.CheckIfNodeIsArchive(FullPath))
+            .Returns(true);
+        _autoMocker
+            .Setup<IArchiveService, Task>(m => m.ExtractAsync(FullPath, null, null))
+            .ThrowsAsync(new System.Security.Cryptography.CryptographicException(
+                "No password supplied for encrypted zip."));
+        _autoMocker
+            .Setup<IArchiveService>(m => m.ExtractAsync(FullPath, null, "secret"))
+            .Verifiable();
+        _autoMocker
+            .Setup<IDialogService, Task<TextInputDialogResult>>(m => m.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                nameof(TextInputDialogViewModel), It.IsAny<TextInputNavigationParameter>()))
+            .ReturnsAsync(new TextInputDialogResult("secret"));
+
+        var facade = _autoMocker.CreateInstance<FileSystemNodeFacade>();
+
+        await facade.ExtractAsync(ExtractCommandType.CurrentDirectory, FullPath);
+
+        _autoMocker
+            .Verify<IArchiveService>(m => m.ExtractAsync(FullPath, null, "secret"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_WhenPasswordRequired_AndPromptCancelled_RethrowsTheOriginalException()
+    {
+        _autoMocker
+            .Setup<IArchiveService, bool>(m => m.CheckIfNodeIsArchive(FullPath))
+            .Returns(true);
+        _autoMocker
+            .Setup<IArchiveService, Task>(m => m.ExtractAsync(FullPath, null, null))
+            .ThrowsAsync(new System.Security.Cryptography.CryptographicException(
+                "No password supplied for encrypted zip."));
+        _autoMocker
+            .Setup<IDialogService, Task<TextInputDialogResult>>(m => m.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                nameof(TextInputDialogViewModel), It.IsAny<TextInputNavigationParameter>()))
+            .ReturnsAsync((TextInputDialogResult) null);
+
+        var facade = _autoMocker.CreateInstance<FileSystemNodeFacade>();
+
+        Task ExtractAsync() => facade.ExtractAsync(ExtractCommandType.CurrentDirectory, FullPath);
+
+        await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(ExtractAsync);
     }
 
     [Theory]

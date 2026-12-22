@@ -1128,7 +1128,7 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
                     continue;
                 }
 
-                var result = await _archiveService.TestAsync(archivePath);
+                var result = await TestArchiveWithPasswordRetryAsync(archivePath);
                 report.AppendLine(
                     $"OK\t{archivePath}\t{result.EntryCount} entries\t{result.FileCount} files\t{result.ExpandedBytes} expanded bytes");
             }
@@ -1140,6 +1140,35 @@ public class MenuViewModel : ViewModelBase, IMenuViewModel
 
         await OpenReportAsync("archive-test", report.ToString());
     }
+
+    // Archives encrypted by another tool report via CryptographicException/"password" in the
+    // failure message; RikerCommander cannot create such archives but can open and test ones
+    // that already exist when given the correct password.
+    private async Task<RikerCommander.Services.Abstractions.Models.Archive.ArchiveTestResult> TestArchiveWithPasswordRetryAsync(
+        string archivePath)
+    {
+        try
+        {
+            return await _archiveService.TestAsync(archivePath);
+        }
+        catch (Exception exception) when (IsPasswordRelated(exception))
+        {
+            var password = await PromptAsync(
+                "Encrypted archive",
+                $"'{Path.GetFileName(archivePath)}' is password protected. Enter the password to test it:",
+                string.Empty);
+            if (string.IsNullOrEmpty(password))
+            {
+                throw;
+            }
+
+            return await _archiveService.TestAsync(archivePath, password);
+        }
+    }
+
+    private static bool IsPasswordRelated(Exception exception) =>
+        exception is System.Security.Cryptography.CryptographicException ||
+        exception.Message?.Contains("password", StringComparison.OrdinalIgnoreCase) == true;
 
     private async Task SplitFileAsync()
     {

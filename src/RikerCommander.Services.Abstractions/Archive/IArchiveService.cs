@@ -14,19 +14,22 @@ public interface IArchiveService
 
     Task ExtractToNewDirectoryAsync(string archivePath);
 
-    Task ExtractAsync(string archivePath, string outputDirectory = null);
+    Task ExtractAsync(string archivePath, string outputDirectory = null, string password = null);
 
     Task ExtractSelectedAsync(
         string archivePath,
         string outputDirectory,
-        IReadOnlyCollection<string> selectedEntries);
+        IReadOnlyCollection<string> selectedEntries,
+        string password = null);
 
     Task<IReadOnlyList<ArchiveEntryInfo>> ListEntriesAsync(
         string archivePath,
+        string password = null,
         CancellationToken cancellationToken = default);
 
     Task<ArchiveTestResult> TestAsync(
         string archivePath,
+        string password = null,
         CancellationToken cancellationToken = default,
         IProgress<double> progress = null);
 

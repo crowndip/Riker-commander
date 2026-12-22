@@ -89,7 +89,13 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
                 return result?.Text;
             },
             path => _dialogService.ShowDialogAsync(nameof(FileViewerDialogViewModel),
-                new FileViewerNavigationParameter(path))));
+                new FileViewerNavigationParameter(path)),
+            async prompt =>
+            {
+                var result = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                    nameof(TextInputDialogViewModel), new TextInputNavigationParameter("Encrypted archive", prompt, allowEmpty: true));
+                return result?.Text;
+            }));
         owner.VirtualPanel = panel;
         return panel.LoadAsync();
     }
@@ -131,16 +137,20 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
         switch (commandType)
         {
             case ExtractCommandType.CurrentDirectory:
-                await _archiveService.ExtractAsync(fullPath);
+                await ExtractWithPasswordRetryAsync(password => _archiveService.ExtractAsync(fullPath, null, password));
                 break;
             case ExtractCommandType.NewDirectory:
-                await _archiveService.ExtractToNewDirectoryAsync(fullPath);
+                // ExtractToNewDirectoryAsync has no password parameter, so once a password is
+                // required it is extracted to the archive's own directory instead.
+                await ExtractWithPasswordRetryAsync(password => password is null
+                    ? _archiveService.ExtractToNewDirectoryAsync(fullPath)
+                    : _archiveService.ExtractAsync(fullPath, null, password));
                 break;
             case ExtractCommandType.SelectDirectory:
                 var directory = await _systemDialogService.GetDirectoryAsync();
                 if (!string.IsNullOrWhiteSpace(directory))
                 {
-                    await _archiveService.ExtractAsync(fullPath, directory);
+                    await ExtractWithPasswordRetryAsync(password => _archiveService.ExtractAsync(fullPath, directory, password));
                 }
 
                 break;
@@ -148,6 +158,35 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
                 throw new ArgumentOutOfRangeException(nameof(commandType), commandType, null);
         }
     }
+
+    // AES-encrypted archives can fail at any step of extraction (not only content decoding), so
+    // every extraction entry point retries once with a prompted password on a password-related failure.
+    private async Task ExtractWithPasswordRetryAsync(Func<string, Task> extract)
+    {
+        try
+        {
+            await extract(null);
+        }
+        catch (Exception exception) when (IsPasswordRelated(exception))
+        {
+            var result = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                nameof(TextInputDialogViewModel),
+                new TextInputNavigationParameter(
+                    "Encrypted archive",
+                    "This archive is password protected. Enter the password to extract it:",
+                    allowEmpty: true));
+            if (string.IsNullOrEmpty(result?.Text))
+            {
+                throw;
+            }
+
+            await extract(result.Text);
+        }
+    }
+
+    private static bool IsPasswordRelated(Exception exception) =>
+        exception is System.Security.Cryptography.CryptographicException ||
+        (exception.Message?.Contains("password", StringComparison.OrdinalIgnoreCase) ?? false);
 
     public bool Rename(string fullName, string fullPath) =>
         !string.IsNullOrEmpty(fullName) && _operationsService.Rename(fullPath, fullName);

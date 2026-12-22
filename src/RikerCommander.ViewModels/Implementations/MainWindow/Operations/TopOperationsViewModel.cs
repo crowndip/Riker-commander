@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Archive;
+using RikerCommander.Services.Abstractions.Models.Archive;
 using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs.Results;
@@ -25,6 +27,7 @@ public class TopOperationsViewModel : ViewModelBase, ITopOperationsViewModel
     private readonly INodesSelectionService _nodesSelectionService;
     private readonly ISystemDialogService _systemDialogService;
     private readonly IAppearanceSettingsService _appearanceSettingsService;
+    private string _lastListPassword;
 
     public ICommand PackCommand { get; }
 
@@ -114,7 +117,16 @@ public class TopOperationsViewModel : ViewModelBase, ITopOperationsViewModel
 
         foreach (var archive in selectedArchives)
         {
-            var entries = await _archiveService.ListEntriesAsync(archive);
+            IReadOnlyList<ArchiveEntryInfo> entries;
+            try
+            {
+                entries = await ListEntriesWithPasswordRetryAsync(archive);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+            {
+                continue;
+            }
+
             var parameter = new ExtractArchiveNavigationParameter(archive, entries);
             var result = await _dialogService.ShowDialogAsync<ExtractArchiveDialogResult, ExtractArchiveNavigationParameter>(
                 nameof(ExtractArchiveDialogViewModel), parameter);
@@ -124,9 +136,41 @@ public class TopOperationsViewModel : ViewModelBase, ITopOperationsViewModel
             }
 
             EnsureLocalPanel();
-            await _archiveService.ExtractSelectedAsync(archive, directory, result.SelectedEntries);
+            var password = result.Password ?? _lastListPassword;
+            await _archiveService.ExtractSelectedAsync(archive, directory, result.SelectedEntries, password);
         }
     }
+
+    // AES-encrypted ZIPs can require a password to parse headers before any entry can be
+    // listed, not only to decrypt content, so listing must be retried the same way extraction is.
+    private async Task<IReadOnlyList<ArchiveEntryInfo>> ListEntriesWithPasswordRetryAsync(string archive)
+    {
+        _lastListPassword = null;
+        try
+        {
+            return await _archiveService.ListEntriesAsync(archive);
+        }
+        catch (Exception exception) when (IsPasswordRelated(exception))
+        {
+            var result = await _dialogService.ShowDialogAsync<TextInputDialogResult, TextInputNavigationParameter>(
+                nameof(TextInputDialogViewModel),
+                new TextInputNavigationParameter(
+                    "Encrypted archive",
+                    $"'{System.IO.Path.GetFileName(archive)}' is password protected. Enter the password to list its contents:",
+                    allowEmpty: true));
+            if (string.IsNullOrEmpty(result?.Text))
+            {
+                throw;
+            }
+
+            _lastListPassword = result.Text;
+            return await _archiveService.ListEntriesAsync(archive, _lastListPassword);
+        }
+    }
+
+    private static bool IsPasswordRelated(Exception exception) =>
+        exception is System.Security.Cryptography.CryptographicException ||
+        (exception.Message?.Contains("password", StringComparison.OrdinalIgnoreCase) ?? false);
 
     private Task SearchAsync()
     {

@@ -7,8 +7,11 @@ public sealed class ExtractArchiveDialogResult : DialogResultBase
 {
     public IReadOnlyCollection<string> SelectedEntries { get; }
 
-    public ExtractArchiveDialogResult(IReadOnlyCollection<string> selectedEntries)
+    public string Password { get; }
+
+    public ExtractArchiveDialogResult(IReadOnlyCollection<string> selectedEntries, string password = null)
     {
         SelectedEntries = selectedEntries;
+        Password = password;
     }
 }

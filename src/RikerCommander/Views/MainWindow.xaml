@@ -325,18 +325,27 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="4" ColumnDefinitions="Auto,*" Margin="4,1" IsVisible="{Binding IsCommandLineVisible}"
-              IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}">
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto,Auto" Margin="4,1" IsVisible="{Binding IsCommandLineVisible}"
+              IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}"
+              ToolTip.Tip="{Binding CommandLineDisabledReason}">
             <TextBlock Text="{Binding CommandLinePrompt}" VerticalAlignment="Center" Margin="2,0,4,0"
                        MaxWidth="420" TextTrimming="PrefixCharacterEllipsis" FontFamily="monospace" />
             <TextBox x:Name="CommandLineTextBox" Grid.Column="1" MinHeight="0" Padding="4,2"
                      FontFamily="monospace" Text="{Binding CommandLineText, Mode=TwoWay}"
-                     ToolTip.Tip="Run a command in the active panel folder (Enter). Esc clears.">
+                     ToolTip.Tip="{Binding CommandLineDisabledReason}">
                 <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter" Command="{Binding RunCommandLineCommand}" />
                     <KeyBinding Gesture="Escape" Command="{Binding ClearCommandLineCommand}" />
+                    <KeyBinding Gesture="Up" Command="{Binding CommandLineHistoryPreviousCommand}" />
+                    <KeyBinding Gesture="Down" Command="{Binding CommandLineHistoryNextCommand}" />
                 </TextBox.KeyBindings>
             </TextBox>
+            <Button Grid.Column="2" Content="..." Margin="2,0,0,0" Padding="6,0"
+                    Command="{Binding BrowseCommandLineCommand}"
+                    ToolTip.Tip="Browse for a folder and insert its path into the command line" />
+            <Button Grid.Column="3" Content="&#x2715;" Margin="2,0,0,0" Padding="6,0"
+                    Command="{Binding ClearCommandLineHistoryCommand}"
+                    ToolTip.Tip="Clear command-line history" />
         </Grid>
 
         <Panel Grid.Row="5" IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}"

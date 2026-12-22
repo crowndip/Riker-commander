@@ -439,7 +439,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<ITopOperationsViewModel>(),
             resolver.GetRequiredService<IDrivesListViewModel>(),
             resolver.GetRequiredService<IFavouriteDirectoriesListViewModel>(),
-            resolver.GetRequiredService<IFileViewerService>()
+            resolver.GetRequiredService<IFileViewerService>(),
+            resolver.GetRequiredService<ISystemDialogService>()
         ));
     }
 

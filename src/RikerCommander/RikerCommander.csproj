@@ -55,6 +55,9 @@
     <AvaloniaResource Update="Views\Dialogs\DirectoryHotlistDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </AvaloniaResource>
+    <AvaloniaResource Update="Views\Dialogs\DuplicateFinderDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </AvaloniaResource>
     <AvaloniaResource Update="Views\Dialogs\FileTransferDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </AvaloniaResource>

@@ -25,8 +25,13 @@ namespace RikerCommander.ViewModels.Implementations;
 
 public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 {
+    private const int CommandLineHistoryLimit = 100;
+
     private readonly IFilesOperationsMediator _filesOperationsMediator;
+    private readonly ISystemDialogService _systemDialogService;
     private string _commandLineText = string.Empty;
+    private int _commandLineHistoryIndex = -1;
+    private string _commandLineHistoryPendingText = string.Empty;
 
     public ITabsListViewModel ActiveTabsListViewModel =>
         _filesOperationsMediator.ActiveFilesPanelViewModel.TabsListViewModel;
@@ -125,6 +130,20 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
 
     public ICommand ClearCommandLineCommand { get; }
 
+    public ICommand CommandLineHistoryPreviousCommand { get; }
+
+    public ICommand CommandLineHistoryNextCommand { get; }
+
+    public ICommand ClearCommandLineHistoryCommand { get; }
+
+    public ICommand BrowseCommandLineCommand { get; }
+
+    public ObservableCollection<string> CommandLineHistory { get; } = new();
+
+    public string CommandLineDisabledReason => ActiveFilesPanelViewModel?.HasVirtualPanel == true
+        ? "The active panel is a provider, remote or archive view with no local folder, so the command line is disabled."
+        : "Run a command in the active panel folder (Enter). Esc clears. Up/Down recall history.";
+
     public ObservableCollection<DirectoryTreeNodeViewModel> DirectoryTreeRoots { get; } = new();
 
     public ICommand SearchCommand { get; }
@@ -143,9 +162,11 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         ITopOperationsViewModel topOperationsViewModel,
         IDrivesListViewModel drivesListViewModel,
         IFavouriteDirectoriesListViewModel favouriteDirectoriesListViewModel,
-        IFileViewerService fileViewerService)
+        IFileViewerService fileViewerService,
+        ISystemDialogService systemDialogService = null)
     {
         _filesOperationsMediator = filesOperationsMediator;
+        _systemDialogService = systemDialogService;
 
         OperationsViewModel = operationsViewModel;
         LeftFilesPanelViewModel = leftFilesPanelViewModel;
@@ -163,6 +184,12 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         FocusDirectorySelectorCommand = ReactiveCommand.Create(FocusDirectorySelector);
         RunCommandLineCommand = ReactiveCommand.CreateFromTask(RunCommandLineAsync);
         ClearCommandLineCommand = ReactiveCommand.Create(() => { CommandLineText = string.Empty; });
+        CommandLineHistoryPreviousCommand = ReactiveCommand.Create(NavigateCommandLineHistoryPrevious);
+        CommandLineHistoryNextCommand = ReactiveCommand.Create(NavigateCommandLineHistoryNext);
+        ClearCommandLineHistoryCommand = ReactiveCommand.Create(ClearCommandLineHistory);
+        BrowseCommandLineCommand = ReactiveCommand.CreateFromTask(BrowseCommandLineAsync);
+
+        LoadCommandLineHistory();
 
         filesOperationsMediator.Register(leftFilesPanelViewModel, rightFilesPanelViewModel);
         filesOperationsMediator.ActiveFilesPanelChanged += FilesOperationsMediatorOnActiveFilesPanelChanged;
@@ -188,8 +215,129 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
             return;
         }
 
+        var trimmed = command.Trim();
         CommandLineText = string.Empty;
-        await MenuViewModel.RunCommandLineAsync(command.Trim());
+        AddToCommandLineHistory(trimmed);
+        await MenuViewModel.RunCommandLineAsync(trimmed);
+    }
+
+    private void AddToCommandLineHistory(string command)
+    {
+        CommandLineHistory.Remove(command);
+        CommandLineHistory.Add(command);
+        while (CommandLineHistory.Count > CommandLineHistoryLimit)
+        {
+            CommandLineHistory.RemoveAt(0);
+        }
+
+        _commandLineHistoryIndex = -1;
+        _commandLineHistoryPendingText = string.Empty;
+        SaveCommandLineHistory();
+    }
+
+    private void NavigateCommandLineHistoryPrevious()
+    {
+        if (CommandLineHistory.Count == 0)
+        {
+            return;
+        }
+
+        if (_commandLineHistoryIndex == -1)
+        {
+            _commandLineHistoryPendingText = CommandLineText;
+            _commandLineHistoryIndex = CommandLineHistory.Count - 1;
+        }
+        else if (_commandLineHistoryIndex > 0)
+        {
+            _commandLineHistoryIndex--;
+        }
+
+        CommandLineText = CommandLineHistory[_commandLineHistoryIndex];
+    }
+
+    private void NavigateCommandLineHistoryNext()
+    {
+        if (_commandLineHistoryIndex == -1)
+        {
+            return;
+        }
+
+        if (_commandLineHistoryIndex >= CommandLineHistory.Count - 1)
+        {
+            _commandLineHistoryIndex = -1;
+            CommandLineText = _commandLineHistoryPendingText;
+            _commandLineHistoryPendingText = string.Empty;
+            return;
+        }
+
+        _commandLineHistoryIndex++;
+        CommandLineText = CommandLineHistory[_commandLineHistoryIndex];
+    }
+
+    private void ClearCommandLineHistory()
+    {
+        CommandLineHistory.Clear();
+        _commandLineHistoryIndex = -1;
+        _commandLineHistoryPendingText = string.Empty;
+        SaveCommandLineHistory();
+    }
+
+    private async Task BrowseCommandLineAsync()
+    {
+        if (_systemDialogService is null || ActiveFilesPanelViewModel?.HasVirtualPanel == true)
+        {
+            return;
+        }
+
+        var selected = await _systemDialogService.GetDirectoryAsync(ActiveFilesPanelViewModel?.CurrentDirectory);
+        if (string.IsNullOrWhiteSpace(selected))
+        {
+            return;
+        }
+
+        var quoted = selected.Contains(' ') ? $"\"{selected}\"" : selected;
+        CommandLineText = string.IsNullOrEmpty(CommandLineText)
+            ? quoted
+            : CommandLineText.TrimEnd() + " " + quoted;
+    }
+
+    private static string CommandLineHistoryFilePath =>
+        Path.Combine(MenuController.GetRikerCommanderConfigurationDirectory(), "command-line-history.txt");
+
+    private void LoadCommandLineHistory()
+    {
+        try
+        {
+            var path = CommandLineHistoryFilePath;
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var line in File.ReadAllLines(path))
+            {
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    CommandLineHistory.Add(line);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A missing or locked history file must never prevent the command line from working.
+        }
+    }
+
+    private void SaveCommandLineHistory()
+    {
+        try
+        {
+            File.WriteAllLines(CommandLineHistoryFilePath, CommandLineHistory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Persistence is best-effort; history still works for the current session.
+        }
     }
 
     private void FilesOperationsMediatorOnActiveFilesPanelChanged(object sender, EventArgs e)
@@ -198,6 +346,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         this.RaisePropertyChanged(nameof(ActiveDirectorySelectorViewModel));
         this.RaisePropertyChanged(nameof(ActiveFilesPanelViewModel));
         this.RaisePropertyChanged(nameof(CommandLinePrompt));
+        this.RaisePropertyChanged(nameof(CommandLineDisabledReason));
         RefreshDirectoryTree();
         RaiseQuickViewLayoutProperties();
     }
@@ -233,6 +382,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         this.RaisePropertyChanged(nameof(RemotePanelViewModel));
         this.RaisePropertyChanged(nameof(ShowLeftRemotePanel));
         this.RaisePropertyChanged(nameof(ShowRightRemotePanel));
+        this.RaisePropertyChanged(nameof(CommandLineDisabledReason));
         RaiseQuickViewLayoutProperties();
     }
 
@@ -251,6 +401,7 @@ public class MainWindowViewModel : ViewModelBase, IMainWindowViewModel
         if (ReferenceEquals(sender, ActiveFilesPanelViewModel))
         {
             this.RaisePropertyChanged(nameof(CommandLinePrompt));
+            this.RaisePropertyChanged(nameof(CommandLineDisabledReason));
             RefreshDirectoryTree();
         }
     }

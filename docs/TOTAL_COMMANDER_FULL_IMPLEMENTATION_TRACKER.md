@@ -43,7 +43,7 @@ Work is ordered by user-visible value and dependency risk. Do not mark a row Com
 | 1 | TC-FULL-001 | Encrypted archive reading and testing | Complete | P1 | Current password plumbing |
 | 2 | TC-FULL-002 | Archive browsing and archive workflow parity | Partial | P1 | TC-FULL-001, archive provider abstraction |
 | 3 | TC-FULL-003 | Duplicate finder | Complete | P1 | Hashing and result-selection services |
-| 4 | TC-FULL-004 | Embedded active-panel command line | Not started | P2 | Panel/tab context and command execution abstraction |
+| 4 | TC-FULL-004 | Embedded active-panel command line | In progress | P2 | Panel/tab context and command execution abstraction |
 | 5 | TC-FULL-005 | Local transfer correctness and resume | Partial | P1 | Durable operation journal |
 | 6 | TC-FULL-006 | FTP/FTPS/SFTP transfer parity | Partial | P1 | TC-FULL-005, provider-neutral transfer API |
 | 7 | TC-FULL-007 | Search parity | Partial | P2 | Archive and provider search contracts |
@@ -118,20 +118,20 @@ Known boundary: "stale results" (duplicate rows for a file deleted externally be
 
 ### TC-FULL-004 - Embedded active-panel command line
 
-**Status:** Not started  
+**Status:** In progress  
 **Goal:** A command-line control embedded in the main window and bound to the active panel.
 
-Required behavior:
+| Requirement | Status | Notes |
+|---|---|---|
+| Current directory follows the active tab/panel; run command bound to active panel | Done | Pre-existing `IsCommandLineVisible`/`CommandLinePrompt`/`CommandLineText`/`RunCommandLineCommand` |
+| Esc clears the line | Done | Pre-existing `ClearCommandLineCommand` |
+| Virtual/archive/remote panels explicitly disable the control | Done | `IsEnabled="{Binding !ActiveFilesPanelViewModel.HasVirtualPanel}"` with a `CommandLineDisabledReason` tooltip explaining why |
+| History navigation (Up/Down) | In progress (uncommitted) | `CommandLineHistoryPreviousCommand`/`CommandLineHistoryNextCommand` wired to Up/Down key bindings in `MainWindow.xaml` |
+| Browse-folder button | In progress (uncommitted) | `BrowseCommandLineCommand` inserts a selected folder path into the command line |
+| Clear history button | In progress (uncommitted) | `ClearCommandLineHistoryCommand` |
+| Configurable/persistent history, shell selection, quoting/escaping validation, exit-code reporting | Not started | |
 
-- Current directory follows the active tab/panel.
-- Commands execute with explicit shell selection and inherited environment policy.
-- Correct quoting/escaping for files and directories containing spaces or shell metacharacters.
-- History navigation, clear history and configurable history persistence.
-- Run command, browse/insert path, paste and keyboard shortcuts.
-- Capture exit code and report launch failures without blocking the UI.
-- Make provider/remote/archive directories explicit when they cannot be represented by a local shell path.
-
-Required tests: local paths, tab switching, shell quoting, cancellation/exit codes, missing shell, environment inheritance and remote/archive context rejection.
+Remaining work: persist history across restarts (if required), explicit shell-selection setting, documented quoting/escaping behavior for paths with spaces/metacharacters, and the required test matrix (local paths, tab switching, shell quoting, cancellation/exit codes, missing shell, environment inheritance, remote/archive rejection). `MainWindowViewModelTests.cs` has new tests for the in-progress history/browse/clear behavior; these need to be verified and committed together with the production change.
 
 ### TC-FULL-005 - Local transfer correctness and resume
 

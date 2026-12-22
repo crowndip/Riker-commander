@@ -24,25 +24,31 @@ public class MenuImplementationFilterFlow
 
         try
         {
-            Assert.Equal(MenuImplementationFilter.FullyImplemented, original.MenuImplementationFilter);
-
             await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.FullyImplemented);
             var leaves = Leaves(menu).ToArray();
             Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SelectAll);
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.FindFiles);
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.Pack);
+            Assert.Contains(leaves, item => !item.IsVisible && Id(item) == MenuCommandIds.FindFiles);
+            Assert.Contains(leaves, item => !item.IsVisible && Id(item) == MenuCommandIds.Pack);
             Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SendEmail);
-            Assert.DoesNotContain(leaves, item => item.IsVisible && Header(item).StartsWith("* "));
+            Assert.DoesNotContain(leaves, item => item.IsVisible && Header(item).StartsWith("* ") &&
+                                                Id(item) != MenuCommandIds.Settings);
+            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.Settings &&
+                                          Header(item).StartsWith("* "));
             var topLevel = menu.Items.OfType<MenuItem>().ToDictionary(item => item.Header?.ToString());
-            Assert.True(topLevel["Start"].IsVisible);
+            Assert.False(topLevel["Start"].IsVisible);
 
             await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.IncludePartial);
             Assert.All(leaves, item => Assert.True(item.IsVisible));
-            Assert.DoesNotContain(leaves, item => Header(item).StartsWith("* "));
+            Assert.True(topLevel["Start"].IsVisible);
+            Assert.Contains(leaves, item => Id(item) == MenuCommandIds.Pack && Header(item).StartsWith("* "));
+            Assert.Contains(leaves, item => Id(item) == MenuCommandIds.FindFiles && Header(item).StartsWith("* "));
+            var headers = leaves.Select(Header).ToArray();
 
             await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.All);
             Assert.All(leaves, item => Assert.True(item.IsVisible));
-            Assert.DoesNotContain(leaves, item => Header(item).StartsWith("* "));
+            Assert.Equal(headers, leaves.Select(Header).ToArray());
+            Assert.DoesNotContain(leaves, item => Header(item).StartsWith("* * "));
+            Assert.Contains(leaves, item => Id(item) == MenuCommandIds.SelectAll && !Header(item).StartsWith("*"));
         }
         finally
         {
@@ -59,7 +65,7 @@ public class MenuImplementationFilterFlow
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
-    private static string Id(MenuItem item) => item.CommandParameter as string;
+    private static string Id(MenuItem item) => item.CommandParameter as string ?? item.Tag as string;
 
     private static string Header(MenuItem item) => item.Header?.ToString() ?? string.Empty;
 

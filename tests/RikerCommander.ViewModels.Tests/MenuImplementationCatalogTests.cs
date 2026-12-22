@@ -1,4 +1,3 @@
-using System.Linq;
 using RikerCommander.Services.Abstractions.Models;
 using RikerCommander.ViewModels.Implementations.Menu;
 using Xunit;
@@ -9,15 +8,9 @@ public class MenuImplementationCatalogTests
 {
     [Theory]
     [InlineData(MenuCommandIds.SelectAll, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.SelectGroup, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.UnselectGroup, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Delete, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.NotYetImplemented, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.FindFiles, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ChangeAttributes, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.FindDuplicateFiles, MenuImplementationStatus.Partial)]
     [InlineData(MenuCommandIds.VerifyChecksums, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.SearchSeparateProcess, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.DirectoryTree, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.SystemInformation, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.VolumeInformation, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.CombineFiles, MenuImplementationStatus.Full)]
@@ -25,47 +18,93 @@ public class MenuImplementationCatalogTests
     [InlineData(MenuCommandIds.SplitFile, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.CreateChecksums, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.PrintFile, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CompareDirectories, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.MarkNewerDifferent, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.BriefView, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.QuickView, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ThumbnailsView, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CustomColumns, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CustomViewModes, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CustomFilter, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.OpenWith, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ConfigureInternalAssociations, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CompareContents, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.SynchronizeDirectories, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Copy, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CopySamePanel, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Move, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.MultiRename, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.View, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CalculateOccupiedSpace, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ShowOccupiedSpace, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.PrintDirectory, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.PrintDirectoryRecursive, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ShowProperties, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.CompareContentsInternal, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Pack, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Extract, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.TestArchives, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.OpenSelfExtractingArchive, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.DecodeFile, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.Settings, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.AssociateWindows, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ArchiveSettings, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.ShowAdminShares, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.SendEmail, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.PortConnection, MenuImplementationStatus.Full)]
-    [InlineData(MenuCommandIds.TreeView, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.ShowPrograms, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.SortName, MenuImplementationStatus.Full)]
     [InlineData(MenuCommandIds.SortExtension, MenuImplementationStatus.Full)]
+    [InlineData(MenuCommandIds.SelectGroup, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.UnselectGroup, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SelectGroupWithDirectories, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.UnselectGroupFilesOnly, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Delete, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.NewDirectory, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.PasteClipboard, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.FindFiles, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ChangeAttributes, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SearchSeparateProcess, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.DirectoryTree, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CompareDirectories, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.MarkNewerDifferent, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.QuickView, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ThumbnailsView, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CustomColumns, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CustomViewModes, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CustomFilter, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.OpenWith, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConfigureInternalAssociations, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CompareContents, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SynchronizeDirectories, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Copy, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CopySamePanel, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Move, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.MultiRename, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.View, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CalculateOccupiedSpace, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ShowOccupiedSpace, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.PrintDirectory, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.PrintDirectoryRecursive, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ShowProperties, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.CompareContentsInternal, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Pack, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Extract, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.TestArchives, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.OpenSelfExtractingArchive, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.DecodeFile, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Settings, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ArchiveSettings, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ShowAdminShares, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.PortConnection, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.TreeView, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SeparateTree, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.BranchView, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.BackgroundTransferManager, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SwapPanels, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.EqualizePanels, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.DirectoryHotlist, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.EditComments, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.NetworkConnections, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ShareDirectory, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.UnshareDirectory, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConnectFtp, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.NewFtpConnection, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ToggleFtpHiddenFiles, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.FtpDownloadFromList, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.MapNetworkDrive, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.UnmapNetworkDrive, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConfigureButtonBar, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConfigureMainMenu, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.EditSettingsFiles, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.SaveSettings, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConfigureHotkeys, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ConfigurePlugins, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.RunUserCommand, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.EditStartMenu, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.ChangeStartMenu, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.Help, MenuImplementationStatus.Partial)]
+    [InlineData(MenuCommandIds.KeyboardShortcuts, MenuImplementationStatus.Partial)]
     [InlineData(null, MenuImplementationStatus.Full)]
-    public void GetStatusReturnsTrackerRating(string commandId, MenuImplementationStatus expected) =>
-        Assert.Equal(expected, MenuImplementationCatalog.GetStatus(commandId));
+    public void GetStatusReturnsTrackerRating(string commandId, MenuImplementationStatus expected)
+    {
+        var status = MenuImplementationCatalog.GetStatus(commandId);
+        Assert.Equal(expected, status);
+        Assert.Equal(expected == MenuImplementationStatus.Partial ? "* " : string.Empty,
+            MenuImplementationCatalog.GetPrefix(status));
+        Assert.Equal(expected == MenuImplementationStatus.Full,
+            MenuImplementationCatalog.IsVisible(status, MenuImplementationFilter.FullyImplemented));
+        Assert.True(MenuImplementationCatalog.IsVisible(status, MenuImplementationFilter.IncludePartial));
+    }
 
     [Theory]
     [InlineData(MenuImplementationStatus.Full, MenuImplementationFilter.FullyImplemented, true)]
@@ -80,17 +119,15 @@ public class MenuImplementationCatalogTests
     public void IsVisibleFollowsFilter(MenuImplementationStatus status, MenuImplementationFilter filter, bool expected) =>
         Assert.Equal(expected, MenuImplementationCatalog.IsVisible(status, filter));
 
-    [Fact]
-    public void EveryMenuCommandIsFullyImplemented()
-    {
-        var commandIds = typeof(MenuCommandIds).GetFields(System.Reflection.BindingFlags.Public |
-                                                           System.Reflection.BindingFlags.Static)
-            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
-            .Select(field => (string) field.GetRawConstantValue());
-
-        Assert.All(commandIds, commandId =>
-            Assert.Equal(MenuImplementationStatus.Full, MenuImplementationCatalog.GetStatus(commandId)));
-    }
+    [Theory]
+    [InlineData("pack", MenuImplementationStatus.Partial)]
+    [InlineData("CONFIGUREPLUGINS", MenuImplementationStatus.Partial)]
+    [InlineData("selectall", MenuImplementationStatus.Full)]
+    [InlineData("", MenuImplementationStatus.Full)]
+    [InlineData(" ", MenuImplementationStatus.Full)]
+    public void RatingsAreCaseInsensitiveAndAllowUnidentifiedHeaders(string commandId,
+        MenuImplementationStatus expected) =>
+        Assert.Equal(expected, MenuImplementationCatalog.GetStatus(commandId));
 
     [Fact]
     public void PrefixesUseOneAsteriskForPartialAndTwoForMissing()

@@ -71,8 +71,7 @@ public partial class MenuView : UserControl
         }
     }
 
-    // Applies the main-menu.txt visibility and the implementation-status filter and markers.
-    // Without a settings service (design time) no filtering or marking is done.
+    // Without a settings service, parity markers still apply but filtering is disabled.
     private void ApplyMenuState()
     {
         var menu = this.FindControl<Menu>("MainMenu");
@@ -141,11 +140,6 @@ public partial class MenuView : UserControl
             _originalHeaders[item] = originalHeader;
         }
 
-        if (filter is null)
-        {
-            return configured;
-        }
-
         var status = MenuImplementationCatalog.GetStatus(commandId);
         if (originalHeader is string text)
         {
@@ -153,7 +147,7 @@ public partial class MenuView : UserControl
         }
 
         // Settings stays reachable so the filter can always be changed again.
-        var allowed = commandId == MenuCommandIds.Settings ||
+        var allowed = filter is null || commandId == MenuCommandIds.Settings ||
                       MenuImplementationCatalog.IsVisible(status, filter.Value);
         return configured && allowed;
     }

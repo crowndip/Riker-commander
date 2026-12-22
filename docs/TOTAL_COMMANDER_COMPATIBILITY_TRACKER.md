@@ -4,6 +4,8 @@ Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 
 
 ## Scope and meaning of the ratings
 
+**Menu marker policy (2026-12-22):** asterisks now reflect outstanding full Total Commander parity gaps, including the exclusions in product-scoped Full rows below. The command-to-gap mapping is maintained in `TOTAL_COMMANDER_FULL_IMPLEMENTATION_TRACKER.md` under "Menu asterisks - strict parity policy" and implemented by `MenuImplementationCatalog`. Historical scoped totals below do not determine the live asterisks.
+
 This is the active **compatibility and implementation queue**, not a command-binding checklist. It inventories menu leaves and duplicate entry points in `MenuView.xaml`. The inventory has 139 rows: 137 visible actions and two retained historical entries marked Hidden (C01 and S05). Work proceeds through the rows, updating the implementation and evidence while retaining Partial status wherever a material compatibility gap remains. It compares observable workflows with the Windows Total Commander 10.50-style reference already used by this project, supplemented by the references below. It does not claim coverage of every menu or feature in later Total Commander versions.
 
 | Status | Meaning |

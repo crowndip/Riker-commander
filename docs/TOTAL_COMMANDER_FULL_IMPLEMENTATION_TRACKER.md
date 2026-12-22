@@ -315,14 +315,48 @@ For each implementation batch, add a dated entry below the affected row with:
 - Branch View is implemented in the product and should not remain `Planned` in older feature-gap tables.
 - Split and Combine Files are implemented in the current menu workflow and should not remain `Planned` in older feature-gap tables.
 - Advanced Search is substantially implemented; its remaining work is parity depth, not absence of a workflow.
-- The 137/137 menu result means no menu asterisk is required under the current scoped catalog. It does not mean all Total Commander product functionality exists.
-- Archive password-read support (TC-FULL-001) is complete and validated with real AES-256 ZIP and 7z fixtures; only write-side (archive creation) encryption remains out of scope, tracked under TC-FULL-011.
-- The duplicate finder (TC-FULL-003) is complete and no longer a "clearly absent product capability"; the only remaining clearly-absent capability is the embedded active-panel command line (TC-FULL-004).
+- The historical 137/137 menu result measures scoped functionality, not full Total Commander parity. Menu markers now use the stricter remaining-gap mapping below.
+- Archive password-read support (TC-FULL-001) is validated with real AES-256 ZIP and 7z fixtures. Other extraction/testing gaps (including external packers and the new-directory limitation recorded above) still warrant menu asterisks.
+- The duplicate finder (TC-FULL-003) exists. Its scoped Complete rating does not cover dedicated open/reveal actions or all provider contexts, so its menu entry remains marked for strict parity.
+
+## Menu asterisks - strict parity policy (2026-12-22)
+
+`MenuImplementationCatalog` prefixes a leaf with `* ` when a documented behavior, option, provider context or interoperability capability is still missing relative to Total Commander. Existing product-scoped Full ratings and historical package completions do not override these gaps. `** ` remains reserved for missing actions; no existing menu command is classified as entirely missing in this change. Shared command routes receive the same marker at every menu entry point.
+
+The existing Appearance menu filter is preserved: Fully implemented hides partial commands (except Settings, which stays reachable); Include partial or All displays the starred commands. Marking also works without an appearance-settings service. Change the filter in Settings > Appearance to see all marked items. Parent headings are not actions and are not starred.
+
+| Marked command IDs (all aliases included) | Remaining parity gap / work package |
+|---|---|
+| `ChangeAttributes`, `ShowProperties` | Plugin-defined fields and combined/provider-specific properties; TC-FULL-012/014 |
+| `OpenWith`, `ConfigureInternalAssociations` | Complete association verbs, macros and interchange; TC-FULL-013 |
+| `CalculateOccupiedSpace`, `ShowOccupiedSpace` | Configurable link traversal and provider contexts; TC-FULL-005 |
+| `FindFiles`, `SearchSeparateProcess`, `CustomFilter`, `SelectGroup`, `UnselectGroup`, `SelectGroupWithDirectories`, `UnselectGroupFilesOnly` | Saved search/filter definitions, nested archives and plugin conditions; TC-FULL-007/012 |
+| `CompareContents`, `CompareContentsInternal`, `SynchronizeDirectories`, `CompareDirectories`, `MarkNewerDifferent` | Remaining compare/edit options and remote/archive contexts; TC-FULL-009 |
+| `MultiRename` | Full tokens, plugin fields and external-editor workflow; TC-FULL-010 |
+| `Pack`, `Extract`, `TestArchives`, `OpenSelfExtractingArchive`, `ArchiveSettings` | Encrypted writing, volumes, external packers, broader SFX and extraction workflow limitations; TC-FULL-001/002/011/012 |
+| `DecodeFile` | BinHex resource-fork preservation (menu row F22) |
+| `PrintDirectory`, `PrintDirectoryRecursive` | Remaining layout/printing options; menu rows F25-F26 and native acceptance |
+| `View`, `QuickView` | Remaining viewer navigation/options/formats and native plugins; TC-FULL-008/012. Both View aliases currently share one command ID. |
+| `Copy`, `CopySamePanel`, `Move`, `Delete`, `PasteClipboard`, `BackgroundTransferManager` | Link policies, resume and provider-neutral operations; TC-FULL-005/006 |
+| `NewDirectory` | Advanced creation syntax remains outside menu row F44's scoped implementation |
+| `BranchView`, `SwapPanels`, `EqualizePanels` | Archive/remote contexts and complete panel-state exchange; menu rows C07/C14/C15 |
+| `DirectoryHotlist`, `EditComments` | Hierarchical hotlist/commands and comment metadata integration; menu rows C17/C19 |
+| `FindDuplicateFiles` | Dedicated open/reveal actions and provider coverage; TC-FULL-003/007 |
+| `NetworkConnections`, `ShareDirectory`, `UnshareDirectory`, `ShowAdminShares`, `MapNetworkDrive`, `UnmapNetworkDrive` | Credentials, reconnect, advanced sharing/security and native workflows; TC-FULL-014 |
+| `ConnectFtp`, `NewFtpConnection`, `ToggleFtpHiddenFiles`, `FtpDownloadFromList` | Recursive/background/resumed transfers, profiles and server-side listings; TC-FULL-006 |
+| `PortConnection` | Riker peer transport is not TC peer-protocol interoperability; menu row N11 |
+| `DirectoryTree`, `TreeView`, `SeparateTree`, `ThumbnailsView`, `CustomColumns`, `CustomViewModes` | Distinct tree/layout workflows, native provider fields and column/view configuration; Show rows S04-S11 |
+| `Settings`, `ConfigureButtonBar`, `ConfigureMainMenu`, `EditSettingsFiles`, `SaveSettings`, `ConfigureHotkeys`, `ConfigurePlugins` | Visual editors, full snapshots, options and TC configuration/plugin compatibility; TC-FULL-012/013 |
+| `RunUserCommand`, `EditStartMenu`, `ChangeStartMenu` | Integrated dynamic user-command menus, parameters and interchange; TC-FULL-013 |
+| `Help`, `KeyboardShortcuts` | Integrated context-sensitive help and live custom-shortcut reference; menu rows H01/H02 |
+
+Unmarked actions have no identified outstanding gap in their named action in this mapping; this is not certification of every platform or third-party integration. Remove a command from the partial list only when its mapped gaps are closed with evidence, and update the catalog tests and this table together. TC-FULL-015 continues to track runtime acceptance separately.
 
 ## Change log
 
 | Date | Change |
 |---|---|
 | 2026-12-22 | Created the full implementation tracker and separated scoped menu completion from product-level Total Commander parity. |
+| 2026-12-22 | Restored strict-parity menu asterisks using the command-to-gap mapping above. Preserved visibility filters and Settings access; markers also work without appearance settings. Validation: 191 targeted menu catalog/compatibility tests and the headless menu-filter test passed; solution build succeeded. No live TC or cross-platform acceptance was performed in this marker-only change. |
 | 2026-12-23 | Completed TC-FULL-001: password-aware archive listing/extraction across all entry points (archive panel browsing, Extract-selected dialog, File-menu Extract commands), verified against real AES-256 ZIP and 7z (including encrypted filenames) fixtures. |
 | 2026-12-23 | Completed TC-FULL-003: new duplicate-file finder (size/partial-hash/full-hash grouping, optional byte-for-byte confirmation, select/export/recycle-bin workflow), wired into the Commands menu; 24 new tests. |

@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using Microsoft.Extensions.Logging;
 using RikerCommander.Services.Abstractions.Archive;
 using RikerCommander.ViewModels.Implementations.MainWindow;
@@ -19,12 +17,7 @@ public sealed class ArchiveVirtualPanelProvider : IVirtualPanelProvider
         _logger = logger;
     }
 
-    public bool CanBrowse(string fullPath)
-    {
-        var extension = Path.GetExtension(fullPath);
-        return extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".7z", StringComparison.OrdinalIgnoreCase);
-    }
+    public bool CanBrowse(string fullPath) => _archiveService.CheckIfNodeIsArchive(fullPath);
 
     public IVirtualPanelViewModel Create(string fullPath, VirtualPanelContext context) =>
         new ArchivePanelViewModel(fullPath, _archiveService, _logger, context.Close,

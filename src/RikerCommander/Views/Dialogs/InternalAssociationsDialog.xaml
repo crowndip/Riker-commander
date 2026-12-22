@@ -8,7 +8,7 @@
         Width="900" Height="560" MinWidth="680" MinHeight="420"
         Title="Internal associations">
     <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14">
-        <TextBlock Text="Rules are evaluated from top to bottom. The first matching wildcard opens the file with the configured application."
+        <TextBlock Text="Rules are evaluated from top to bottom. The first matching wildcard opens the file with the configured application. Arguments use semicolons: {file}, {name}, {directory}; {files}/%2 passes all selected files to one process; %1 launches once per selected file; %commander_path% and %commander_drive% expand installation paths."
                    TextWrapping="Wrap" Margin="0,0,0,10" />
 
         <DataGrid Grid.Row="1" ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}"
@@ -16,7 +16,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Width="2*" Header="File mask" Binding="{Binding Pattern}" />
                 <DataGridTextColumn Width="3*" Header="Application / executable" Binding="{Binding Executable}" />
-                <DataGridTextColumn Width="4*" Header="Arguments (; separated; {file}, {name}, {directory}; %commander_path%)"
+                <DataGridTextColumn Width="4*" Header="Arguments (; separated)"
                                     Binding="{Binding Arguments}" />
             </DataGrid.Columns>
         </DataGrid>

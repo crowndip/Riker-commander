@@ -121,6 +121,8 @@ public class CreateArchiveDialogViewModelTests
         Assert.Equal($"{ArchivePath}.{ArchiveTypeName}", dialog.ArchivePath);
         Assert.Equal(ArchiveType.Zip, dialog.SelectedArchiveType.ArchiveType);
         Assert.Equal(ArchiveTypeName, dialog.SelectedArchiveType.Name);
+        Assert.Equal(5, dialog.CompressionLevel);
+        Assert.Equal(Enumerable.Range(0, 10), dialog.CompressionLevels);
         Assert.Single(dialog.AvailableArchiveTypes);
     }
 
@@ -143,13 +145,15 @@ public class CreateArchiveDialogViewModelTests
         var isCallbackCalled = false;
         dialog.CloseRequested += (sender, args) =>
         {
-            if (args.Result.ArchivePath == NewArchivePath && args.Result.ArchiveType == archiveType)
+            if (args.Result.ArchivePath == NewArchivePath && args.Result.ArchiveType == archiveType &&
+                args.Result.CompressionLevel == 9)
             {
                 isCallbackCalled = true;
             }
         };
 
         dialog.ArchivePath = NewArchivePath;
+        dialog.CompressionLevel = 9;
 
         Assert.Equal(NewArchivePath, dialog.ArchivePath);
         Assert.True(dialog.CreateCommand.CanExecute(null));
@@ -160,7 +164,7 @@ public class CreateArchiveDialogViewModelTests
 
         _autoMocker
             .Verify<ICreateArchiveStateService>(m => m.SaveState(
-                It.Is<CreateArchiveStateModel>(sm => sm.ArchiveType == archiveType)), Times.Once);
+                It.Is<CreateArchiveStateModel>(sm => sm.ArchiveType == archiveType && sm.CompressionLevel == 9)), Times.Once);
     }
 
     [Fact]

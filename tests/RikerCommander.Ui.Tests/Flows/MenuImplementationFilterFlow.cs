@@ -28,27 +28,21 @@ public class MenuImplementationFilterFlow
 
             await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.FullyImplemented);
             var leaves = Leaves(menu).ToArray();
-            Assert.DoesNotContain(leaves, item => item.IsVisible && Id(item) is MenuCommandIds.SendEmail
-                or MenuCommandIds.FindFiles or MenuCommandIds.Pack);
             Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SelectAll);
-            var marked = leaves.Where(i => i.IsVisible && Header(i).StartsWith("* ") &&
-                                           Id(i) != MenuCommandIds.Settings).Select(i => Header(i) + ":" + Id(i));
-            Assert.Empty(marked);
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.Settings);
+            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.FindFiles);
+            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.Pack);
+            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SendEmail);
+            Assert.DoesNotContain(leaves, item => item.IsVisible && Header(item).StartsWith("* "));
             var topLevel = menu.Items.OfType<MenuItem>().ToDictionary(item => item.Header?.ToString());
-            Assert.False(topLevel["Start"].IsVisible);
-
-            await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.IncludePartial);
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.FindFiles &&
-                                            Header(item).StartsWith("* ") && !Header(item).StartsWith("**"));
-            Assert.DoesNotContain(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SendEmail);
             Assert.True(topLevel["Start"].IsVisible);
 
+            await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.IncludePartial);
+            Assert.All(leaves, item => Assert.True(item.IsVisible));
+            Assert.DoesNotContain(leaves, item => Header(item).StartsWith("* "));
+
             await ApplyAsync(service, original.ShowKeyboardShortcuts, MenuImplementationFilter.All);
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SendEmail &&
-                                            Header(item).StartsWith("** "));
-            Assert.Contains(leaves, item => item.IsVisible && Id(item) == MenuCommandIds.SelectAll &&
-                                            !Header(item).StartsWith("* "));
+            Assert.All(leaves, item => Assert.True(item.IsVisible));
+            Assert.DoesNotContain(leaves, item => Header(item).StartsWith("* "));
         }
         finally
         {

@@ -110,9 +110,10 @@ public class OperationsService : IOperationsService
         return await _transferQueueService.EnqueueAsync(OperationType.Move, settings);
     }
 
-    public async Task<bool> PackAsync(IReadOnlyList<string> nodes, string outputFilePath, ArchiveType archiveType)
+    public async Task<bool> PackAsync(IReadOnlyList<string> nodes, string outputFilePath, ArchiveType archiveType,
+        int compressionLevel = 5)
     {
-        var settings = GetPackOperationSettings(nodes, outputFilePath, archiveType);
+        var settings = GetPackOperationSettings(nodes, outputFilePath, archiveType, compressionLevel);
         var packOperation = _operationsFactory.CreatePackOperation(settings);
         _operationsStateService.AddOperation(packOperation);
 
@@ -292,14 +293,15 @@ public class OperationsService : IOperationsService
         return new UnaryFileSystemOperationSettings(directories, files, sourceDirectory);
     }
 
-    private PackOperationSettings GetPackOperationSettings(IReadOnlyList<string> nodes, string outputFilePath, ArchiveType archiveType)
+    private PackOperationSettings GetPackOperationSettings(IReadOnlyList<string> nodes, string outputFilePath,
+        ArchiveType archiveType, int compressionLevel)
     {
         var (files, directories) = Split(nodes);
         var sourceDirectory = _pathService.GetCommonRootDirectory(nodes);
         var targetDirectory = _pathService.GetParentDirectory(outputFilePath);
 
         return new PackOperationSettings(directories, files, outputFilePath, sourceDirectory,
-            targetDirectory, archiveType);
+            targetDirectory, archiveType, compressionLevel);
     }
 
     private static ExtractArchiveOperationSettings GetExtractOperationSettings(

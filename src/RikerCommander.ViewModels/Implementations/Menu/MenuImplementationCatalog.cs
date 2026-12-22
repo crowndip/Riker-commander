@@ -18,81 +18,9 @@ public enum MenuImplementationStatus
 /// </summary>
 public static class MenuImplementationCatalog
 {
-    private static readonly HashSet<string> PartialIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        MenuCommandIds.FindFiles,
-        MenuCommandIds.ChangeAttributes,
-        MenuCommandIds.ShowProperties,
-        MenuCommandIds.AssociateWindows,
-        MenuCommandIds.OpenWith,
-        MenuCommandIds.ConfigureInternalAssociations,
-        MenuCommandIds.CalculateOccupiedSpace,
-        MenuCommandIds.ShowOccupiedSpace,
-        MenuCommandIds.CompareContents,
-        MenuCommandIds.CompareContentsInternal,
-        MenuCommandIds.SynchronizeDirectories,
-        MenuCommandIds.MultiRename,
-        MenuCommandIds.Pack,
-        MenuCommandIds.Extract,
-        MenuCommandIds.TestArchives,
-        MenuCommandIds.OpenSelfExtractingArchive,
-        MenuCommandIds.SplitFile,
-        MenuCommandIds.CombineFiles,
-        MenuCommandIds.EncodeFile,
-        MenuCommandIds.DecodeFile,
-        MenuCommandIds.CreateChecksums,
-        MenuCommandIds.PrintDirectory,
-        MenuCommandIds.PrintDirectoryRecursive,
-        MenuCommandIds.PrintFile,
-        MenuCommandIds.View,
-        MenuCommandIds.Copy,
-        MenuCommandIds.CopySamePanel,
-        MenuCommandIds.Move,
-        MenuCommandIds.CompareDirectories,
-        MenuCommandIds.MarkNewerDifferent,
-        MenuCommandIds.BranchView,
-        MenuCommandIds.BackgroundTransferManager,
-        MenuCommandIds.SwapPanels,
-        MenuCommandIds.DirectoryHotlist,
-        MenuCommandIds.EditComments,
-        MenuCommandIds.NetworkConnections,
-        MenuCommandIds.UnmapNetworkDrive,
-        MenuCommandIds.ShareDirectory,
-        MenuCommandIds.UnshareDirectory,
-        MenuCommandIds.ShowAdminShares,
-        MenuCommandIds.ArchiveSettings,
-        MenuCommandIds.SendEmail,
-        MenuCommandIds.ConnectFtp,
-        MenuCommandIds.NewFtpConnection,
-        MenuCommandIds.ToggleFtpHiddenFiles,
-        MenuCommandIds.FtpDownloadFromList,
-        MenuCommandIds.MapNetworkDrive,
-        MenuCommandIds.BriefView,
-        MenuCommandIds.SeparateTree,
-        MenuCommandIds.QuickView,
-        MenuCommandIds.ThumbnailsView,
-        MenuCommandIds.CustomColumns,
-        MenuCommandIds.CustomViewModes,
-        MenuCommandIds.CustomFilter,
-        MenuCommandIds.ConfigureButtonBar,
-        MenuCommandIds.ConfigureMainMenu,
-        MenuCommandIds.EditSettingsFiles,
-        MenuCommandIds.SaveSettings,
-        MenuCommandIds.Settings,
-        MenuCommandIds.ConfigureHotkeys,
-        MenuCommandIds.ConfigurePlugins,
-        MenuCommandIds.RunUserCommand,
-        MenuCommandIds.EditStartMenu,
-        MenuCommandIds.ChangeStartMenu,
-        MenuCommandIds.Help,
-        MenuCommandIds.KeyboardShortcuts,
-        MenuCommandIds.License
-    };
+    private static readonly HashSet<string> PartialIds = new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly HashSet<string> MissingIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        MenuCommandIds.PortConnection
-    };
+    private static readonly HashSet<string> MissingIds = new(StringComparer.OrdinalIgnoreCase);
 
     public static MenuImplementationStatus GetStatus(string commandId)
     {

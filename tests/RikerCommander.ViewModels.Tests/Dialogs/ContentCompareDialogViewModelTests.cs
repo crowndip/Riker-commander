@@ -38,6 +38,38 @@ public sealed class ContentCompareDialogViewModelTests
     }
 
     [Fact]
+    public async Task TextComparisonOptionsIgnoreCaseAndWhitespaceWithoutEditingContent()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-content-compare-options-");
+        try
+        {
+            var leftPath = Path.Combine(directory.FullName, "left.txt");
+            var rightPath = Path.Combine(directory.FullName, "right.txt");
+            const string left = "Needle in a line";
+            const string right = "needle  in\ta line";
+            await File.WriteAllTextAsync(leftPath, left);
+            await File.WriteAllTextAsync(rightPath, right);
+
+            var viewModel = new ContentCompareDialogViewModel();
+            await viewModel.ActivateAsync(new ContentCompareNavigationParameter(leftPath, rightPath));
+            Assert.True(viewModel.Rows[0].IsDifferent);
+
+            viewModel.IgnoreCase = true;
+            Assert.True(viewModel.Rows[0].IsDifferent);
+            viewModel.IgnoreWhitespace = true;
+
+            Assert.False(viewModel.Rows[0].IsDifferent);
+            Assert.Equal("Equal", viewModel.Rows[0].Status);
+            Assert.Equal(left, await File.ReadAllTextAsync(leftPath));
+            Assert.Equal(right, await File.ReadAllTextAsync(rightPath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task TextWhitespaceControlsRemainEditableText()
     {
         var directory = Directory.CreateTempSubdirectory("riker-content-compare-text-");

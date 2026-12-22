@@ -67,14 +67,14 @@ public class ArchiveServiceTests
         var nodes = new[] {FilePath};
 
         _autoMocker
-            .Setup<IOperationsService>(m => m.PackAsync(nodes, OutputFilePath, archiveType))
+            .Setup<IOperationsService>(m => m.PackAsync(nodes, OutputFilePath, archiveType, 5))
             .Verifiable();
 
         var service = _autoMocker.CreateInstance<ArchiveService>();
         await service.PackAsync(nodes, OutputFilePath, archiveType);
 
         _autoMocker
-            .Verify<IOperationsService>(m => m.PackAsync(nodes, OutputFilePath, archiveType), Times.Once);
+            .Verify<IOperationsService>(m => m.PackAsync(nodes, OutputFilePath, archiveType, 5), Times.Once);
     }
 
     [Theory]

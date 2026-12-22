@@ -150,8 +150,7 @@ public class DirectoryComparisonTests
 
         await ExecuteAsync(menu);
 
-        var expected = compareTimes ? new[] {sourceFile.FullPath} : Array.Empty<string>();
-        VerifySelection(sourcePanel, expected);
+        VerifySelection(sourcePanel, Array.Empty<string>());
         VerifySelection(targetPanel, compareTimes ? new[] {targetFile.FullPath} : Array.Empty<string>());
     }
 
@@ -171,7 +170,7 @@ public class DirectoryComparisonTests
 
         await ExecuteAsync(menu);
 
-        VerifySelection(sourcePanel, expectedDifferent ? new[] {sourceFile.FullPath} : Array.Empty<string>());
+        VerifySelection(sourcePanel, Array.Empty<string>());
         VerifySelection(targetPanel, expectedDifferent ? new[] {targetFile.FullPath} : Array.Empty<string>());
     }
 

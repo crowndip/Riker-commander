@@ -41,6 +41,7 @@ public class ArchiveProcessorFactory : IArchiveProcessorFactory
             case ArchiveType.TarLz:
             case ArchiveType.Gz:
             case ArchiveType.SevenZip:
+            case ArchiveType.Rar:
                 return CreateDefaultArchiveReader();
             case ArchiveType.Xz:
                 return SingleFileZipArchiveReader(new XzStreamFactory());
@@ -53,24 +54,40 @@ public class ArchiveProcessorFactory : IArchiveProcessorFactory
         }
     }
 
-    public IArchiveWriter CreateWriter(ArchiveType archiveType) =>
-        archiveType switch
+    public IArchiveWriter CreateWriter(ArchiveType archiveType, int compressionLevel = 5)
+    {
+        if (compressionLevel is < 0 or > 9)
         {
-            ArchiveType.Tar => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.None),
-            ArchiveType.Zip => CreateArchiveWriter(InternalArchiveType.Zip, CompressionType.Deflate),
-            ArchiveType.TarGz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.GZip),
-            ArchiveType.Gz => CreateArchiveWriter(InternalArchiveType.GZip, CompressionType.GZip),
-            ArchiveType.TarBz2 => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.BZip2),
-            ArchiveType.TarXz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.Xz),
-            ArchiveType.TarLz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.LZip),
+            throw new ArgumentOutOfRangeException(nameof(compressionLevel));
+        }
+
+        return archiveType switch
+        {
+            ArchiveType.Tar => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.None, compressionLevel),
+            ArchiveType.Zip => CreateArchiveWriter(InternalArchiveType.Zip, CompressionType.Deflate, compressionLevel),
+            ArchiveType.TarGz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.GZip, compressionLevel),
+            ArchiveType.Gz => CreateArchiveWriter(InternalArchiveType.GZip, CompressionType.GZip, compressionLevel),
+            ArchiveType.TarBz2 => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.BZip2, compressionLevel),
+            ArchiveType.TarXz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.Xz, compressionLevel),
+            ArchiveType.TarLz => CreateArchiveWriter(InternalArchiveType.Tar, CompressionType.LZip, compressionLevel),
             _ => throw new ArgumentOutOfRangeException(nameof(archiveType), archiveType, null)
         };
+    }
 
     private IArchiveReader CreateDefaultArchiveReader() => new ArchiveReader(_fileService);
 
     private IArchiveReader SingleFileZipArchiveReader(IStreamFactory streamFactory) =>
         new SingleFileZipArchiveReader(_fileService, _fileNameGenerationService, _pathService, streamFactory);
 
-    private IArchiveWriter CreateArchiveWriter(InternalArchiveType archiveType, WriterOptions options) =>
-        new ArchiveWriter(_fileService, _pathService, _directoryService, archiveType, options);
+    private IArchiveWriter CreateArchiveWriter(
+        InternalArchiveType archiveType, CompressionType compressionType, int compressionLevel)
+    {
+        var options = new WriterOptions(compressionType);
+        if (compressionType is CompressionType.Deflate or CompressionType.GZip)
+        {
+            options.CompressionLevel = compressionLevel;
+        }
+
+        return new ArchiveWriter(_fileService, _pathService, _directoryService, archiveType, options);
+    }
 }

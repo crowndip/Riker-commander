@@ -69,6 +69,93 @@ public class InternalAssociationConfigurationTests
     }
 
     [Fact]
+    public void BuildArgumentsExpandsTotalCommanderNameAndPathMacros()
+    {
+        var path = Path.Combine("some folder", "notes.txt");
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "%P;%N;%E;%B;%L");
+
+        var arguments = InternalAssociationConfiguration.BuildArguments(rule, path);
+
+        Assert.Equal(new[]
+        {
+            Path.GetDirectoryName(path) + Path.DirectorySeparatorChar, "notes.txt", "txt", "notes", path
+        }, arguments);
+    }
+
+    [Fact]
+    public void BuildArgumentsExpandsExplicitFilesMacroToSeparateArguments()
+    {
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "--open;{file};{files}");
+        var focusedPath = Path.Combine("second folder", "two.txt");
+        var selectedPaths = new[]
+        {
+            Path.Combine("first folder", "one.txt"),
+            focusedPath
+        };
+
+        var arguments = InternalAssociationConfiguration.BuildArguments(
+            rule, focusedPath, selectedPaths);
+
+        Assert.Equal(new[] {"--open", focusedPath, selectedPaths[0], selectedPaths[1]}, arguments);
+    }
+
+    [Fact]
+    public void BuildArgumentSetsStartsOneProcessPerSelectedFileForPercentOne()
+    {
+        var focusedPath = Path.Combine("second folder", "two.txt");
+        var selectedPaths = new[]
+        {
+            Path.Combine("first folder", "one.txt"),
+            focusedPath
+        };
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "--open;%1");
+
+        var argumentSets = InternalAssociationConfiguration.BuildArgumentSets(rule, focusedPath, selectedPaths);
+
+        Assert.Equal(2, argumentSets.Count);
+        Assert.Equal(new[] {"--open", selectedPaths[0]}, argumentSets[0]);
+        Assert.Equal(new[] {"--open", selectedPaths[1]}, argumentSets[1]);
+    }
+
+    [Fact]
+    public void BuildArgumentSetsPassesAllSelectedFilesToOneProcessForPercentTwo()
+    {
+        var focusedPath = Path.Combine("second folder", "two.txt");
+        var selectedPaths = new[]
+        {
+            Path.Combine("first folder", "one.txt"),
+            focusedPath
+        };
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "--open;%2");
+
+        var argumentSets = InternalAssociationConfiguration.BuildArgumentSets(rule, focusedPath, selectedPaths);
+
+        Assert.Collection(argumentSets, arguments =>
+            Assert.Equal(new[] {"--open", selectedPaths[0], selectedPaths[1]}, arguments));
+    }
+
+    [Fact]
+    public void PercentTenIsNotMistakenForPercentOne()
+    {
+        var path = Path.Combine("some folder", "notes.txt");
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "%10");
+
+        var argumentSets = InternalAssociationConfiguration.BuildArgumentSets(rule, path, new[] {path});
+
+        Assert.Collection(argumentSets, arguments => Assert.Equal(new[] {"%10"}, arguments));
+    }
+
+    [Fact]
+    public void PercentOneAndPercentTwoCannotBeCombined()
+    {
+        var path = Path.Combine("some folder", "notes.txt");
+        var rule = new InternalAssociationRule("*.txt", "editor.exe", "%1;%2");
+
+        Assert.Throws<InvalidDataException>(() =>
+            InternalAssociationConfiguration.BuildArgumentSets(rule, path, new[] {path}));
+    }
+
+    [Fact]
     public void CommanderPathMacrosExpandInCommandsAndArguments()
     {
         var rule = new InternalAssociationRule("*.txt", "%commander_path%\\editor.exe",

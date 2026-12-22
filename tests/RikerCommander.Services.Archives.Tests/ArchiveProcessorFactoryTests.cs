@@ -39,6 +39,7 @@ public class ArchiveProcessorFactoryTests
     [InlineData(ArchiveType.Gz, typeof(ArchiveReader))]
     [InlineData(ArchiveType.Bz2, typeof(SingleFileZipArchiveReader))]
     [InlineData(ArchiveType.SevenZip, typeof(ArchiveReader))]
+    [InlineData(ArchiveType.Rar, typeof(ArchiveReader))]
     [InlineData(ArchiveType.Xz, typeof(SingleFileZipArchiveReader))]
     [InlineData(ArchiveType.TarXz, typeof(ArchiveReader))]
     [InlineData(ArchiveType.Lz, typeof(SingleFileZipArchiveReader))]

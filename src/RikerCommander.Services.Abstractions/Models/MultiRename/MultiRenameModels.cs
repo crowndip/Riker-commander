@@ -19,7 +19,8 @@ public enum MultiRenameSort
     Original,
     Name,
     Extension,
-    ModifiedDate
+    ModifiedDate,
+    Size
 }
 
 public sealed class MultiRenameRule
@@ -65,6 +66,8 @@ public sealed class MultiRenameItem
     public bool IsDirectory { get; set; }
 
     public DateTime LastModifiedDateTime { get; set; }
+
+    public long Size { get; set; }
 }
 
 public sealed class MultiRenamePreview : INotifyPropertyChanged

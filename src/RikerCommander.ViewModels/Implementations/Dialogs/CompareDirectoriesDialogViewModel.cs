@@ -11,6 +11,7 @@ public sealed partial class CompareDirectoriesDialogViewModel : DialogViewModelB
     [Reactive] private bool _compareFileTimes = true;
     [Reactive] private bool _compareFileContents;
     [Reactive] private bool _caseSensitiveNames;
+    [Reactive] private bool _compareSubdirectories;
     private double _timestampToleranceSeconds = 2;
 
     public double TimestampToleranceSeconds
@@ -28,6 +29,7 @@ public sealed partial class CompareDirectoriesDialogViewModel : DialogViewModelB
     {
         CompareCommand = ReactiveCommand.Create(() =>
             Close(new CompareDirectoriesDialogResult(
-                CompareFileSizes, CaseSensitiveNames, CompareFileTimes, CompareFileContents, TimestampToleranceSeconds)));
+                CompareFileSizes, CaseSensitiveNames, CompareFileTimes, CompareFileContents,
+                TimestampToleranceSeconds, CompareSubdirectories)));
     }
 }

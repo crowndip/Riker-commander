@@ -49,6 +49,47 @@ public sealed class ChangeAttributesDialogViewModelTests
     }
 
     [Fact]
+    public async Task ApplyCanSetAndClearAdditionalWindowsFileAttributes()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Directory.CreateTempSubdirectory("riker-windows-attributes-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "item.txt");
+            await File.WriteAllTextAsync(path, "contents");
+            var viewModel = new ChangeAttributesDialogViewModel();
+            viewModel.Activate(new ChangeAttributesNavigationParameter(new[] {path}));
+            viewModel.TemporaryAction = "Set";
+            viewModel.NotContentIndexedAction = "Set";
+
+            await ((ReactiveCommand<Unit, Unit>)viewModel.ApplyCommand).Execute().ToTask();
+
+            var attributes = File.GetAttributes(path);
+            Assert.True((attributes & FileAttributes.Temporary) != 0);
+            Assert.True((attributes & FileAttributes.NotContentIndexed) != 0);
+            viewModel.TemporaryAction = "Clear";
+            viewModel.NotContentIndexedAction = "Clear";
+            await ((ReactiveCommand<Unit, Unit>)viewModel.ApplyCommand).Execute().ToTask();
+            attributes = File.GetAttributes(path);
+            Assert.False((attributes & FileAttributes.Temporary) != 0);
+            Assert.False((attributes & FileAttributes.NotContentIndexed) != 0);
+        }
+        finally
+        {
+            var path = Path.Combine(directory.FullName, "item.txt");
+            if (File.Exists(path))
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+            }
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task RecursiveApplyChangesDescendantsWithoutFollowingReparseDirectories()
     {
         var root = Directory.CreateTempSubdirectory("riker-attributes-recursive-");

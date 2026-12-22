@@ -8,7 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Moq;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
+using RikerCommander.Services.Abstractions.Archive;
 using RikerCommander.Services.Abstractions.Databases;
+using RikerCommander.Services.Abstractions.Models.Enums;
 using RikerCommander.Services.Archives.AdvancedSearch;
 using Xunit;
 
@@ -116,15 +118,65 @@ public class AdvancedSearchServiceTests : IDisposable
         Assert.Single(results);
     }
 
-    [Fact]
-    public async Task ContentSearchSupportsExplicitWindows1252Encoding()
+    public static IEnumerable<object[]> SearchableLegacyEncodings()
     {
-        File.WriteAllBytes(Path.Combine(_root, "legacy.txt"), new byte[] {99, 97, 102, 0xe9});
+        yield return new object[] {AdvancedSearchTextEncoding.Ascii, 20127, "searchable"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows874, 874, "ภาษาไทย"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1250, 1250, "žluťoučký"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1251, 1251, "Привет"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1252, 1252, "café"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1253, 1253, "γειά"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1254, 1254, "Türkçe"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1255, 1255, "שלום"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1256, 1256, "مرحبا"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1257, 1257, "Latvija"};
+        yield return new object[] {AdvancedSearchTextEncoding.Windows1258, 1258, "Xin chao"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos437, 437, "searchable"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos850, 850, "café"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos852, 852, "žluť"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos866, 866, "Привет"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_2, 28592, "žluť"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_5, 28595, "Привет"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_7, 28597, "γειά"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_9, 28599, "Türkçe"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_15, 28605, "café"};
+        yield return new object[] {AdvancedSearchTextEncoding.Koi8R, 20866, "Привет"};
+        yield return new object[] {AdvancedSearchTextEncoding.Koi8U, 21866, "Україна"};
+        yield return new object[] {AdvancedSearchTextEncoding.ShiftJis, 932, "日本語"};
+        yield return new object[] {AdvancedSearchTextEncoding.EucJp, 51932, "日本語"};
+        yield return new object[] {AdvancedSearchTextEncoding.Gb2312, 936, "中文"};
+        yield return new object[] {AdvancedSearchTextEncoding.Big5, 950, "中文"};
+        yield return new object[] {AdvancedSearchTextEncoding.EucKr, 51949, "한국어"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos737, 737, "α"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos775, 775, "ā"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos855, 855, "а"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos857, 857, "ç"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos858, 858, "€"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos860, 860, "ã"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos861, 861, "ð"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos863, 863, "é"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos865, 865, "æ"};
+        yield return new object[] {AdvancedSearchTextEncoding.Dos869, 869, "α"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_3, 28593, "Ħ"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_4, 28594, "Ā"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_6, 28596, "مرحبا"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_8, 28598, "שלום"};
+        yield return new object[] {AdvancedSearchTextEncoding.Iso8859_13, 28603, "Ą"};
+    }
+
+    [Theory]
+    [MemberData(nameof(SearchableLegacyEncodings))]
+    public async Task ContentSearchSupportsExplicitLegacyEncoding(
+        AdvancedSearchTextEncoding textEncoding, int codePage, string content)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var bytes = Encoding.GetEncoding(codePage).GetBytes(content);
+        File.WriteAllBytes(Path.Combine(_root, "legacy.txt"), bytes);
         var criteria = new AdvancedSearchCriteria
         {
             RootDirectory = _root,
-            ContentText = "café",
-            ContentEncoding = AdvancedSearchTextEncoding.Windows1252
+            ContentText = content,
+            ContentEncoding = textEncoding
         };
 
         var (results, _) = await RunAsync(criteria);
@@ -315,6 +367,28 @@ public class AdvancedSearchServiceTests : IDisposable
         Assert.Equal(before, after);
         Assert.Equal(1, summary.ArchivesSearched);
         Assert.Equal(1, summary.NestedArchivesNotSearched);
+    }
+
+    [Fact]
+    public async Task ArchiveSearchUsesTheConfiguredArchiveTypeMapper()
+    {
+        var archivePath = Path.Combine(_root, "custom.container");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            WriteEntry(archive, "mapped.txt", "configured archive needle");
+        }
+
+        var archiveTypeMapper = new Mock<IArchiveTypeMapper>();
+        archiveTypeMapper.Setup(mapper => mapper.GetArchiveTypeFrom(archivePath)).Returns(ArchiveType.Zip);
+        var service = new AdvancedSearchService(Mock.Of<ISqliteDatabaseService>(), archiveTypeMapper.Object);
+        var results = new List<AdvancedSearchResult>();
+        var summary = await service.SearchAsync(Criteria(text: "configured archive needle", archives: true), results.Add);
+
+        var hit = Assert.Single(results);
+        Assert.Equal("mapped.txt", hit.Name);
+        Assert.True(hit.IsArchiveEntry);
+        Assert.Equal(1, summary.ArchivesSearched);
+        archiveTypeMapper.Verify(mapper => mapper.GetArchiveTypeFrom(archivePath), Times.Once);
     }
 
     [Fact]

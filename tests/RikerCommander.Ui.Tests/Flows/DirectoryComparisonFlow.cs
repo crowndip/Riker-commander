@@ -60,7 +60,7 @@ public class DirectoryComparisonFlow
                 {
                     var path = Path.Combine(directories[index], file.Key);
                     await File.WriteAllTextAsync(path, file.Value);
-                    File.SetLastWriteTimeUtc(path, DateTime.UnixEpoch.AddDays(index + 1));
+                    File.SetLastWriteTimeUtc(path, DateTime.UnixEpoch.AddDays(1));
                 }
                 Directory.CreateDirectory(Path.Combine(directories[index], "subfolder"));
                 owners[index].CurrentDirectory = directories[index];

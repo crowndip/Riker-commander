@@ -6,5 +6,5 @@ public interface IArchiveProcessorFactory
 {
     IArchiveReader CreateReader(ArchiveType archiveType);
 
-    IArchiveWriter CreateWriter(ArchiveType archiveType);
+    IArchiveWriter CreateWriter(ArchiveType archiveType, int compressionLevel = 5);
 }

@@ -20,6 +20,7 @@ using RikerCommander.ViewModels.Factories.Interfaces;
 using RikerCommander.ViewModels.Implementations.MainWindow.FilePanels.Nodes;
 using RikerCommander.ViewModels.Implementations.MainWindow;
 using RikerCommander.ViewModels.Implementations.Dialogs;
+using RikerCommander.ViewModels.Implementations.Menu;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Dialogs.Results;
 using RikerCommander.ViewModels.Interfaces.MainWindow.FilePanels;
@@ -207,6 +208,11 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
     public bool IsSelectedFilesView => _visiblePathsFilter is not null;
 
     public double PanelRowHeight => _viewMode == PanelViewMode.Thumbnails ? 72 : 24;
+
+    private int _longestNodeNameLength;
+    private double _briefColumnWidth = CalculateBriefColumnWidth(0);
+
+    public double BriefColumnWidth => _briefColumnWidth;
 
     [Reactive(SetModifier = AccessModifier.Private)] private bool _isLoading;
 
@@ -665,8 +671,34 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         var pathsToShow = (visiblePaths ?? Array.Empty<string>()).ToArray();
         var pathsToSelect = (selectedPaths ?? Array.Empty<string>()).ToArray();
         SaveSelection();
+        if (pathsToShow.Any(IsNestedPath))
+        {
+            SearchViewModel.SearchText = string.Empty;
+            SearchViewModel.IsSearchEnabled = true;
+            SearchViewModel.IsRecursiveSearchEnabled = true;
+        }
+
         await ShowOnlyPathsAsync(pathsToShow);
         SetSelectedPaths(pathsToSelect, savePreviousSelection: false);
+    }
+
+    private bool IsNestedPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath);
+        var currentDirectory = Path.GetFullPath(CurrentDirectory);
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return directory is not null &&
+               !string.Equals(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                   currentDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                   comparison);
     }
 
     private void ReverseSortOrder()
@@ -698,7 +730,34 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         this.RaisePropertyChanged(nameof(TotalFilesCount));
         this.RaisePropertyChanged(nameof(TotalDirectoriesCount));
         this.RaisePropertyChanged(nameof(TotalFilesSize));
+        UpdateBriefColumnWidth(e);
     }
+
+    private void UpdateBriefColumnWidth(NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
+        {
+            foreach (IFileSystemNodeViewModel node in e.NewItems)
+            {
+                _longestNodeNameLength = Math.Max(_longestNodeNameLength, node.FullName?.Length ?? 0);
+            }
+        }
+        else
+        {
+            _longestNodeNameLength = _fileSystemNodes.Select(node => node.FullName?.Length ?? 0).DefaultIfEmpty(0).Max();
+        }
+
+        var width = CalculateBriefColumnWidth(_longestNodeNameLength);
+        if (Math.Abs(width - _briefColumnWidth) > double.Epsilon)
+        {
+            _briefColumnWidth = width;
+            this.RaisePropertyChanged(nameof(BriefColumnWidth));
+        }
+    }
+
+    // Brief columns fit the longest visible name, within bounds that keep the list usable.
+    public static double CalculateBriefColumnWidth(int longestNameLength) =>
+        Math.Clamp(Math.Ceiling(longestNameLength / 4d) * 4 * 7.5 + 48, 160, 480);
 
     private void TabsListViewModelOnSelectedTabChanged(object sender, EventArgs e)
     {
@@ -759,6 +818,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
         }
 
         this.RaiseAndSetIfChanged(ref _currentDirectory, newCurrentDirectory);
+        ApplyAutomaticCustomViewMode(newCurrentDirectory);
 
         if (!string.Equals(previousCurrentDirectory, newCurrentDirectory, StringComparison.OrdinalIgnoreCase) &&
             _visiblePathsFilter is not null)
@@ -787,6 +847,24 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
         CurrentDirectoryChanged.Raise(this, EventArgs.Empty);
         this.RaisePropertyChanged(nameof(ParentDirectory));
+    }
+
+    private void ApplyAutomaticCustomViewMode(string directory)
+    {
+        try
+        {
+            var path = Path.Combine(MenuViewModel.GetRikerCommanderConfigurationDirectory(), "view-modes.txt");
+            var definitions = CustomViewModeConfiguration.Load(path);
+            var automatic = CustomViewModeConfiguration.FindAutomaticMode(definitions, directory);
+            if (automatic is not null)
+            {
+                SetViewMode(PanelViewMode.Custom, automatic.Columns);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(exception, "Unable to apply automatic custom view mode for {Directory}", directory);
+        }
     }
 
     private void SetNavigationError(string message)
@@ -1110,7 +1188,7 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     public bool CanChecksum => OperationNodes.OfType<IFileViewModel>().Any();
 
-    public bool CanViewFile => OperationNodes.OfType<IFileViewModel>().Count() == 1;
+    public bool CanViewFile => OperationNodes.OfType<IFileViewModel>().Any();
 
     private async Task MultiRenameAsync()
     {
@@ -1121,7 +1199,8 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
                 FullPath = node.FullPath,
                 Name = node.FullName,
                 IsDirectory = node is IDirectoryViewModel,
-                LastModifiedDateTime = node.LastModifiedDateTime
+                LastModifiedDateTime = node.LastModifiedDateTime,
+                Size = node is IFileViewModel file ? file.Size : 0
             })
             .ToArray();
 
@@ -1154,13 +1233,26 @@ public partial class FilesPanelViewModel : ViewModelBase, IFilesPanelViewModel
 
     private Task ShowFileViewerAsync()
     {
-        var file = OperationNodes.OfType<IFileViewModel>().SingleOrDefault();
-        if (file is null)
+        var paths = _fileSystemNodes.OfType<IFileViewModel>()
+            .Select(file => file.FullPath)
+            .ToArray();
+        if (paths.Length == 0)
         {
             return Task.CompletedTask;
         }
 
-        var parameter = new FileViewerNavigationParameter(file.FullPath);
+        var focusedPath = FocusedNode is IFileViewModel focusedFile
+            ? focusedFile.FullPath
+            : OperationNodes.OfType<IFileViewModel>().FirstOrDefault()?.FullPath;
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var index = Array.FindIndex(paths, path => comparer.Equals(path, focusedPath));
+        if (index < 0)
+        {
+            index = 0;
+            focusedPath = paths[index];
+        }
+
+        var parameter = new FileViewerNavigationParameter(focusedPath, paths, index);
         return _dialogService.ShowDialogAsync(nameof(FileViewerDialogViewModel), parameter);
     }
 

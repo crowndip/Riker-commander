@@ -58,6 +58,8 @@ public interface IFilesPanelViewModel
 
     bool IsBriefView { get; }
 
+    double BriefColumnWidth { get; }
+
     bool ShowExtensionColumn { get; }
 
     bool ShowSizeColumn { get; }

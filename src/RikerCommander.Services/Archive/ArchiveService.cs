@@ -32,8 +32,9 @@ public class ArchiveService : IArchiveService
         _archiveProcessorFactory = archiveProcessorFactory;
     }
 
-    public Task PackAsync(IReadOnlyList<string> nodes, string outputFile, ArchiveType archiveType) =>
-        _operationsService.PackAsync(nodes, outputFile, archiveType);
+    public Task PackAsync(IReadOnlyList<string> nodes, string outputFile, ArchiveType archiveType,
+        int compressionLevel = 5) =>
+        _operationsService.PackAsync(nodes, outputFile, archiveType, compressionLevel);
 
     public async Task ExtractToNewDirectoryAsync(string archivePath)
     {

@@ -27,7 +27,8 @@ public interface IOperationsService
     /// </summary>
     Task<bool> MoveAsync(IReadOnlyDictionary<string, string> nodes, TransferConflictPolicy conflictPolicy);
 
-    Task<bool> PackAsync(IReadOnlyList<string> nodes, string outputFilePath, ArchiveType archiveType);
+    Task<bool> PackAsync(IReadOnlyList<string> nodes, string outputFilePath, ArchiveType archiveType,
+        int compressionLevel = 5);
 
     Task<bool> ExtractAsync(string archivePath, string outputDirectory, ArchiveType archiveType);
 

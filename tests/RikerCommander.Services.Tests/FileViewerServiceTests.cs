@@ -137,6 +137,36 @@ public sealed class FileViewerServiceTests
         Assert.False(page.IsProbablyBinary);
     }
 
+    [Theory]
+    [InlineData("ibm737", 737, "α")]
+    [InlineData("ibm775", 775, "ā")]
+    [InlineData("ibm855", 855, "а")]
+    [InlineData("ibm857", 857, "ç")]
+    [InlineData("ibm858", 858, "€")]
+    [InlineData("ibm860", 860, "ã")]
+    [InlineData("ibm861", 861, "ð")]
+    [InlineData("ibm863", 863, "é")]
+    [InlineData("ibm865", 865, "æ")]
+    [InlineData("ibm869", 869, "α")]
+    [InlineData("iso-8859-3", 28593, "Ħ")]
+    [InlineData("iso-8859-4", 28594, "Ā")]
+    [InlineData("iso-8859-6", 28596, "مرحبا")]
+    [InlineData("iso-8859-8", 28598, "שלום")]
+    [InlineData("iso-8859-13", 28603, "Ą")]
+    public async Task ReadPageAsyncSupportsAdditionalDosAndIsoEncodings(
+        string encodingName, int codePage, string text)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var encoding = Encoding.GetEncoding(codePage);
+        var bytes = encoding.GetBytes(text);
+        Assert.Equal(text, encoding.GetString(bytes));
+        var service = CreateService(bytes);
+
+        var page = await service.ReadPageAsync("file.txt", 0, 1024, FileViewerMode.Text, encodingName);
+
+        Assert.Equal(text, page.Content);
+    }
+
     [Fact]
     public async Task ReadPageAsyncFlagsBinaryDataAndSupportsHexView()
     {

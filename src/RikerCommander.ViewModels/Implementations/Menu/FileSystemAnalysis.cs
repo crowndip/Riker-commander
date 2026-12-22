@@ -18,7 +18,7 @@ public static class FileSystemAnalysis
 
     public static FileSystemScanResult CalculateSize(
         string path,
-        int maximumEntries = DefaultMaximumEntries)
+        int maximumEntries = int.MaxValue)
     {
         if (string.IsNullOrWhiteSpace(path))
         {

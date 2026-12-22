@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions;
@@ -44,6 +46,36 @@ public sealed class QuickViewViewModelTests
         Assert.Equal("notes.txt", viewModel.FileName);
         Assert.Equal("hello world", viewModel.Content);
         Assert.Contains("text", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task QuickViewListsZipArchiveEntries()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-quick-view-");
+        var path = Path.Combine(directory.FullName, "archive.zip");
+        try
+        {
+            using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                var entry = archive.CreateEntry("folder/readme.txt");
+                using var writer = new StreamWriter(entry.Open());
+                writer.Write("hello");
+            }
+
+            var file = CreateFile(path, new FileInfo(path).Length);
+            var panel = CreatePanel(file.Object);
+            var mediator = CreateMediator(panel.Object, true);
+            using var viewModel = new QuickViewViewModel(mediator.Object, new Mock<IFileViewerService>().Object);
+            mediator.Raise(service => service.QuickViewChanged += null, EventArgs.Empty);
+            await viewModel.RefreshAsync();
+
+            Assert.Contains("folder/readme.txt", viewModel.Content);
+            Assert.Contains("archive listing", viewModel.StatusMessage);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
     }
 
     [Fact]

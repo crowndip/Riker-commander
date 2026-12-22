@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -266,6 +267,20 @@ public sealed class QuickViewViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            if (TryGetArchivePreview(filePath, fileSize, cancellationToken, out var archivePreview))
+            {
+                var content = await archivePreview;
+                if (generation == _loadGeneration && !cancellationToken.IsCancellationRequested)
+                {
+                    Content = content;
+                    IsImagePreview = false;
+                    PreviewImage = null;
+                    StatusMessage = $"archive listing; {fileSize:N0} bytes";
+                    RaisePagingProperties();
+                }
+                return;
+            }
+
             if (OfficeDocumentQuickView.Supports(filePath))
             {
                 var document = await OfficeDocumentQuickView.ReadAsync(filePath, cancellationToken);
@@ -343,6 +358,28 @@ public sealed class QuickViewViewModel : ViewModelBase, IDisposable
                 IsBusy = false;
             }
         }
+    }
+
+    private static bool TryGetArchivePreview(string filePath, long fileSize, CancellationToken cancellationToken,
+        out Task<string> preview)
+    {
+        var extension = Path.GetExtension(filePath);
+        if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) || fileSize > 256L * 1024 * 1024)
+        {
+            preview = null;
+            return false;
+        }
+
+        preview = Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var archive = ZipFile.OpenRead(filePath);
+            var lines = archive.Entries
+                .Select(entry => $"{entry.FullName}\t{entry.Length:N0} bytes")
+                .ToArray();
+            return lines.Length == 0 ? "(empty archive)" : string.Join(Environment.NewLine, lines);
+        }, cancellationToken);
+        return true;
     }
 
     private async Task PreviousPageAsync()

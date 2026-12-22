@@ -100,7 +100,7 @@ public class FileSystemNodeFacade : IFileSystemNodeFacade
         if (dialogResult is not null)
         {
             await _archiveService.PackAsync(CreateFilesList(fullPath), dialogResult.ArchivePath,
-                dialogResult.ArchiveType);
+                dialogResult.ArchiveType, dialogResult.CompressionLevel);
         }
     }
 

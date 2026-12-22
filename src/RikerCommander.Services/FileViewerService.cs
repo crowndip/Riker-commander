@@ -353,7 +353,9 @@ public sealed class FileViewerService : IFileViewerService
             var count = stream.Read(sample, 0, sample.Length);
             if (!string.IsNullOrWhiteSpace(encodingName))
             {
-                var selected = Encoding.GetEncoding(encodingName);
+                var selected = string.Equals(encodingName, "ibm858", StringComparison.OrdinalIgnoreCase)
+                    ? Encoding.GetEncoding(858)
+                    : Encoding.GetEncoding(encodingName);
                 return (selected, HasPreamble(sample, count, selected.GetPreamble())
                     ? selected.GetPreamble().Length
                     : 0);

@@ -56,7 +56,8 @@ public static class ServicesBootstrapper
     {
         services.RegisterLazySingleton<IEmailComposerService>(() => new EmailComposerService());
         services.Register<IAdvancedSearchService>(() => new RikerCommander.Services.Archives.AdvancedSearch.AdvancedSearchService(
-            resolver.GetRequiredService<ISqliteDatabaseService>()));
+            resolver.GetRequiredService<ISqliteDatabaseService>(),
+            resolver.GetRequiredService<IArchiveTypeMapper>()));
         services.RegisterLazySingleton<IArchiveProcessorFactory>(() => new ArchiveProcessorFactory(
             resolver.GetRequiredService<IFileService>(),
             resolver.GetRequiredService<IDirectoryService>(),

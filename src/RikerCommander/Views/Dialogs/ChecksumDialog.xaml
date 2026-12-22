@@ -14,7 +14,7 @@
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="14">
-        <Grid ColumnDefinitions="Auto,180,Auto,*,Auto" Margin="0,0,0,12">
+        <Grid ColumnDefinitions="Auto,180,Auto,*,Auto,Auto" Margin="0,0,0,12">
             <TextBlock VerticalAlignment="Center" Margin="0,0,10,0"
                        Text="{x:Static p:Resources.ChecksumAlgorithm}" />
             <ComboBox Grid.Column="1"
@@ -23,12 +23,18 @@
             <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="14,0,10,0"
                        Text="{x:Static p:Resources.ChecksumManifest}" />
             <TextBox Grid.Column="3" Text="{Binding ManifestFileName}" />
-            <Button Grid.Column="4" Margin="10,0,0,0"
+            <Button Grid.Column="4" Margin="8,0,0,0" Content="Browse folder…"
+                    Command="{Binding BrowseManifestDirectoryCommand}"
+                    IsVisible="{Binding IsCreationMode}" />
+            <Button Grid.Column="5" Margin="8,0,0,0"
                     Content="{x:Static p:Resources.ChecksumCancelWork}"
                     Command="{Binding CancelWorkCommand}" />
         </Grid>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Margin="0,0,12,0" VerticalAlignment="Center"
+                       Text="{Binding ManifestDirectory}"
+                       IsVisible="{Binding IsCreationMode}" TextTrimming="CharacterEllipsis" />
             <CheckBox Margin="0,0,12,0" VerticalAlignment="Center"
                       Content="{x:Static p:Resources.Recursive}" IsChecked="{Binding IncludeSubdirectories}"
                       IsVisible="{Binding HasSelectedDirectories}"

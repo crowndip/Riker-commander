@@ -44,6 +44,8 @@ public class MenuCompatibilityProgressTests
     public MenuCompatibilityProgressTests()
     {
         _source.SetupGet(panel => panel.SelectedFileSystemNodes).Returns(new List<IFileSystemNodeViewModel>());
+        _systemDialogs.Setup(service => service.GetFileAsync(It.IsAny<string>()))
+            .ReturnsAsync((string suggestedPath) => suggestedPath);
         _mediator.SetupGet(value => value.ActiveFilesPanelViewModel).Returns(_source.Object);
         _mediator.SetupGet(value => value.InactiveFilesPanelViewModel).Returns(_target.Object);
     }
@@ -449,6 +451,83 @@ public class MenuCompatibilityProgressTests
     }
 
     [Fact]
+    public async Task CombineFilesCanWriteToAUserSelectedDestination()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-destination-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            var destination = Path.Combine(directory.FullName, "restored", "restored.bin");
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            await File.WriteAllTextAsync(prefix + ".001", "first-");
+            await File.WriteAllTextAsync(prefix + ".002", "second");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".001")});
+            _systemDialogs.Setup(service => service.GetFileAsync(prefix)).ReturnsAsync(destination);
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.Equal("first-second", await File.ReadAllTextAsync(destination));
+            Assert.False(File.Exists(prefix));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CombineFilesCancelLeavesPartsUntouched()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-cancel-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            await File.WriteAllTextAsync(prefix + ".001", "first");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".001")});
+            _systemDialogs.Setup(service => service.GetFileAsync(prefix)).ReturnsAsync((string)null);
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.False(File.Exists(prefix));
+            Assert.Equal("first", await File.ReadAllTextAsync(prefix + ".001"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CombineFilesDoesNotOverwriteExistingSelectedDestination()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-combine-existing-");
+        try
+        {
+            var prefix = Path.Combine(directory.FullName, "archive.bin");
+            var existing = Path.Combine(directory.FullName, "restored.bin");
+            await File.WriteAllTextAsync(prefix + ".001", "first");
+            await File.WriteAllTextAsync(existing, "keep");
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(prefix + ".001")});
+            _systemDialogs.Setup(service => service.GetFileAsync(prefix)).ReturnsAsync(existing);
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.CombineFiles);
+
+            Assert.Equal("keep", await File.ReadAllTextAsync(existing));
+            Assert.False(File.Exists(prefix));
+            Assert.Equal("first", await File.ReadAllTextAsync(prefix + ".001"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task CombineFilesAcceptsAnyNumberedPartAsSelection()
     {
         var directory = Directory.CreateTempSubdirectory("riker-combine-any-");
@@ -479,17 +558,53 @@ public class MenuCompatibilityProgressTests
         {
             var one = Path.Combine(directory.FullName, "one.bin");
             var two = Path.Combine(directory.FullName, "two.bin");
+            var outputDirectory = Directory.CreateDirectory(Path.Combine(directory.FullName, "encoded")).FullName;
             await File.WriteAllBytesAsync(one, new byte[] {1, 2, 3});
             await File.WriteAllBytesAsync(two, new byte[] {4, 5, 6});
             _source.SetupGet(panel => panel.SelectedFileSystemNodes)
                 .Returns(new List<IFileSystemNodeViewModel> {FileNode(one), FileNode(two)});
+            _systemDialogs.Setup(service => service.GetFileAsync(Path.Combine(directory.FullName, "one.bin.uue")))
+                .ReturnsAsync(Path.Combine(outputDirectory, "one-custom.uue"));
+            _systemDialogs.Setup(service => service.GetFileAsync(Path.Combine(directory.FullName, "two.bin.uue")))
+                .ReturnsAsync(Path.Combine(outputDirectory, "two-custom.uue"));
             Prompt("UUE");
             _opening.Setup(service => service.Open(It.IsAny<string>()));
 
             await ExecuteAsync(MenuCommandIds.EncodeFile);
 
-            Assert.True(File.Exists(one + ".uue"));
-            Assert.True(File.Exists(two + ".uue"));
+            Assert.True(File.Exists(Path.Combine(outputDirectory, "one-custom.uue")));
+            Assert.True(File.Exists(Path.Combine(outputDirectory, "two-custom.uue")));
+            Assert.False(File.Exists(one + ".uue"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task EncodeFileCancellationBeforeAllDestinationsAreSelectedCreatesNoOutputs()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-encode-cancel-");
+        try
+        {
+            var one = Path.Combine(directory.FullName, "one.bin");
+            var two = Path.Combine(directory.FullName, "two.bin");
+            await File.WriteAllBytesAsync(one, new byte[] {1, 2, 3});
+            await File.WriteAllBytesAsync(two, new byte[] {4, 5, 6});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(one), FileNode(two)});
+            _systemDialogs.Setup(service => service.GetFileAsync(one + ".b64"))
+                .ReturnsAsync(Path.Combine(directory.FullName, "custom-one.b64"));
+            _systemDialogs.Setup(service => service.GetFileAsync(two + ".b64"))
+                .ReturnsAsync(string.Empty);
+            Prompt("MIME");
+
+            await ExecuteAsync(MenuCommandIds.EncodeFile);
+
+            Assert.False(File.Exists(Path.Combine(directory.FullName, "custom-one.b64")));
+            Assert.False(File.Exists(one + ".b64"));
+            Assert.False(File.Exists(two + ".b64"));
         }
         finally
         {
@@ -509,16 +624,20 @@ public class MenuCompatibilityProgressTests
             var half = lines.Length / 2;
             var first = Path.Combine(directory.FullName, "part1.txt");
             var second = Path.Combine(directory.FullName, "part2.txt");
+            var outputDirectory = Directory.CreateDirectory(Path.Combine(directory.FullName, "decoded")).FullName;
             await File.WriteAllTextAsync(first, string.Join("\n", lines.Take(half)) + "\n");
             await File.WriteAllTextAsync(second, string.Join("\n", lines.Skip(half)) + "\n");
             _source.SetupGet(panel => panel.SelectedFileSystemNodes)
                 .Returns(new List<IFileSystemNodeViewModel> {FileNode(first), FileNode(second)});
+            _systemDialogs.Setup(service => service.GetFileAsync(Path.Combine(directory.FullName, "data.bin")))
+                .ReturnsAsync(Path.Combine(outputDirectory, "renamed-data.bin"));
             Prompt("UUE");
             _opening.Setup(service => service.Open(It.IsAny<string>()));
 
             await ExecuteAsync(MenuCommandIds.DecodeFile);
 
-            Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(directory.FullName, "data.bin")));
+            Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(outputDirectory, "renamed-data.bin")));
+            Assert.False(File.Exists(Path.Combine(directory.FullName, "data.bin")));
         }
         finally
         {
@@ -762,6 +881,36 @@ public class MenuCompatibilityProgressTests
             new[] {"a b", "c"});
 
         Assert.Equal($"cp \"a b\" \"c\" dst{sep}", result);
+    }
+
+    [Fact]
+    public async Task SplitFileWritesPartsToTheSelectedOutputBasePath()
+    {
+        var directory = Directory.CreateTempSubdirectory("riker-split-destination-");
+        try
+        {
+            var source = Path.Combine(directory.FullName, "original.bin");
+            var outputBase = Path.Combine(directory.FullName, "delivery", "package.bin");
+            var outputDirectory = Directory.CreateDirectory(Path.GetDirectoryName(outputBase)!).FullName;
+            await File.WriteAllBytesAsync(source, new byte[] {1, 2, 3, 4, 5});
+            _source.SetupGet(panel => panel.SelectedFileSystemNodes)
+                .Returns(new List<IFileSystemNodeViewModel> {FileNode(source)});
+            _systemDialogs.Setup(service => service.GetFileAsync(source)).ReturnsAsync(outputBase);
+            Prompt("2 B");
+            _opening.Setup(service => service.Open(It.IsAny<string>()));
+
+            await ExecuteAsync(MenuCommandIds.SplitFile);
+
+            Assert.Equal(new byte[] {1, 2}, await File.ReadAllBytesAsync(outputBase + ".001"));
+            Assert.Equal(new byte[] {3, 4}, await File.ReadAllBytesAsync(outputBase + ".002"));
+            Assert.Equal(new byte[] {5}, await File.ReadAllBytesAsync(outputBase + ".003"));
+            Assert.True(File.Exists(outputBase + ".crc"));
+            Assert.False(File.Exists(source + ".001"));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
     }
 
     [Fact]

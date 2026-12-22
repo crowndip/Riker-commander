@@ -9,7 +9,8 @@ namespace RikerCommander.Services.Abstractions.Archive;
 
 public interface IArchiveService
 {
-    Task PackAsync(IReadOnlyList<string> nodes, string outputFile, ArchiveType archiveType);
+    Task PackAsync(IReadOnlyList<string> nodes, string outputFile, ArchiveType archiveType,
+        int compressionLevel = 5);
 
     Task ExtractToNewDirectoryAsync(string archivePath);
 

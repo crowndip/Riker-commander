@@ -90,7 +90,8 @@ public class TopOperationsViewModel : ViewModelBase, ITopOperationsViewModel
         }
 
         EnsureLocalPanel();
-        await _archiveService.PackAsync(selectedNodes, dialogResult.ArchivePath, dialogResult.ArchiveType);
+        await _archiveService.PackAsync(selectedNodes, dialogResult.ArchivePath, dialogResult.ArchiveType,
+            dialogResult.CompressionLevel);
     }
 
     private async Task ExtractAsync()

@@ -505,6 +505,8 @@ public sealed class MultiRenameService : IMultiRenameService
                 .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
             MultiRenameSort.ModifiedDate => items.OrderBy(item => item.LastModifiedDateTime)
                 .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
+            MultiRenameSort.Size => items.OrderBy(item => item.Size)
+                .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
             _ => items
         };
 

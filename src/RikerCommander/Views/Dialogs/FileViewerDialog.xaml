@@ -14,18 +14,22 @@
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="14">
-        <Grid ColumnDefinitions="Auto,140,Auto,160,*,Auto,Auto" Margin="0,0,0,10">
-            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0"
+        <Grid ColumnDefinitions="Auto,Auto,Auto,140,Auto,160,*,Auto,Auto" Margin="0,0,0,10">
+            <Button Content="‹ File" Command="{Binding PreviousFileCommand}"
+                    IsEnabled="{Binding CanNavigatePreviousFile}" Margin="0,0,8,0" />
+            <Button Grid.Column="1" Content="File ›" Command="{Binding NextFileCommand}"
+                    IsEnabled="{Binding CanNavigateNextFile}" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0"
                        Text="{x:Static p:Resources.FileViewerMode}" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" />
-            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="14,0,8,0"
+            <ComboBox Grid.Column="3" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" />
+            <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="14,0,8,0"
                        Text="{x:Static p:Resources.FileViewerEncoding}" />
-            <ComboBox Grid.Column="3" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}" />
-            <TextBlock Grid.Column="4" Margin="14,0" VerticalAlignment="Center"
+            <ComboBox Grid.Column="5" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}" />
+            <TextBlock Grid.Column="6" Margin="14,0" VerticalAlignment="Center"
                        Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
-            <Button Grid.Column="5" Margin="0,0,8,0" Content="{x:Static p:Resources.Reload}"
+            <Button Grid.Column="7" Margin="0,0,8,0" Content="{x:Static p:Resources.Reload}"
                     Command="{Binding ReloadCommand}" />
-            <Button Grid.Column="6" Content="{x:Static p:Resources.ChecksumCancelWork}"
+            <Button Grid.Column="8" Content="{x:Static p:Resources.ChecksumCancelWork}"
                     Command="{Binding CancelCommand}" />
         </Grid>
 

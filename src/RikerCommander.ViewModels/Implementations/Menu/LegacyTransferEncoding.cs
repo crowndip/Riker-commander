@@ -46,22 +46,74 @@ public static class LegacyTransferEncoding
             throw new InvalidDataException("Encoded text is empty.");
         }
 
-        var lines = ReadLines(text).ToArray();
-        var hasHeaders = lines.Any(line => line.StartsWith("Content-Transfer-Encoding:", StringComparison.OrdinalIgnoreCase));
-        var start = 0;
-        if (hasHeaders)
+        using var reader = new StringReader(text);
+        using var output = new MemoryStream();
+        DecodeMime(reader, output);
+        return output.ToArray();
+    }
+
+    public static void DecodeMime(TextReader input, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+
+        var pending = new List<string>();
+        var payloadStarted = false;
+        var sawInput = false;
+        while (input.ReadLine() is { } line)
         {
-            start = Array.FindIndex(lines, string.IsNullOrWhiteSpace) + 1;
-            if (start <= 0)
+            sawInput = true;
+            if (!payloadStarted)
             {
-                throw new InvalidDataException("The MIME header is not terminated by a blank line.");
+                if (line.Length == 0 && pending.Any(value =>
+                        value.StartsWith("Content-Transfer-Encoding:", StringComparison.OrdinalIgnoreCase)))
+                {
+                    payloadStarted = true;
+                    pending.Clear();
+                    continue;
+                }
+
+                if (line.Contains(':') || line.Length == 0)
+                {
+                    pending.Add(line);
+                    continue;
+                }
+
+                payloadStarted = true;
+                foreach (var pendingLine in pending)
+                {
+                    WriteBase64Line(pendingLine, output);
+                }
+                pending.Clear();
             }
+
+            if (line.StartsWith("--", StringComparison.Ordinal))
+            {
+                break;
+            }
+            WriteBase64Line(line, output);
         }
 
-        var payload = string.Concat(lines.Skip(start)
-            .TakeWhile(line => !line.StartsWith("--", StringComparison.Ordinal))
-            .Where(line => !string.IsNullOrWhiteSpace(line)));
-        return Convert.FromBase64String(payload);
+        if (!sawInput)
+        {
+            throw new InvalidDataException("Encoded text is empty.");
+        }
+        if (!payloadStarted && pending.Any(value =>
+                value.StartsWith("Content-Transfer-Encoding:", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidDataException("The MIME header is not terminated by a blank line.");
+        }
+    }
+
+    private static void WriteBase64Line(string line, Stream output)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        var bytes = Convert.FromBase64String(line.Trim());
+        output.Write(bytes, 0, bytes.Length);
     }
 
     private const string XxAlphabet = "+-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -75,6 +127,12 @@ public static class LegacyTransferEncoding
     public static byte[] DecodeUu(string text) => DecodeSixBit(text, DecodeUuValue, DecodeUuValue);
 
     public static byte[] DecodeXx(string text) => DecodeSixBit(text, DecodeXxValue, DecodeXxValue);
+
+    public static void DecodeUu(TextReader input, Stream output) =>
+        DecodeSixBit(input, output, DecodeUuValue, DecodeUuValue);
+
+    public static void DecodeXx(TextReader input, Stream output) =>
+        DecodeSixBit(input, output, DecodeXxValue, DecodeXxValue);
 
     /// <summary>
     /// Decodes a classic BinHex 4.0 (HQX) document and validates its header,
@@ -328,18 +386,35 @@ public static class LegacyTransferEncoding
             throw new InvalidDataException("Encoded text is empty.");
         }
 
-        var lines = ReadLines(text).ToArray();
-        var beginIndex = Array.FindIndex(lines, line => line.StartsWith("begin ", StringComparison.OrdinalIgnoreCase));
-        if (beginIndex < 0)
-        {
-            throw new InvalidDataException("The encoded file has no begin line.");
-        }
-
+        using var reader = new StringReader(text);
         using var output = new MemoryStream();
+        DecodeSixBit(reader, output, decodeValue, decodeLength);
+        return output.ToArray();
+    }
+
+    private static void DecodeSixBit(
+        TextReader input,
+        Stream output,
+        Func<char, int> decodeValue,
+        Func<char, int> decodeLength)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(output);
+
+        var foundBegin = false;
         var foundEnd = false;
-        for (var lineIndex = beginIndex + 1; lineIndex < lines.Length; lineIndex++)
+        var lineIndex = 0;
+        while (input.ReadLine() is { } line)
         {
-            var line = lines[lineIndex];
+            lineIndex++;
+            if (!foundBegin)
+            {
+                if (line.StartsWith("begin ", StringComparison.OrdinalIgnoreCase))
+                {
+                    foundBegin = true;
+                }
+                continue;
+            }
             if (line.Equals("end", StringComparison.OrdinalIgnoreCase))
             {
                 foundEnd = true;
@@ -359,13 +434,13 @@ public static class LegacyTransferEncoding
 
             if (byteCount < 0 || byteCount > 45)
             {
-                throw new InvalidDataException($"Invalid encoded line length at line {lineIndex + 1}.");
+                throw new InvalidDataException($"Invalid encoded line length at line {lineIndex}.");
             }
 
             var requiredCharacters = ((byteCount + 2) / 3) * 4;
             if (line.Length - 1 < requiredCharacters)
             {
-                throw new InvalidDataException($"Truncated encoded data at line {lineIndex + 1}.");
+                throw new InvalidDataException($"Truncated encoded data at line {lineIndex}.");
             }
 
             var written = 0;
@@ -375,7 +450,7 @@ public static class LegacyTransferEncoding
                 var b = decodeValue(line[index + 1]);
                 var c = decodeValue(line[index + 2]);
                 var d = decodeValue(line[index + 3]);
-                ValidateValues(a, b, c, d, lineIndex + 1);
+                ValidateValues(a, b, c, d, lineIndex);
                 output.WriteByte((byte)((a << 2) | (b >> 4)));
                 written++;
                 if (written < byteCount)
@@ -391,12 +466,14 @@ public static class LegacyTransferEncoding
             }
         }
 
+        if (!foundBegin)
+        {
+            throw new InvalidDataException("The encoded file has no begin line.");
+        }
         if (!foundEnd)
         {
             throw new InvalidDataException("The encoded file has no end line.");
         }
-
-        return output.ToArray();
     }
 
     private static IEnumerable<string> ReadLines(string text)

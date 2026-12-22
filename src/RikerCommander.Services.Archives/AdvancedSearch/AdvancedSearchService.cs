@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RikerCommander.Services.Abstractions.AdvancedSearch;
+using RikerCommander.Services.Abstractions.Archive;
 using RikerCommander.Services.Abstractions.Databases;
 using SharpCompress.Archives.SevenZip;
 using SharpCompress.Common;
@@ -16,11 +17,13 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
 {
     private const string PreviewRootName = "RikerCommanderSearchPreview";
     private readonly ISqliteDatabaseService _databaseService;
+    private readonly IArchiveTypeMapper _archiveTypeMapper;
 
-    public AdvancedSearchService(ISqliteDatabaseService databaseService)
+    public AdvancedSearchService(ISqliteDatabaseService databaseService, IArchiveTypeMapper archiveTypeMapper = null)
     {
         ArgumentNullException.ThrowIfNull(databaseService);
         _databaseService = databaseService;
+        _archiveTypeMapper = archiveTypeMapper;
     }
 
     private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -42,7 +45,8 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             throw new ArgumentException(problem, nameof(criteria));
         }
 
-        return Task.Run(() => new SearchRun(criteria, onResult, progress, cancellationToken, _databaseService).ExecuteAsync(),
+        return Task.Run(() => new SearchRun(criteria, onResult, progress, cancellationToken,
+                _databaseService, _archiveTypeMapper).ExecuteAsync(),
             CancellationToken.None);
     }
 
@@ -57,7 +61,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             throw new FileNotFoundException("The archive no longer exists.", archivePath);
         }
 
-        if (!IsArchive(archivePath))
+        if (!IsSupportedArchive(archivePath))
         {
             throw new InvalidOperationException("The file is not a supported archive.");
         }
@@ -97,6 +101,9 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
     }
 
     internal static bool IsArchive(string path) => ArchiveExtensions.Contains(Path.GetExtension(path));
+
+    private bool IsSupportedArchive(string path) =>
+        _archiveTypeMapper?.GetArchiveTypeFrom(path) is not null || IsArchive(path);
 
     private static string CreatePreview(string archivePath, string entryPath, long maxBytes, CancellationToken token)
     {
@@ -206,6 +213,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
         private readonly CancellationToken _token;
         private readonly SearchNameMatcher _matcher;
         private readonly ISqliteDatabaseService _databaseService;
+        private readonly IArchiveTypeMapper _archiveTypeMapper;
         private readonly AdvancedSearchSummary _summary = new();
         private DateTime _lastProgress = DateTime.MinValue;
         private bool _stop;
@@ -215,9 +223,11 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
             Action<AdvancedSearchResult> onResult,
             IProgress<AdvancedSearchProgress> progress,
             CancellationToken token,
-            ISqliteDatabaseService databaseService)
+            ISqliteDatabaseService databaseService,
+            IArchiveTypeMapper archiveTypeMapper)
         {
             _databaseService = databaseService;
+            _archiveTypeMapper = archiveTypeMapper;
             _criteria = criteria;
             _onResult = onResult;
             _progress = progress;
@@ -403,7 +413,8 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                     false, file.Length, file.LastWriteTime, file.Attributes, summary));
             }
 
-            if (_criteria.SearchArchives && !_criteria.HasAttributeFilter && !_stop && !isLink && IsArchive(file.Name))
+            if (_criteria.SearchArchives && !_criteria.HasAttributeFilter && !_stop && !isLink &&
+                IsSupportedArchive(file.FullName))
             {
                 SearchArchive(file);
             }
@@ -496,7 +507,7 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
                         continue;
                     }
 
-                    if (!entry.IsDirectory && IsArchive(name))
+                    if (!entry.IsDirectory && IsSupportedArchive(key))
                     {
                         _summary.NestedArchivesNotSearched++;
                     }
@@ -606,6 +617,9 @@ public sealed class AdvancedSearchService : IAdvancedSearchService
         private bool AttributesMatch(FileAttributes attributes) =>
             (attributes & _criteria.RequiredAttributes) == _criteria.RequiredAttributes &&
             (attributes & _criteria.ExcludedAttributes) == 0;
+
+        private bool IsSupportedArchive(string path) =>
+            _archiveTypeMapper?.GetArchiveTypeFrom(path) is not null || IsArchive(path);
 
         private bool SizeMatches(long size) =>
             size >= (_criteria.MinSizeBytes ?? 0) && size <= (_criteria.MaxSizeBytes ?? long.MaxValue);

@@ -135,10 +135,24 @@ public sealed class ExtractArchiveDialogViewModel :
 
     private void Extract()
     {
-        var selected = Entries
-            .Where(entry => entry.IsSelected)
-            .Select(entry => entry.Key)
-            .ToArray();
-        Close(new ExtractArchiveDialogResult(selected));
+        var selectedEntries = Entries.Where(entry => entry.IsSelected).ToArray();
+        var selectedKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in selectedEntries)
+        {
+            selectedKeys.Add(entry.Key);
+            if (!entry.IsDirectory)
+            {
+                continue;
+            }
+
+            var directoryPrefix = entry.Key.TrimEnd('/') + "/";
+            foreach (var descendant in Entries.Where(candidate =>
+                         candidate.Key.StartsWith(directoryPrefix, StringComparison.Ordinal)))
+            {
+                selectedKeys.Add(descendant.Key);
+            }
+        }
+
+        Close(new ExtractArchiveDialogResult(selectedKeys.ToArray()));
     }
 }

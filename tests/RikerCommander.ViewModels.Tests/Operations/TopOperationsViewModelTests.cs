@@ -54,13 +54,13 @@ public class TopOperationsViewModelTests
             .Setup<IDialogService, Task<CreateArchiveDialogResult>>(m => m.ShowDialogAsync<CreateArchiveDialogResult, CreateArchiveNavigationParameter>(
                 nameof(CreateArchiveDialogViewModel), It.Is<CreateArchiveNavigationParameter>(p =>
                     !p.IsPackingSingleFile && p.DefaultArchivePath == ArchivePath)))
-            .ReturnsAsync(new CreateArchiveDialogResult(NewArchivePath, archiveType));
+            .ReturnsAsync(new CreateArchiveDialogResult(NewArchivePath, archiveType, 9));
         _autoMocker
             .Setup<IArchiveService>(m => m.PackAsync(
                 It.Is<IReadOnlyList<string>>(l =>
                     l.Count == nodes.Length
                     && l[0] == FileToArchive
-                    && l[1] == DirectoryToArchive), NewArchivePath, archiveType))
+                    && l[1] == DirectoryToArchive), NewArchivePath, archiveType, 9))
             .Verifiable();
 
         var viewModel = _autoMocker.CreateInstance<TopOperationsViewModel>();
@@ -73,7 +73,7 @@ public class TopOperationsViewModelTests
                 It.Is<IReadOnlyList<string>>(l =>
                     l.Count == nodes.Length
                     && l[0] == FileToArchive
-                    && l[1] == DirectoryToArchive), NewArchivePath, archiveType), Times.Once);
+                    && l[1] == DirectoryToArchive), NewArchivePath, archiveType, 9), Times.Once);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class TopOperationsViewModelTests
             .ReturnsAsync((CreateArchiveDialogResult) null);
         _autoMocker
             .Setup<IArchiveService>(m => m.PackAsync(
-                It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<ArchiveType>()))
+                It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<ArchiveType>(), It.IsAny<int>()))
             .Verifiable();
 
         var viewModel = _autoMocker.CreateInstance<TopOperationsViewModel>();
@@ -128,7 +128,7 @@ public class TopOperationsViewModelTests
 
         _autoMocker
             .Verify<IArchiveService>(m => m.PackAsync(
-                    It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<ArchiveType>()),
+                    It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<ArchiveType>(), It.IsAny<int>()),
                 Times.Never);
     }
 

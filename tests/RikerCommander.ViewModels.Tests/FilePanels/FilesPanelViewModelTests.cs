@@ -431,6 +431,30 @@ public class FilesPanelViewModelTests
     }
 
     [Fact]
+    public async Task ShowingNestedPathsEnablesRecursiveSearch()
+    {
+        _autoMocker.Use(true);
+        var search = _autoMocker.GetMock<ISearchViewModel>();
+        search.SetupProperty(viewModel => viewModel.SearchText);
+        search.SetupProperty(viewModel => viewModel.IsSearchEnabled);
+        search.SetupProperty(viewModel => viewModel.IsRecursiveSearchEnabled);
+        _autoMocker.GetMock<IFilePanelDirectoryObserver>()
+            .SetupProperty(observer => observer.CurrentDirectory, AppRootDirectory);
+        _autoMocker.GetMock<IDirectoryService>()
+            .Setup(service => service.CheckIfExists(AppRootDirectory))
+            .Returns(true);
+
+        var viewModel = _autoMocker.CreateInstance<FilesPanelViewModel>();
+        await viewModel.ShowOnlyPathsAndSelectAsync(
+            new[] {System.IO.Path.Combine(AppRootDirectory, "Subfolder", File)},
+            Array.Empty<string>());
+
+        Assert.Equal(string.Empty, search.Object.SearchText);
+        Assert.True(search.Object.IsSearchEnabled);
+        Assert.True(search.Object.IsRecursiveSearchEnabled);
+    }
+
+    [Fact]
     public async Task ToggleBranchViewClearsOtherFiltersAndResetsSearchOptions()
     {
         _autoMocker.Use(true);

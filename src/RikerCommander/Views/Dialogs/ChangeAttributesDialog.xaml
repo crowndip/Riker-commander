@@ -11,7 +11,8 @@
                        TextWrapping="Wrap" />
             <TextBlock Margin="0,6,0,0" Text="{Binding SelectionSummary}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnDefinitions="*,2*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
+        <Grid Grid.Row="1" ColumnDefinitions="*,2*"
+              RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
             <TextBlock Grid.Column="1" Text="Action" HorizontalAlignment="Left" />
             <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Read-only" />
             <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
@@ -25,10 +26,29 @@
             <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Archive" />
             <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
                       SelectedItem="{Binding ArchiveAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="Compressed (Windows)" />
+            <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding CompressedAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="6" VerticalAlignment="Center" Text="Encrypted (Windows)" />
+            <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding EncryptedAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="Sparse file (Windows)" />
+            <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding SparseFileAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="8" VerticalAlignment="Center" Text="Temporary (Windows)" />
+            <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding TemporaryAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="9" VerticalAlignment="Center" Text="Offline (Windows)" />
+            <ComboBox Grid.Row="9" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding OfflineAction, Mode=TwoWay}" />
+            <TextBlock Grid.Row="10" VerticalAlignment="Center" Text="Not content indexed (Windows)" />
+            <ComboBox Grid.Row="10" Grid.Column="1" ItemsSource="{Binding AttributeActions}"
+                      SelectedItem="{Binding NotContentIndexedAction, Mode=TwoWay}" />
         </Grid>
         <StackPanel Grid.Row="2" Spacing="8">
             <CheckBox Content="Apply recursively to subdirectories (do not follow symbolic links)"
                       IsChecked="{Binding IncludeSubdirectories}" />
+            <TextBlock IsVisible="{Binding SupportsWindowsAttributes}" Text="Windows attributes are applied only where supported by the filesystem and permissions." TextWrapping="Wrap" />
             <TextBlock Text="Creation time (optional, local time; yyyy-MM-dd HH:mm:ss):" />
             <TextBox Text="{Binding CreatedTime, Mode=TwoWay}" Watermark="Leave blank to keep existing time" />
             <TextBlock Text="Last access time (optional, local time; yyyy-MM-dd HH:mm:ss):" />

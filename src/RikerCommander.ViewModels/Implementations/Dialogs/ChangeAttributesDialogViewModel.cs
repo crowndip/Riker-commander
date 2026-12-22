@@ -20,6 +20,12 @@ public sealed partial class ChangeAttributesDialogViewModel :
     [Reactive] private string _hiddenAction = "Unchanged";
     [Reactive] private string _systemAction = "Unchanged";
     [Reactive] private string _archiveAction = "Unchanged";
+    [Reactive] private string _compressedAction = "Unchanged";
+    [Reactive] private string _encryptedAction = "Unchanged";
+    [Reactive] private string _sparseFileAction = "Unchanged";
+    [Reactive] private string _temporaryAction = "Unchanged";
+    [Reactive] private string _offlineAction = "Unchanged";
+    [Reactive] private string _notContentIndexedAction = "Unchanged";
     [Reactive] private string _createdTime = string.Empty;
     [Reactive] private string _accessedTime = string.Empty;
     [Reactive] private string _modifiedTime = string.Empty;
@@ -27,6 +33,8 @@ public sealed partial class ChangeAttributesDialogViewModel :
     [Reactive] private bool _includeSubdirectories;
 
     public IReadOnlyList<string> AttributeActions { get; } = new[] {"Unchanged", "Set", "Clear"};
+
+    public bool SupportsWindowsAttributes => OperatingSystem.IsWindows();
 
     public int SelectedCount => _paths.Count;
 
@@ -91,12 +99,21 @@ public sealed partial class ChangeAttributesDialogViewModel :
                     }
 
                     const FileAttributes managed = FileAttributes.ReadOnly | FileAttributes.Hidden |
-                                                   FileAttributes.System | FileAttributes.Archive;
+                                                   FileAttributes.System | FileAttributes.Archive |
+                                                   FileAttributes.Compressed | FileAttributes.Encrypted |
+                                                   FileAttributes.SparseFile | FileAttributes.Temporary |
+                                                   FileAttributes.Offline | FileAttributes.NotContentIndexed;
                     var updated = existing & ~managed;
                     updated |= GetUpdatedAttribute(existing, FileAttributes.ReadOnly, ReadOnlyAction);
                     updated |= GetUpdatedAttribute(existing, FileAttributes.Hidden, HiddenAction);
                     updated |= GetUpdatedAttribute(existing, FileAttributes.System, SystemAction);
                     updated |= GetUpdatedAttribute(existing, FileAttributes.Archive, ArchiveAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.Compressed, CompressedAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.Encrypted, EncryptedAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.SparseFile, SparseFileAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.Temporary, TemporaryAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.Offline, OfflineAction);
+                    updated |= GetUpdatedAttribute(existing, FileAttributes.NotContentIndexed, NotContentIndexedAction);
                     if (updated == 0)
                     {
                         updated = FileAttributes.Normal;

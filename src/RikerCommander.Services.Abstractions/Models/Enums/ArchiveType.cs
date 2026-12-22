@@ -12,5 +12,6 @@ public enum ArchiveType
     Lz,
     TarLz,
     Gz,
-    SevenZip
+    SevenZip,
+    Rar
 }

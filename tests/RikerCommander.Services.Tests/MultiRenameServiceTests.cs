@@ -161,6 +161,29 @@ public class MultiRenameServiceTests
     }
 
     [Fact]
+    public void BuildPreviewSortsByFileSizeBeforeAssigningCounters()
+    {
+        var service = CreateService(out _, out _, out _);
+        var root = Path.GetTempPath();
+        var items = new[]
+        {
+            new MultiRenameItem {FullPath = Path.Combine(root, "large.txt"), Name = "large.txt", Size = 200},
+            new MultiRenameItem {FullPath = Path.Combine(root, "small.txt"), Name = "small.txt", Size = 10}
+        };
+
+        var preview = service.BuildPreview(items, new MultiRenameRule
+        {
+            NamePattern = "[C]_[N]",
+            ExtensionPattern = "[E]",
+            CounterDigits = 2,
+            SortBy = MultiRenameSort.Size
+        });
+
+        Assert.Equal(new[] {"small.txt", "large.txt"}, preview.Select(item => item.OldName));
+        Assert.Equal(new[] {"01_small.txt", "02_large.txt"}, preview.Select(item => item.NewName));
+    }
+
+    [Fact]
     public void BuildPreviewReportsInvalidRegularExpression()
     {
         var service = CreateService(out _, out _, out _);

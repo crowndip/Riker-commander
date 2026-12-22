@@ -239,7 +239,7 @@ public class FileSystemNodeFacadeTests
         _autoMocker
             .Setup<IArchiveService>(m => m.PackAsync(
                 It.Is<IReadOnlyList<string>>(f => f.Single() == FullPath),
-                archivePath, archiveType))
+                archivePath, archiveType, 5))
             .Verifiable();
         var result = returnResult ? new CreateArchiveDialogResult(archivePath, archiveType) : null;
         _autoMocker
@@ -256,7 +256,7 @@ public class FileSystemNodeFacadeTests
         _autoMocker
             .Verify<IArchiveService>(m => m.PackAsync(
                     It.Is<IReadOnlyList<string>>(f => f.Single() == FullPath),
-                    archivePath, archiveType),
+                    archivePath, archiveType, 5),
                 Times.Exactly(timesCalled));
     }
 

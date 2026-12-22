@@ -34,6 +34,10 @@ public partial class CreateArchiveDialogViewModel : ParameterizedDialogViewModel
 
     [Reactive] private ArchiveTypeViewModel _selectedArchiveType;
 
+    [Reactive] private int _compressionLevel = 5;
+
+    public IReadOnlyList<int> CompressionLevels { get; } = Enumerable.Range(0, 10).ToArray();
+
     public ICommand SelectPathCommand { get; }
 
     public ICommand CreateCommand { get; }
@@ -69,7 +73,9 @@ public partial class CreateArchiveDialogViewModel : ParameterizedDialogViewModel
             ? _archiveTypeViewModelFactory.CreateForSingleFile()
             : _archiveTypeViewModelFactory.CreateForMultipleFiles();
         _availableArchiveTypes.AddRange(archiveTypeViewModels);
-        SelectedArchiveType = GetSelectedArchiveType();
+        var state = _createArchiveStateService.GetState();
+        SelectedArchiveType = GetSelectedArchiveType(state);
+        CompressionLevel = Math.Clamp(state.CompressionLevel, 0, 9);
 
         ArchivePath = $"{parameter.DefaultArchivePath}.{SelectedArchiveType.Name}";
     }
@@ -87,14 +93,15 @@ public partial class CreateArchiveDialogViewModel : ParameterizedDialogViewModel
     {
         SaveState();
 
-        Close(new CreateArchiveDialogResult(ArchivePath, SelectedArchiveType.ArchiveType));
+        Close(new CreateArchiveDialogResult(ArchivePath, SelectedArchiveType.ArchiveType, CompressionLevel));
     }
 
     private void SaveState()
     {
         var state = new CreateArchiveStateModel
         {
-            ArchiveType = SelectedArchiveType.ArchiveType
+            ArchiveType = SelectedArchiveType.ArchiveType,
+            CompressionLevel = CompressionLevel
         };
 
         _createArchiveStateService.SaveState(state);
@@ -112,9 +119,8 @@ public partial class CreateArchiveDialogViewModel : ParameterizedDialogViewModel
         return $"{archivePathWithoutExtension}{current.Name}";
     }
 
-    private ArchiveTypeViewModel GetSelectedArchiveType()
+    private ArchiveTypeViewModel GetSelectedArchiveType(CreateArchiveStateModel stateModel)
     {
-        var stateModel = _createArchiveStateService.GetState();
         var archiveType = stateModel.ArchiveType;
 
         return _availableArchiveTypes.SingleOrDefault(vm => vm.ArchiveType == archiveType) ??

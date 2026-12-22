@@ -10,23 +10,36 @@ namespace RikerCommander.ViewModels.Tests.Services;
 
 public class ArchiveVirtualPanelProviderTests
 {
-    private readonly ArchiveVirtualPanelProvider _provider =
-        new(new Mock<IArchiveService>().Object, NullLogger.Instance);
-
     [Theory]
     [InlineData("a.zip", true)]
     [InlineData("A.7Z", true)]
+    [InlineData("archive.tar", true)]
+    [InlineData("archive.tar.gz", true)]
+    [InlineData("archive.tar.bz2", true)]
+    [InlineData("archive.tar.xz", true)]
+    [InlineData("library.jar", true)]
+    [InlineData("package.nupkg", true)]
+    [InlineData("comic.cbz", true)]
+    [InlineData("backup.rar", true)]
     [InlineData("a.txt", false)]
     [InlineData("a.db", false)]
-    public void CanBrowse_MatchesSupportedArchiveExtensions(string path, bool expected) =>
-        Assert.Equal(expected, _provider.CanBrowse(path));
+    public void CanBrowse_UsesConfiguredArchiveService(string path, bool expected)
+    {
+        var archiveService = new Mock<IArchiveService>();
+        archiveService.Setup(service => service.CheckIfNodeIsArchive(path)).Returns(expected);
+        var provider = new ArchiveVirtualPanelProvider(archiveService.Object, NullLogger.Instance);
+
+        Assert.Equal(expected, provider.CanBrowse(path));
+    }
 
     [Fact]
     public void Create_ReturnsArchivePanelForPath()
     {
         var context = new VirtualPanelContext(() => { }, () => "out", null, null);
+        var archiveService = new Mock<IArchiveService>();
+        var provider = new ArchiveVirtualPanelProvider(archiveService.Object, NullLogger.Instance);
 
-        var panel = _provider.Create("a.zip", context);
+        var panel = provider.Create("a.zip", context);
 
         Assert.Equal("a.zip", Assert.IsType<ArchivePanelViewModel>(panel).ArchivePath);
     }

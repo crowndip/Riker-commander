@@ -77,6 +77,43 @@ public sealed class ChecksumDialogViewModelTests
     }
 
     [Fact]
+    public async Task CreateManifestCanBeWrittenToAChosenFolder()
+    {
+        var root = Directory.CreateTempSubdirectory("riker-checksum-source-");
+        var destination = Directory.CreateTempSubdirectory("riker-checksum-destination-");
+        try
+        {
+            var sourceFile = Path.Combine(root.FullName, "input.txt");
+            var manifestPath = Path.Combine(destination.FullName, "checksums.sfv");
+            await File.WriteAllTextAsync(sourceFile, "content");
+            var systemDialogs = new Mock<RikerCommander.ViewModels.Services.Interfaces.ISystemDialogService>();
+            systemDialogs.Setup(dialogs => dialogs.GetDirectoryAsync(root.FullName)).ReturnsAsync(destination.FullName);
+            var checksum = new Mock<IChecksumService>();
+            checksum.Setup(service => service.CreateManifestAsync(
+                    It.IsAny<System.Collections.Generic.IReadOnlyList<string>>(), manifestPath,
+                    It.IsAny<ChecksumAlgorithm>(), It.IsAny<CancellationToken>(),
+                    It.IsAny<IProgress<ChecksumProgress>>()))
+                .ReturnsAsync(new ChecksumManifestResult {ManifestPath = manifestPath, EntriesWritten = 1});
+            var viewModel = new ChecksumDialogViewModel(checksum.Object, systemDialogs.Object);
+            viewModel.Activate(new ChecksumNavigationParameter(root.FullName, new[] {sourceFile}));
+
+            await ((ReactiveCommand<Unit, Unit>) viewModel.BrowseManifestDirectoryCommand).Execute().ToTask();
+            await ((ReactiveCommand<Unit, Unit>) viewModel.CreateManifestCommand).Execute().ToTask();
+
+            Assert.Equal(destination.FullName, viewModel.ManifestDirectory);
+            checksum.Verify(service => service.CreateManifestAsync(
+                It.IsAny<System.Collections.Generic.IReadOnlyList<string>>(), manifestPath,
+                It.IsAny<ChecksumAlgorithm>(), It.IsAny<CancellationToken>(),
+                It.IsAny<IProgress<ChecksumProgress>>()), Times.Once);
+        }
+        finally
+        {
+            root.Delete(true);
+            destination.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task CreateManifestRefusesAnIncompleteSelectedFileSet()
     {
         var root = Directory.CreateTempSubdirectory("riker-checksum-incomplete-");

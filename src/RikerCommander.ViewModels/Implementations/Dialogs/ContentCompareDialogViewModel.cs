@@ -34,6 +34,8 @@ public sealed class ContentCompareDialogViewModel :
     private Encoding _rightEncoding = new UTF8Encoding(false);
     private bool _isBusy;
     private bool _isReadOnly;
+    private bool _ignoreCase;
+    private bool _ignoreWhitespace;
 
     public ObservableCollection<ContentComparisonLine> Rows { get; } = new();
 
@@ -70,7 +72,39 @@ public sealed class ContentCompareDialogViewModel :
     public bool IsReadOnly
     {
         get => _isReadOnly;
-        private set => this.RaiseAndSetIfChanged(ref _isReadOnly, value);
+        private set
+        {
+            if (this.RaiseAndSetIfChanged(ref _isReadOnly, value))
+            {
+                this.RaisePropertyChanged(nameof(CanCompareText));
+            }
+        }
+    }
+
+    public bool CanCompareText => !IsReadOnly;
+
+    public bool IgnoreCase
+    {
+        get => _ignoreCase;
+        set
+        {
+            if (this.RaiseAndSetIfChanged(ref _ignoreCase, value))
+            {
+                UpdateRowComparisonOptions();
+            }
+        }
+    }
+
+    public bool IgnoreWhitespace
+    {
+        get => _ignoreWhitespace;
+        set
+        {
+            if (this.RaiseAndSetIfChanged(ref _ignoreWhitespace, value))
+            {
+                UpdateRowComparisonOptions();
+            }
+        }
     }
 
     public ICommand PreviousDifferenceCommand { get; }
@@ -236,6 +270,17 @@ public sealed class ContentCompareDialogViewModel :
     {
         var differences = Rows.Count(row => row.IsDifferent);
         StatusMessage = $"{prefix}. {Rows.Count:N0} aligned row(s), {differences:N0} difference(s).";
+    }
+
+    private void UpdateRowComparisonOptions()
+    {
+        foreach (var row in Rows)
+        {
+            row.IgnoreCase = IgnoreCase;
+            row.IgnoreWhitespace = IgnoreWhitespace;
+        }
+
+        UpdateStatus("Comparison options updated");
     }
 
     private static async Task<TextSnapshot> ReadSnapshotAsync(string path, CancellationToken cancellationToken)

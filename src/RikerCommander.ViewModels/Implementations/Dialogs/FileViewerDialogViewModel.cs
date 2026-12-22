@@ -29,6 +29,8 @@ public sealed class FileViewerDialogViewModel :
     private bool _isBusy;
     private int _selectionStart;
     private int _selectionEnd;
+    private IReadOnlyList<string> _filePaths = Array.Empty<string>();
+    private int _fileIndex;
     private long _nextSearchOffset;
     private string _lastSearchText = string.Empty;
     private bool _lastSearchMatchCase;
@@ -42,12 +44,15 @@ public sealed class FileViewerDialogViewModel :
             "Auto", "utf-8", "utf-16", "utf-16BE", "utf-32", "us-ascii", "iso-8859-1",
             "windows-874", "windows-1250", "windows-1251", "windows-1252", "windows-1253",
             "windows-1254", "windows-1255", "windows-1256", "windows-1257", "windows-1258",
-            "ibm437", "ibm850", "ibm852", "ibm866", "iso-8859-2", "iso-8859-5", "iso-8859-7",
-            "iso-8859-9", "iso-8859-15", "koi8-r", "koi8-u", "shift_jis", "euc-jp", "gb2312",
-            "big5", "euc-kr"
+            "ibm437", "ibm737", "ibm775", "ibm850", "ibm852", "ibm855", "ibm857", "ibm858",
+            "ibm860", "ibm861", "ibm863", "ibm865", "ibm866", "ibm869", "iso-8859-2",
+            "iso-8859-3", "iso-8859-4", "iso-8859-5", "iso-8859-6", "iso-8859-7", "iso-8859-8",
+            "iso-8859-9", "iso-8859-13", "iso-8859-15", "koi8-r", "koi8-u", "shift_jis", "euc-jp", "gb2312", "big5", "euc-kr"
         };
         PreviousPageCommand = ReactiveCommand.CreateFromTask(PreviousPageAsync);
         NextPageCommand = ReactiveCommand.CreateFromTask(NextPageAsync);
+        PreviousFileCommand = ReactiveCommand.CreateFromTask(() => LoadFileAsync(_fileIndex - 1));
+        NextFileCommand = ReactiveCommand.CreateFromTask(() => LoadFileAsync(_fileIndex + 1));
         ReloadCommand = ReactiveCommand.CreateFromTask(() => LoadPageAsync(_page?.Offset ?? 0));
         FindNextCommand = ReactiveCommand.CreateFromTask(FindNextAsync);
         CancelCommand = ReactiveCommand.Create(Cancel);
@@ -60,6 +65,10 @@ public sealed class FileViewerDialogViewModel :
     public ICommand PreviousPageCommand { get; }
 
     public ICommand NextPageCommand { get; }
+
+    public ICommand PreviousFileCommand { get; }
+
+    public ICommand NextFileCommand { get; }
 
     public ICommand ReloadCommand { get; }
 
@@ -74,6 +83,26 @@ public sealed class FileViewerDialogViewModel :
     }
 
     public string FileName => Path.GetFileName(FilePath);
+
+    public int FileIndex
+    {
+        get => _fileIndex;
+        private set
+        {
+            if (_fileIndex == value)
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref _fileIndex, value);
+            this.RaisePropertyChanged(nameof(CanNavigatePreviousFile));
+            this.RaisePropertyChanged(nameof(CanNavigateNextFile));
+        }
+    }
+
+    public bool CanNavigatePreviousFile => FileIndex > 0;
+
+    public bool CanNavigateNextFile => FileIndex + 1 < _filePaths.Count;
 
     public string Content
     {
@@ -146,9 +175,28 @@ public sealed class FileViewerDialogViewModel :
             throw new ArgumentException("A file must be selected for viewing.", nameof(parameter));
         }
 
-        FilePath = parameter.FilePath;
-        this.RaisePropertyChanged(nameof(FileName));
+        _filePaths = parameter.FilePaths;
+        FileIndex = parameter.InitialIndex;
+        SetFilePath(parameter.FilePath);
         await LoadPageAsync(0, cancellationToken);
+    }
+
+    private async Task LoadFileAsync(int index)
+    {
+        if (index < 0 || index >= _filePaths.Count || index == FileIndex)
+        {
+            return;
+        }
+
+        FileIndex = index;
+        SetFilePath(_filePaths[index]);
+        await LoadPageAsync(0);
+    }
+
+    private void SetFilePath(string path)
+    {
+        FilePath = path;
+        this.RaisePropertyChanged(nameof(FileName));
     }
 
     private Task PreviousPageAsync()

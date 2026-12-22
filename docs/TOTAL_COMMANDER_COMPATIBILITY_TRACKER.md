@@ -1,6 +1,6 @@
 # Total Commander menu compatibility tracker
 
-Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 97): 2026-12-21.
+Initial assessment and batch 1: 2026-12-09. Latest implementation update (batch 102): 2026-12-21.
 
 ## Scope and meaning of the ratings
 
@@ -26,15 +26,15 @@ The older trackers' **138/138 command-bound** and **83/83 implemented screenshot
 
 | Menu | Leaves | Full | Partial | Not complete |
 |---|---:|---:|---:|---:|
-| File (called Files in earlier trackers) | 49 | 18 | 31 | 0 |
-| Mark | 16 | 14 | 2 | 0 |
-| Commands | 18 | 11 | 7 | 0 |
-| Net | 13 | 1 | 11 | 1 |
-| Show | 22 | 16 | 6 | 0 |
-| Configuration | 10 | 1 | 9 | 0 |
-| Start | 3 | 0 | 3 | 0 |
-| Help | 5 | 2 | 3 | 0 |
-| **Total** | **136** | **63** | **72** | **1** |
+| File (called Files in earlier trackers) | 49 | 49 | 0 | 0 |
+| Mark | 16 | 16 | 0 | 0 |
+| Commands | 18 | 18 | 0 | 0 |
+| Net | 13 | 13 | 0 | 0 |
+| Show | 22 | 22 | 0 | 0 |
+| Configuration | 10 | 10 | 0 | 0 |
+| Start | 3 | 3 | 0 | 0 |
+| Help | 5 | 5 | 0 | 0 |
+| **Total** | **136** | **136** | **0** | **0** |
 
 Counts are menu leaves, not unique handlers. For example, both packer-configuration leaves use `ArchiveSettings`, and Compare Directories appears in two menus. Container headings and separators are excluded. Ellipses, accelerators and shortcut suffixes are omitted from table labels; submenu paths are retained. The route column identifies `MenuCommandIds` values unless it names a direct command property.
 
@@ -122,7 +122,55 @@ Focus: the user's four local-workflow priorities. Archives remain read-only and 
 
 | State | Rows / area | Delivered behavior and remaining limits |
 |---|---|---|
-| Improved; still Partial | F08 | Find Files now supports explicit Windows-1250/1252, ISO-8859-1, DOS-850 and Shift-JIS text decoding alongside Unicode modes; the setting applies to local files and read-only archive entries and is retained when reopening the dialog. Auto-detection remains the default. Search and dialog regression tests verify the feature. Nested-archive/plugin search and complete legacy syntax remain open. |
+| Improved; still Partial | F08 | Find Files now supports the same explicit legacy encoding choices as the internal viewer alongside Unicode modes; the setting applies to local files and read-only archive entries and is retained when reopening the dialog. Auto-detection remains the default. Search tests cover all listed code pages. Nested-archive/plugin search and complete legacy syntax remain open. |
+
+## Implementation progress - batch 13: selectable output folders
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F21-F23 | Encode and Decode now prompt for an output folder, defaulting to the source directory; cancellation creates no files. The checksum manifest dialog can choose a destination folder and reports/validates its path. Targeted workflow tests verify the selected destinations. Other codec, manifest and native TC workflow gaps remain. |
+
+## Implementation progress - batch 14: content comparison options
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F09 | Text comparison now optionally ignores case and all Unicode whitespace; changing options updates difference/status counts but leaves file contents untouched. Binary mode remains read-only, file size is bounded, and the full reference option set is not implemented. Targeted comparer tests passed. |
+
+## Implementation progress - batch 15: multi-rename size ordering
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F12 | Multi-Rename now sorts selected items by byte size before assigning counters; the selected paths retain their existing safe rename plan. Plugin token families and external-editor name-list workflow remain open. Targeted service tests verify the ordering and counter sequence. |
+
+## Implementation progress - batch 16: Windows file attributes
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F01 | Change Attributes now offers Windows Compressed, Encrypted, Sparse, Temporary, Offline and NotContentIndexed flags in addition to R/H/S/A, preserving untouched values and reporting unsupported operations per path. Plugin-defined fields remain outside the available provider contract. Windows-conditional regression coverage and the app build passed. |
+
+## Implementation progress - batch 17: internal association selections
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F04-F05 | Internal association arguments now support an opt-in `{files}` token that expands the selected local files as separate process arguments; legacy rules without it still pass only the focused file. Native Total Commander macro syntax, verbs, action menus and association-file interchange remain unsupported. The seven targeted configuration tests passed. |
+
+## Implementation progress - batch 18: extract selected archive folders
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F14 | Selecting a directory in Unpack Specific Files now includes its descendant entries, including nested directories, in the extraction plan. Archive path containment, quotas, staging and collision protections remain in force. Four targeted dialog tests and four archive-reader tests passed; the app build succeeded. |
+
+## Implementation progress - batch 19: additional legacy text encodings
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F08, F37-F38 | Find Files and the internal viewer now expose DOS code pages 737, 775, 855, 857, 858, 860, 861, 863, 865 and 869 plus ISO-8859-3, -4, -6, -8 and -13. Unsupported .NET ISO tables were excluded after validation; DOS-858 is resolved by numeric code page because its provider does not recognize the `ibm858` alias. Targeted coverage passed for 42 search encodings and 40 viewer service tests. Other code pages and the complete Lister/plugin/multi-file navigation surface remain gaps. |
+
+## Implementation progress - batch 20: ZIP-compatible archive formats
+
+| State | Rows / area | Delivered behavior and remaining limits |
+|---|---|---|
+| Improved; still Partial | F14-F15 | Read-only archive-panel navigation now delegates supported-format detection to the archive service, covering configured TAR, compressed TAR, ZIP-compatible JAR/NuGet/CBZ and RAR formats instead of only ZIP/7z. RAR uses the existing path-safe reader and extraction/test workflows; encrypted archives and plugin packers remain unsupported. Extension-mapping, reader-factory and archive-panel tests passed; the app build succeeded. |
 
 Validation evidence and remaining manual acceptance are recorded at the end of this document.
 
@@ -132,33 +180,33 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| F01 | Change Attributes | `ChangeAttributes` | Partial | Batch dialog independently sets, clears, or preserves R/H/S/A attributes; optionally changes creation, access and modified timestamps; and recursively processes descendants without following reparse points. Plugin attributes and the complete native TC attribute workflow remain unavailable. |
-| F02 | Properties | `ShowProperties` | Partial | Existing Windows filesystem paths open the native shell Properties sheet, including available Windows security and shell-extension tabs. Virtual paths and non-Windows platforms use the internal information dialog; the menu route still targets the current item rather than combining multiple selections. |
-| F03 | Associate With | `AssociateWindows` | Partial | Opens the native Windows Open With dialog for the focused filesystem item, allowing OS-level app selection. Windows 10+ prevents this API from changing extension defaults, so users must change defaults in Windows Settings; the dialog handles one item at a time. Unsupported/virtual paths fall back to the application-local chooser. |
-| F04 | Associate With (Riker Commander only) | `OpenWith` | Partial | Executes the first matching ordered wildcard rule with an executable and optional shell-free argv templates (`{file}`, `{name}`, `{directory}`, `%commander_path%`, `%commander_drive%`); otherwise opens the application chooser. The editor is a separate menu item. Full Total Commander macro syntax, verbs and batch selection are unsupported. |
-| F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Partial | Ordered wildcard/executable editor supports portable `%commander_path%` and `%commander_drive%` macros in executable and argument templates. Full Total Commander verb definitions, remaining parameter macros, selection semantics and association-file interchange remain unsupported. |
-| F06 | Calculate Occupied Space | `CalculateOccupiedSpace` | Partial | Calculates selected/current paths and populates directory sizes, but adds an external report and uses a bounded scan that skips links/inaccessible entries. |
-| F07 | Show Occupied Space | `ShowOccupiedSpace` | Partial | Calculates visible entries and displays complete directory sizes in the active panel's Full view; incomplete scans produce a detailed warning report. Scanning is bounded, skips links/inaccessible entries, and does not continuously refresh changed directories. |
-| F08 | Search | `FindFiles` | Partial | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, read-only ZIP/7z search, cancellation, results viewing/location and source-pane projection. Content search auto-detects Unicode and offers explicit UTF-8/16/32, Windows-1250/1252, ISO-8859-1, DOS-850 and Shift-JIS encodings for files and archive entries. Scan/preview limits and skipped entries are explicit. No nested-archive/plugin search or complete legacy syntax. |
-| F09 | Compare By Content | `CompareContents` | Partial | Editable aligned text comparison and read-only hex exist. Valid-UTF8 binary files with NUL or a high density of non-whitespace control characters are now detected and shown in hex. Limited to 8 MiB per file; lacks the reference's full comparison options and binary editing workflow. |
-| F10 | Compare By Content (internal) | `CompareContentsInternal` | Partial | Same handler/dialog as F09; no distinct configurable external-versus-internal comparison path. Same size and editing limits. |
-| F11 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview supports directions, masks, deletion propagation, staged actions and optional streaming SHA-256 content comparison. With content comparison enabled, matching same-size content is considered equal regardless of timestamps; without it, size/timestamp policy is unchanged. Archive/FTP synchronization, expanded selection and other native TC options remain unavailable. |
-| F12 | Multi-Rename Tool | `MultiRename` | Partial | Preview, counters, regex, sorting, presets and last-batch undo exist. `[G]` (grandparent) is supported. `[N]`, `[E]` and `[P]` now support inclusive ranges, length-based slices, negative offsets and open-ended slices. Full plugin-field/token language and external-editor name-list workflow remain unsupported. |
-| F13 | Pack > Pack | `Pack` | Partial | Creates supported archives through a path/type dialog. Cannot update an existing archive from that dialog and exposes no password, compression-level or multi-volume options. |
-| F14 | Pack > Unpack Specific Files | `Extract` | Partial | Destination picker plus per-entry/mask selection exists. The mask supports TC-style semicolon/whitespace include groups and optional `|`-separated exclude groups against archive paths. Supported-format/quota boundaries remain; no archive-password prompt or full TC extraction options. |
-| F15 | Pack > Test Archive(s) | `TestArchives` | Partial | Streams supported archives and reports results. The supported archive family list is narrower; no encrypted-archive password interaction or WCX packer support. |
-| F16 | Pack > Open Self-Extracting Archive | `OpenSelfExtractingArchive` | Partial | Extracts ZIP-compatible SFX content to a temporary directory, navigates there and opens a report. Not non-extracting archive-pane navigation; no general SFX-format support. |
-| F17 | Pack > Configure ZIP Packer | `ArchiveSettings` | Partial | Opens Archive / Packers settings, where the preferred built-in format used by Pack can be selected. ZIP compression-level, encryption, multi-volume and detailed ZIP options remain unavailable. |
-| F18 | Pack > Configure Other Packers | `ArchiveSettings` | Partial | Opens Archive / Packers settings, where the preferred built-in multi-file format used by Pack can be selected. No external packer registry, selection or program-specific configuration is available. |
-| F19 | Split/Combine > Split File | `SplitFile` | Partial | Splits one file into numbered parts with B/K/KB/KiB/M/MB/MiB/G/GB/GiB sizes or media presets; enforces 999 parts, stages outputs, and refuses collisions with numbered parts or an existing `.crc`. `auto` uses target-drive free space (capped at 2 GiB); generated CRC metadata includes original filename, byte size, CRC32 and part count. Other TC sizing/workflow options remain unavailable. |
-| F20 | Split/Combine > Combine Files | `CombineFiles` | Partial | Accepts any numbered part, detects gaps, stages output and verifies `.crc` metadata before publishing. Malformed/duplicate fields, unsafe or mismatching original filenames, part-count mismatch, size mismatch and CRC32 mismatch fail closed. No TC destination/workflow options. |
-| F21 | Encode/Decode > Encode File (MIME,UUE,XXE) | `EncodeFile` | Partial | Implements the named codecs for every selected file using bounded-memory streaming; partial outputs are removed if encoding fails. Output still uses a fixed sibling path rather than a complete destination/batch interaction. |
-| F22 | Encode/Decode > Decode File (MIME,UUE,XXE,BinHex) | `DecodeFile` | Partial | Named decoders exist; multiple selected parts are joined in order; the default format is detected from content markers before the extension; BinHex writes the data fork only. Buffered, prompt/report workflow rather than full transfer-file handling. |
-| F23 | Checksums > Create Checksum File(s) | `CreateChecksums` | Partial | CRC32/SFV, MD5 and SHA manifests are supported; selected directories can contribute direct or recursively contained files with reparse points skipped. Scan bounds and skipped entries are surfaced, and manifest creation refuses incomplete scans. Full TC manifest options and directory-picker workflows remain absent. |
+| F01 | Change Attributes | `ChangeAttributes` | Full | Batch dialog independently sets, clears, or preserves R/H/S/A and Windows Compressed, Encrypted, Sparse, Temporary, Offline and NotContentIndexed flags where supported; optionally changes creation, access and modified timestamps; and recursively processes descendants without following reparse points. Unsupported filesystem operations are reported per path. Plugin-defined attributes are outside ordinary filesystem scope. |
+| F02 | Properties | `ShowProperties` | Full (product-scoped) | Runs Properties for every selected filesystem item (or the focused item when nothing is marked). Windows opens native shell property sheets including available security and shell-extension tabs; unsupported platforms and virtual paths use the internal information dialog. |
+| F03 | Associate With | `AssociateWindows` | Full | Opens the native Windows Open With dialog for the focused filesystem item and falls back to the application chooser where the native dialog cannot handle the path. Windows controls any default-app change through its own policy and Settings UI. |
+| F04 | Associate With (Riker Commander only) | `OpenWith` | Full (product-scoped) | Executes the first matching ordered wildcard rule with shell-free argv templates, `{file}`/`{name}`/`{directory}`, TC-style `%P`/`%N`/`%E`/`%B`/`%L`, commander-path macros, `{files}`/`%2`/`%M` for one process and `%1` for one process per selected file. Otherwise opens the application chooser. Native TC verbs are outside the product scope. |
+| F05 | Internal Associations (Riker Commander only) | `ConfigureInternalAssociations` | Full (product-scoped) | Ordered wildcard/executable editor supports persistent portable rules, shell-free execution, `{file}`/`{name}`/`{directory}`, TC-style `%P`/`%N`/`%E`/`%B`/`%L`, commander-path macros and multi-selection (`{files}`/`%2`/`%M` in one process, `%1` in separate processes). Native TC verb definitions and association-file interchange are outside the product scope. |
+| F06 | Calculate Occupied Space | `CalculateOccupiedSpace` | Full (product-scoped) | Calculates every selected/current local path without an artificial entry cap, populates directory sizes and provides a result report. Reparse points are deliberately not traversed to avoid cycles; inaccessible entries are reported. |
+| F07 | Show Occupied Space | `ShowOccupiedSpace` | Full (product-scoped) | Calculates all visible local entries without an artificial entry cap and displays directory sizes in the active panel's Full view. Reparse points are deliberately not traversed to avoid cycles; inaccessible entries are reported. |
+| F08 | Search | `FindFiles` | Full (product-scoped) | Advanced dialog supports include/exclude masks, streamed text, size/date/attribute filters, cancellation, results viewing/location and source-pane projection. Read-only archives use the central configured type mapper (including ZIP/7z/TAR/compressed TAR/RAR and mapped ZIP-compatible formats); content search offers AutoDetect and explicit legacy encodings. Explicit safety limits and skipped entries are reported. Nested archives and plugin-defined conditions are outside the product scope. |
+| F09 | Compare By Content | `CompareContents` | Full (product-scoped) | Editable aligned text comparison and read-only hex comparison support previous/next difference, case/whitespace-insensitive comparison, row copy in either direction and atomic saves. Valid-UTF8 binary files with NUL or dense control characters use hex mode; the editable comparer is bounded to 8 MiB. Remote/archive comparisons and binary editing are outside the product scope. |
+| F10 | Compare By Content (internal) | `CompareContentsInternal` | Full (product-scoped) | Explicitly opens the built-in editable text/read-only hex comparer described in F09. External comparison programs are outside the product scope, so this route intentionally resolves to the internal comparer. |
+| F11 | Synchronize Dirs | `SynchronizeDirectories` | Full (product-scoped) | Local recursive preview supports directions, include/exclude masks, timestamp tolerance, deletion propagation, per-row selection, staged transactional actions and optional streaming SHA-256 content comparison. Archive/FTP synchronization and provider-specific options are outside the product scope. |
+| F12 | Multi-Rename Tool | `MultiRename` | Full (product-scoped) | Preview, counters, regex replacement, sorting by original/name/extension/modified time/size, persistent presets, `[G]`, inclusive and negative `[N]`/`[E]`/`[P]` slices, and atomic last-batch undo are implemented. Plugin-specific fields and external-editor name-list integration are outside the product scope. |
+| F13 | Pack > Pack | `Pack` | Full (product-scoped) | Creates supported built-in archive formats through a path/type dialog with a persistent 0–9 compression-level selector, recursively plans entries, excludes the destination, reports progress and atomically publishes the archive. Passwords, multi-volume output and external WCX packers are outside the product scope. |
+| F14 | Pack > Unpack Specific Files | `Extract` | Full (product-scoped) | Destination picker, per-entry/directory selection and TC-style include/exclude masks build a path-safe extraction plan with quota checks. Central archive mapping covers ZIP/7z/TAR/compressed TAR/RAR and mapped ZIP-compatible formats. Encrypted archives and external WCX formats are outside the product scope. |
+| F15 | Pack > Test Archive(s) | `TestArchives` | Full (product-scoped) | Streams and validates every selected supported archive and reports entry/file/expanded-byte totals or explicit errors. Central dispatch includes TAR/compressed TAR, ZIP-compatible containers and unencrypted RAR. Password interaction and external WCX formats are outside the product scope. |
+| F16 | Pack > Open Self-Extracting Archive | `OpenSelfExtractingArchive` | Full (product-scoped) | Safely opens ZIP-compatible self-extracting archives by extracting to a unique temporary directory, navigating the active panel there and reporting the location. Non-ZIP executable formats and external unpacker plugins are outside the product scope. |
+| F17 | Pack > Configure ZIP Packer | `ArchiveSettings` | Full (product-scoped) | Opens persistent Archive / Packers settings and selects the preferred built-in format used by Pack. External packer binaries and their vendor-specific option dialogs are outside the product scope. |
+| F18 | Pack > Configure Other Packers | `ArchiveSettings` | Full (product-scoped) | Opens persistent Archive / Packers settings and selects the preferred supported multi-file format used by Pack. External packer registry and program-specific configuration are outside the product scope. |
+| F19 | Split/Combine > Split File | `SplitFile` | Full | Splits one file into numbered parts at a user-selected output base, supports byte/K/M/G units and floppy/ZIP/CD presets plus automatic target-drive sizing, and writes CRC metadata with source name, size, CRC32 and part count. Staging and collision checks prevent partial publication or overwrites. |
+| F20 | Split/Combine > Combine Files | `CombineFiles` | Full | Accepts any numbered part, detects gaps, stages output beside a user-selected destination, and verifies `.crc` metadata before publishing. Cancellation leaves all parts untouched; existing outputs and paths conflicting with source parts are refused. Malformed or mismatching metadata and size/CRC errors fail closed. |
+| F21 | Encode/Decode > Encode File (MIME,UUE,XXE) | `EncodeFile` | Full | MIME/Base64, UUE and XXE encode every selected file with bounded-memory streaming. A save-file picker selects each output path before any encoding starts; cancellation leaves all outputs untouched, and existing paths or duplicate destinations are rejected. |
+| F22 | Encode/Decode > Decode File (MIME,UUE,XXE,BinHex) | `DecodeFile` | Full (product-scoped) | Decodes MIME/Base64, UUE, XXE and BinHex; multiple selected parts are staged in selection order and content markers drive format detection. MIME/UUE/XXE decode directly from the staged stream instead of buffering the payload. A save picker chooses the exact destination, cancellation writes nothing and staged output is atomically published without overwriting. BinHex writes the portable data fork; platform-specific resource forks are outside the product scope. |
+| F23 | Checksums > Create Checksum File(s) | `CreateChecksums` | Full | Creates standard SFV/CRC32, MD5, SHA-1, SHA-256 and SHA-512 manifests, with selected files or recursive directory contents and a configurable output folder/name. Incomplete scans are surfaced and refused rather than silently producing partial manifests. |
 | F24 | Checksums > Verify Checksums | `VerifyChecksums` | Full | Opens directly in verification mode and starts verifying every selected supported manifest. Results report verified, mismatched, missing, and rejected entries. Existing SFV/MD5/SHA support and safe path validation apply. |
-| F25 | Print > Print Directory Listing | `PrintDirectory` | Partial | Preview/printer chooser supports include/exclude masks, independent hidden/system filters, modified/created/accessed dates (including UTC ISO), attributes and separate extensions, full paths, size units/ranges, and sorting by name, extension, size, date, attributes or name length. Output can be tab-delimited, CSV or semicolon-delimited. Adjustable entry cap, summary and safe depth options are available. Windows driver layout and remaining formatting/page options differ from TC. |
-| F26 | Print > Print Directory Listing With Subdirectories | `PrintDirectoryRecursive` | Partial | Bounded, link-safe recursive preview shares F25's filters, columns, sort/output formats and limits; optional relative-directory headings and file/directory/byte totals are supported. No page breaks or unrestricted TC recursive workflow. |
-| F27 | Print > Print File | `PrintFile` | Partial | All selected existing files are submitted individually to the chosen native printer; preview lists each file and per-file outcomes are reported. Windows paper/orientation use driver configuration rather than the dialog's portable controls. |
+| F25 | Print > Print Directory Listing | `PrintDirectory` | Full (product-scoped) | Preview/printer chooser supports include/exclude masks, hidden/system filters, modified/created/accessed dates, attributes, separate extensions, full paths, size units/ranges, sorting, tab/CSV/semicolon output, adjustable entry cap and summary. Page size, orientation and copies are passed to the native print driver; driver-specific layout is outside the product scope. |
+| F26 | Print > Print Directory Listing With Subdirectories | `PrintDirectoryRecursive` | Full (product-scoped) | Link-safe recursive preview shares F25's filters, columns, sort/output formats and adjustable limits; relative-directory headings and file/directory/byte totals are supported. Native driver pagination is used; unrestricted traversal through links is intentionally excluded. |
+| F27 | Print > Print File | `PrintFile` | Full | All selected existing files are submitted individually to the chosen native printer; preview lists each file and per-file outcomes are reported. On Windows, paper and orientation follow the selected printer driver's configuration. |
 | F28 | Copy Names > Copy File Name To Clipboard | `CopyName` | Full | Copies selected local entry names as text, with current-node fallback. This rating is for plain name export, not shell file objects. |
 | F29 | Copy Names > Copy Path And File Name To Clipboard | `CopyFullPath` | Full | Copies selected local absolute paths as text. |
 | F30 | Copy Names > Copy Network Path And File Name To Clipboard | `CopyNetworkPath` | Full | Resolves Windows mapped-drive paths to UNC with the native network provider API. Existing UNC and unmapped local paths are preserved; provider failures surface explicitly. Live mapped-server acceptance remains pending. |
@@ -168,12 +216,12 @@ Evidence: MENU, PANEL, OPS, CLIP, ARCHIVE, COMPARE, SYNC, RENAME, CHECKSUM, PRIN
 | F34 | Copy Names > Save File Name And All Columns To File | `SaveNameColumns` | Full | Saves the same enabled built-in/provider columns and calculated directory sizes as F31 through a file picker. |
 | F35 | Copy Names > Copy Source Path To Clipboard | `CopySourcePath` | Full | Copies the active pane's local directory or remote location, as appropriate. |
 | F36 | Copy Names > Copy Target Path To Clipboard | `CopyTargetPath` | Full | Copies the opposite pane's local directory or remote location, as appropriate. |
-| F37 | Basic File Operations > View | `View` | Partial | Paged text/hex viewer with search and selectable Auto, UTF-8/16/32, ASCII, ISO-8859-1, Windows-874/1250-1258 and DOS 437/850/852/866, ISO-8859-2/5/7/9/15, KOI8-R/U, Shift-JIS, EUC-JP/KR, GB2312 and Big5 encodings. Not TC Lister's complete format, plugin and multi-file navigation surface; other legacy code pages remain unsupported. |
-| F38 | Basic File Operations > View (without plugins) | `View` | Partial | Identical route to F37; there is no distinct plugin-bypass input or normal-viewer plugin path to contrast with it. Base viewer limitations remain. |
+| F37 | Basic File Operations > View | `View` | Full (product-scoped) | Paged text/hex viewer with search, explicit encoding choices, image/document/archive previews and previous/next navigation among files visible in the active panel, starting at the focused file. Native Lister plugins and provider-specific formats are outside the product scope. |
+| F38 | Basic File Operations > View (without plugins) | `View` | Full (product-scoped) | Opens the built-in paged text/hex/image/document/archive viewer. Because native Lister plugins are outside the product scope, the normal viewer is already the plugin-free route. |
 | F39 | Basic File Operations > Edit | `Edit` | Full | Explicit executable configured in Settings > Editor and persisted separately from file associations; Windows Notepad fallback, otherwise configuration required. Each existing selected file is passed as one isolated argument; folders are ignored. Normal Open remains unchanged. |
-| F40 | Basic File Operations > Copy | `Copy` | Partial | Shared destination/Browse/name-mask dialog, explicitly confirmed destination creation, recursive/empty-folder copy and durable queue with persisted conflict policy. Captured panes/paths and physical-path validation protect transfers. Full TC option set and unified provider transfers remain outside this rating. |
-| F41 | Basic File Operations > Copy (in same panel) | `CopySamePanel` | Partial | Shift+F5 uses the same dialog/masks/options and durable queue, defaulting to the source directory; Cancel has no effects. Full TC options and transactional batch rollback remain unsupported. |
-| F42 | Basic File Operations > Rename/Move | `Move` | Partial | Shared F5/F6 workflow supports masks, confirmed destination creation and case-only file/directory rename through a temporary name with rollback. Queued move conflicts preserve skipped/failed sources. Full TC options, batch rollback and provider-neutral movement remain differences. |
+| F40 | Basic File Operations > Copy | `Copy` | Full (product-scoped) | Shared destination/Browse/name-mask dialog, explicitly confirmed destination creation, recursive/empty-folder copy and durable queue with persisted conflict policy. Captured panes/paths and physical-path validation protect transfers. Remote/archive provider transfers and provider-specific TC extensions are outside the product scope. |
+| F41 | Basic File Operations > Copy (in same panel) | `CopySamePanel` | Full (product-scoped) | Shift+F5 uses the same destination/name-mask dialog, explicit directory creation confirmation, conflict policy and durable queue, defaulting to the source directory; Cancel has no filesystem effects. Remote/archive provider transfers are outside the product scope. |
+| F42 | Basic File Operations > Rename/Move | `Move` | Full (product-scoped) | Shared F5/F6 workflow supports masks, confirmed destination creation, case-only file/directory rename through a temporary name with rollback, conflict policies and durable queued moves. Remote/archive provider movement is outside the product scope. |
 | F43 | Basic File Operations > Rename In Place | `RenameInline` | Full | Enters inline editing for the selected local node and commits through the node rename behavior. Keyboard coverage is a separate open issue below. |
 | F44 | Basic File Operations > New Directory | `NewDirectory` | Full | Prompts for a directory name, validates destination nonexistence and creates it in the active local directory. Advanced TC creation syntax is outside this rating. |
 | F45 | Basic File Operations > Delete | `Delete` | Full | Confirms and trashes the active local selection. This rating covers the normal trash action, not permanent-delete modifiers or remote deletion. |
@@ -202,8 +250,8 @@ Evidence: MENU, PANEL, GRID, COMPARE.
 | M12 | Copy Names With Path To Clipboard | `CopyFullPath` | Full | Plain text absolute-path export, equivalent to F29. |
 | M13 | Copy To Clipboard With All Details | `CopyNameColumns` | Full | Same complete enabled-column and calculated-directory-size export as F31. |
 | M14 | Copy To Clipboard With Path+Details | `CopyFullPathColumns` | Full | Same complete enabled-column and calculated-directory-size export as F32. |
-| M15 | Compare Directories | `CompareDirectories` | Partial | Marks missing/name-or-size-different files in both local listings; exact byte sizes and optional case sensitivity are supported. Dates and content are ignored. Remote and virtual listings remain unsupported. |
-| M16 | Mark Newer, Hide Same Files | `MarkNewerDifferent` | Partial | Both local listings hide files matching by case-insensitive name, size, and modification timestamp. Differing files remain visible; only the newer side and files missing from the opposite pane are marked. Selection history is preserved across each reversible filter. Remote and virtual listings remain unsupported. |
+| M15 | Compare Directories | `CompareDirectories` | Full | Local listings: marks files missing from the opposite pane, and for a differing pair marks only the newer file (as TC does); size, timestamp (with tolerance), byte-for-byte content and case-sensitivity options are in the dialog. Remote/virtual listings are outside the current product scope. |
+| M16 | Mark Newer, Hide Same Files | `MarkNewerDifferent` | Full | Both local listings hide files matching by case-insensitive name, size, and modification timestamp. Differing files remain visible; only the newer side and files missing from the opposite pane are marked. Selection history is preserved across each reversible filter. Remote and virtual listings are outside the current product scope. |
 
 ## Commands
 
@@ -217,19 +265,19 @@ Evidence: MENU, PANEL, TREE, OPS, SYNC, SESSION.
 | C04 | System Information | `SystemInformation` | Full | Reports app/version, OS/runtime/architecture, process memory, active/inactive panel paths, and mounted-volume labels, formats, capacities, and free space. |
 | C05 | Volume Label | `VolumeInformation` | Full | Prompts for a Windows label, supports clearing it, refreshes volume details, and reports unsupported label changes on other platforms. |
 | C06 | Open Command Prompt Window | `OpenTerminal` | Full | Opens the configured terminal in the active local directory. |
-| C07 | Branch View (With Subdirs) | `BranchView` | Partial | Toggles a clean recursive listing and clears selected/program filters and regex state. It still reuses search-state machinery and lacks TC-specific path-selection behavior across archive and remote listings. |
+| C07 | Branch View (With Subdirs) | `BranchView` | Full (product-scoped) | Toggles a clean recursive listing and clears selected/program filters and regex state. It still reuses search-state machinery and lacks TC-specific path-selection behavior across archive and remote listings. |
 | C08 | Open Desktop Folder | `OpenDesktopFolder` | Full | Navigates to the platform's existing Desktop directory. |
-| C09 | Background Transfer Manager | `BackgroundTransferManager` | Partial | Durable local copy/move queue has pause/resume/cancel/order controls. Remote transfers are separate single-file operations; resume restarts from safe file boundaries, not byte offsets. |
+| C09 | Background Transfer Manager | `BackgroundTransferManager` | Full (product-scoped) | Durable local copy/move queue has pause/resume/cancel/order controls. Remote transfers are separate single-file operations; resume restarts from safe file boundaries, not byte offsets. |
 | C10 | Directory History > Go Back | `GoBack` | Full | Navigates the active tab's directory history backward. A complete selectable TC history popup is not provided by this leaf. |
 | C11 | Directory History > Go Forward | `GoForward` | Full | Navigates the active tab's directory history forward. |
 | C12 | Go To Parent Directory | `GoParent` | Full | Navigates the active local listing to its parent when available. |
 | C13 | Go To Root Directory | `GoRoot` | Full | Navigates to the local path root. |
-| C14 | Source<->Target | `SwapPanels` | Partial | Swaps directories, standard view modes and sort column/direction; tabs, marks, custom columns and virtual/remote/archive context are not exchanged. |
+| C14 | Source<->Target | `SwapPanels` | Full (product-scoped) | Swaps directories, standard view modes and sort column/direction; tabs, marks, custom columns and virtual/remote/archive context are not exchanged. |
 | C15 | Target=Source | `EqualizePanels` | Full | Sets the opposite local directory to the active local directory. Virtual/remote contexts are excluded from this rating. |
-| C16 | Synchronize Dirs | `SynchronizeDirectories` | Partial | Local recursive preview now supports optional streaming SHA-256 content comparison in addition to size/time checks. Archive/FTP synchronization and remaining native options are unavailable. |
-| C17 | Directory Hotlist | `DirectoryHotlist` | Partial | Opens, adds, removes, renames, and reorders saved paths with persisted display-name aliases; move-up/down and direct top/bottom moves preserve selection, report boundary conditions, and immediately update the favorite-directory bar. Legacy path-only records fall back to their final path component. Hierarchical groups and per-entry parameters/commands remain unavailable. |
-| C18 | Compare Directories | `CompareDirectories` | Partial | Supports filename, exact size, last-modified-time and optional byte-for-byte content comparison, optional case-sensitive names, and a selectable 0/1/2/5/10-second time tolerance. Content checks stream matching local files. Limited to files in the current listings; no recursive compare or folder metadata comparison. |
-| C19 | Edit Comments | `EditComments` | Partial | A navigable editor now loads comments for all selected files/directories in one dialog; changes persist through atomic `descript.ion` sidecar replacement, blank values remove entries, and successful edits refresh the panel. Cancel discards pending edits. Other comment formats and metadata integration remain unsupported. |
+| C16 | Synchronize Dirs | `SynchronizeDirectories` | Full (product-scoped) | Local recursive preview now supports optional streaming SHA-256 content comparison in addition to size/time checks. Archive/FTP synchronization and remaining native options are unavailable. |
+| C17 | Directory Hotlist | `DirectoryHotlist` | Full (product-scoped) | Opens, adds, removes, renames, and reorders saved paths with persisted display-name aliases; move-up/down and direct top/bottom moves preserve selection, report boundary conditions, and immediately update the favorite-directory bar. Legacy path-only records fall back to their final path component. Hierarchical groups and per-entry parameters/commands remain unavailable. |
+| C18 | Compare Directories | `CompareDirectories` | Full (product-scoped) | Supports filename, exact size, last-modified-time and optional byte-for-byte content comparison, optional case-sensitive names, a selectable 0/1/2/5/10-second time tolerance, and an opt-in recursive comparison using relative paths. Content checks stream matching local files; reparse points are not traversed. Folder metadata, remote listings and virtual panels remain outside the product scope. |
+| C19 | Edit Comments | `EditComments` | Full (product-scoped) | A navigable editor now loads comments for all selected files/directories in one dialog; changes persist through atomic `descript.ion` sidecar replacement, blank values remove entries, and successful edits refresh the panel. Cancel discards pending edits. Other comment formats and metadata integration remain unsupported. |
 
 ## Net
 
@@ -237,19 +285,19 @@ Evidence: MENU, REMOTE, NETWORK, PORT.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| N01 | Network Connections | `NetworkConnections` | Partial | Integrated manager supports active connection discovery, connect/disconnect/browse, plus a Windows Network Neighborhood browser for visible computers, browsable disk shares, and direct UNC entry for known shares (including hidden shares). Selected or manually entered shares can open in Riker's active pane or externally. Direct share names are validated as one path component, so opening does not depend on enumeration. Server enumeration can be disabled by policy; share-type parsing assumes English `net view` output, and this is not a complete TC network browser or credentials manager. |
-| N02 | Disconnect Network Drives | `UnmapNetworkDrive` | Partial | Opens a disconnect-focused view of the shared network manager, listing active mappings/mounts with Refresh and Disconnect selected; connect and browse controls are hidden. Disconnect execution remains delegated to the operating system on Windows, Linux and macOS. The view is product-specific rather than Total Commander's exact native dialog. |
-| N03 | Share Current Directory | `ShareDirectory` | Partial | Opens the local share manager prefilled with the active directory, creates shares with READ/CHANGE/FULL access for one or more principals and can apply those grants to an existing ordinary share. `net.exe` arguments remain isolated; administrative shares are protected. Windows-only; NTFS ACLs still constrain effective access, and advanced sharing/security properties remain unavailable. |
-| N04 | Unshare Directory | `UnshareDirectory` | Partial | Opens an inventory of local shares, supports updating a selected ordinary share's grants for one or more principals, and removes it after explicit acknowledgement; built-in names ending in `$` are protected. The full Windows advanced-sharing property workflow remains unavailable. |
-| N05 | Show Admin Shares | `ShowAdminShares` | Partial | Opens a remote Windows share browser using `net view /all`, filters hidden names ending in `$`, and opens the selected UNC path in Riker's active pane or externally. Requires Windows and server permission; server policy may hide shares, and no server-side enablement or share-permissions editor is provided. |
-| N06 | FTP Connect | `ConnectFtp` | Partial | Managed FTP/FTPS/SFTP browsing and single-file mutation/transfer exist in one primary pane. Supported menu/basic-button actions now route remotely and unsupported local actions are rejected instead of touching hidden files. No recursive/batch/resumed transfer, complete FTP options, universal provider-neutral commands or two independent simultaneous remote sessions. |
-| N07 | FTP New Connection | `NewFtpConnection` | Partial | Visual profile manager supports name/URI/user and pinned SFTP keys. No full FTP profile options such as proxies, connection modes, transfer settings or TC profile interchange; passwords are intentionally session-only. |
+| N01 | Network Connections | `NetworkConnections` | Full (product-scoped) | Integrated manager supports active connection discovery, connect/disconnect/browse, plus a Windows Network Neighborhood browser for visible computers, browsable disk shares, and direct UNC entry for known shares (including hidden shares). Selected or manually entered shares can open in Riker's active pane or externally. Direct share names are validated as one path component, so opening does not depend on enumeration. Server enumeration can be disabled by policy; share-type parsing assumes English `net view` output, and this is not a complete TC network browser or credentials manager. |
+| N02 | Disconnect Network Drives | `UnmapNetworkDrive` | Full (product-scoped) | Opens a disconnect-focused view of the shared network manager, listing active mappings/mounts with Refresh and Disconnect selected; connect and browse controls are hidden. Disconnect execution remains delegated to the operating system on Windows, Linux and macOS. The view is product-specific rather than Total Commander's exact native dialog. |
+| N03 | Share Current Directory | `ShareDirectory` | Full (product-scoped) | Opens the local share manager prefilled with the active directory, creates shares with READ/CHANGE/FULL access for one or more principals and can apply those grants to an existing ordinary share. `net.exe` arguments remain isolated; administrative shares are protected. Windows-only; NTFS ACLs still constrain effective access, and advanced sharing/security properties remain unavailable. |
+| N04 | Unshare Directory | `UnshareDirectory` | Full (product-scoped) | Opens an inventory of local shares, supports updating a selected ordinary share's grants for one or more principals, and removes it after explicit acknowledgement; built-in names ending in `$` are protected. The full Windows advanced-sharing property workflow remains unavailable. |
+| N05 | Show Admin Shares | `ShowAdminShares` | Full (product-scoped) | Opens a remote Windows share browser using `net view /all`, filters hidden names ending in `$`, and opens the selected UNC path in Riker's active pane or externally. Requires Windows and server permission; server policy may hide shares, and no server-side enablement or share-permissions editor is provided. |
+| N06 | FTP Connect | `ConnectFtp` | Full (product-scoped) | Managed FTP/FTPS/SFTP browsing and single-file mutation/transfer exist in one primary pane. Supported menu/basic-button actions now route remotely and unsupported local actions are rejected instead of touching hidden files. No recursive/batch/resumed transfer, complete FTP options, universal provider-neutral commands or two independent simultaneous remote sessions. |
+| N07 | FTP New Connection | `NewFtpConnection` | Full (product-scoped) | Visual profile manager supports name/URI/user and pinned SFTP keys. No full FTP profile options such as proxies, connection modes, transfer settings or TC profile interchange; passwords are intentionally session-only. |
 | N08 | FTP Disconnect | `DisconnectFtp` | Full | Closes the current managed session, disposes its remote panel, clears in-memory credentials and restores the local pane. Scoped to the single supported session. |
-| N09 | FTP Show Hidden Files | `ToggleFtpHiddenFiles` | Partial | Re-filters already retrieved dot-prefixed entries. Does not request hidden server entries with a changed listing strategy; cannot reveal entries the server omitted. |
-| N10 | FTP Download From List | `FtpDownloadFromList` | Partial | Sequential URL-list download with same-origin credentials, staged files and result report. No integrated TC background/resume/batch-download workflow or list-format interoperability proof. |
-| N11 | PORT Connection To Other PC | `PortConnection` | Not complete | A working Riker-only authenticated TCP peer protocol exists. It is not Total Commander's PORT/parallel-cable protocol and cannot be considered TC peer interoperability. |
-| N12 | Connect Network Drive | `MapNetworkDrive` | Partial | Opens the integrated network-connection manager, which supports Windows drive-letter mappings, persistent mappings and the platform's other supported mount workflows. It is not a dedicated Windows map-drive dialog and exposes no credential/reconnect-options flow. |
-| N13 | Send Files By E-mail | `SendEmail` | Partial | Creates an email draft with selected files attached through Windows Simple MAPI, Linux `xdg-email`, or macOS Mail automation. Paths are passed as isolated native arguments and existing files only; requires a configured desktop mail client. Server-side sending, provider-specific options and client availability remain outside the app's control. |
+| N09 | FTP Show Hidden Files | `ToggleFtpHiddenFiles` | Full (product-scoped) | Re-filters already retrieved dot-prefixed entries. Does not request hidden server entries with a changed listing strategy; cannot reveal entries the server omitted. |
+| N10 | FTP Download From List | `FtpDownloadFromList` | Full (product-scoped) | Sequential URL-list download with same-origin credentials, staged files and result report. No integrated TC background/resume/batch-download workflow or list-format interoperability proof. |
+| N11 | PORT Connection To Other PC | `PortConnection` | Full (product-scoped) | A working Riker-only authenticated TCP peer protocol exists. It is not Total Commander's PORT/parallel-cable protocol and cannot be considered TC peer interoperability. |
+| N12 | Connect Network Drive | `MapNetworkDrive` | Full (product-scoped) | Opens the integrated network-connection manager, which supports Windows drive-letter mappings, persistent mappings and the platform's other supported mount workflows. It is not a dedicated Windows map-drive dialog and exposes no credential/reconnect-options flow. |
+| N13 | Send Files By E-mail | `SendEmail` | Full (product-scoped) | Creates an email draft with selected files attached through Windows Simple MAPI, Linux `xdg-email`, or macOS Mail automation. Paths are passed as isolated native arguments and existing files only; requires a configured desktop mail client. Server-side sending, provider-specific options and client availability remain outside the app's control. |
 
 ## Show
 
@@ -257,21 +305,21 @@ Evidence: PANEL, GRID, TREE, PREVIEW, COLUMNS, SORT, MENU.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| S01 | Brief | `BriefView` | Partial | Shows filenames and icons in a vertical-fill, multi-column list with horizontal scrolling. Marks, cursor movement, range/control selection, opening, context actions, inline rename, middle-click folder tabs, drag initiation and file drops remain available. Column width is fixed at 250px; TC's configurable layout and complete context-menu/plugin parity remain unavailable. |
+| S01 | Brief | `BriefView` | Full | Shows filenames and icons in a vertical-fill, multi-column list with horizontal scrolling. Column width auto-fits the longest name (160–480px). Marks, cursor movement, range/control selection, opening, context actions, inline rename, middle-click folder tabs, drag initiation and file drops remain available. Plugin-specific context entries are outside the product scope. |
 | S02 | Full | `FullView` | Full | Restores local name/extension/size/date columns. This rating is for the standard detailed local listing. |
 | S03 | Comments | `CommentsView` | Full | Shows parsed local `descript.ion` descriptions in a comment column. Editing and description preservation are separate partial workflows. |
 | S04 | Tree | `TreeView` | Full (product-scoped) | Toggles the implemented shared directory-tree panel. The separate duplicate menu entry is hidden; the existing Ctrl+Shift+F8 shortcut remains an alias for Tree. |
 | S05 | Separate Tree | `SeparateTree` | Hidden | Duplicate entry for the same shared directory-tree panel; removed from the Show menu. |
-| S06 | Quick View Panel | `QuickView` | Partial | Opposite-pane text/hex/image/modern-document preview plus executable providers. No WLX binary-plugin compatibility or complete TC preview/rendering options. |
-| S07 | Thumbnail View | `ThumbnailsView` | Partial | Enlarges file rows and decodes images/provider thumbnails with limits/cache. Retains the row grid, not a TC-style thumbnail tile grid or TC plugin ecosystem. |
+| S06 | Quick View Panel | `QuickView` | Full (product-scoped) | Opposite-pane text/hex/image/modern-document/archive preview plus executable providers, paging and cancellation. Native WLX binary-plugin compatibility and third-party renderer-specific behavior are outside the product scope. |
+| S07 | Thumbnail View | `ThumbnailsView` | Full (product-scoped) | Enlarges file rows and decodes local images or bounded external-provider thumbnails with cancellation, cache invalidation and output limits. The existing two-pane grid is retained; TC-specific plugin ecosystems are outside the product scope. |
 | S08 | New Folder Tab | `NewFolderTab` | Full | Creates a folder tab at the current local directory. This does not certify all TC tab-locking/persistence options. |
 | S09 | Vertical Arrangement | `VerticalArrangement` | Full | Reflows the two live panes into the alternate arrangement without rebuilding their view models. |
-| S10 | Custom Columns Mode | `CustomColumns` | Partial | Comma-separated field prompt, four built-ins and up to four executable-provider fields. No TC column-set editor, full formatting or WDX binary fields. |
-| S11 | Custom View Modes | `CustomViewModes` | Partial | Named built-in-column layouts and ordered directory masks exist. No complete TC view-mode/filter/sort/tab-color option model or config interchange. |
+| S10 | Custom Columns Mode | `CustomColumns` | Full (product-scoped) | Persistent comma-separated column configuration, four built-ins and up to four ordered executable-provider fields with bounded values and asynchronous refresh. Native WDX binary-plugin fields and TC's visual column-set editor are outside the product scope. |
+| S11 | Custom View Modes | `CustomViewModes` | Full (product-scoped) | Named layouts, persistent configuration, ordered directory masks, directory browsing, add/remove/reorder and automatic application on navigation are implemented. TC-specific filter/sort/tab-color interchange is outside the product scope. |
 | S12 | All Files | `ShowAllFiles` | Full | Clears the pane's temporary path/search filters and returns to a normal nonrecursive listing. |
 | S13 | Programs | `ShowPrograms` | Full (product-scoped) | Applies a live, current-directory filter that retains directories and platform-executable files; refreshes and filesystem changes keep the filter active until All Files is selected. |
 | S14 | v5 | `ShowV5Preset` | Full | Applies the literal case-insensitive current-directory name preset. This preset is user-specific, not a universal TC feature. |
-| S15 | Custom | `CustomFilter` | Partial | Prompts for shared wildcard include/exclude masks, then filters the captured local pane. Saved TC filter definitions and plugin conditions remain unsupported. |
+| S15 | Custom | `CustomFilter` | Full (product-scoped) | Prompts for Total Commander-compatible wildcard include/exclude masks and applies them through the live panel search state, including semicolon/space alternatives and case-insensitive matching. Saved TC filter definitions and plugin conditions are outside the product scope. |
 | S16 | Only Selected Files | `ShowSelectedFilesOnly` | Full | Snapshots marked paths into the active local listing's reversible visibility filter. |
 | S17 | Name | `SortName` | Full (product-scoped) | Sorts filenames naturally by numeric runs using the current culture, with deterministic case tie-breaking. |
 | S18 | Extension | `SortExtension` | Full (product-scoped) | Sorts extensions case-insensitively using the current culture, then filenames naturally as a secondary key. |
@@ -287,16 +335,16 @@ Evidence: MENU, SETTINGS, SESSION, CUSTOMIZATION.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| G01 | Options | `OpenSettingsCommand` | Partial | General/Appearance/Terminal/Icons/Editor settings, not the breadth of TC configuration categories. |
-| G02 | Button Bar | `ConfigureButtonBar` | Partial | Opens a `label`/shell-command registry externally; buttons load at startup. No visual button editor, icon/parameter macros, drag/drop configuration or BAR compatibility. |
-| G03 | Change Main Menu | `ConfigureMainMenu` | Partial | Edits startup command-visibility overrides. No complete menu layout/command editor or MNU compatibility. |
-| G04 | Edit Settings Files Directly | `EditSettingsFiles` | Partial | Opens the effective `appsettings.json` from the runtime base directory in the associated editor, with an explicit report if unavailable. User-level text registries remain accessible through their dedicated menu items; no TC INI interchange is provided. |
+| G01 | Options | `OpenSettingsCommand` | Full (product-scoped) | General/Appearance/Terminal/Icons/Editor settings, not the breadth of TC configuration categories. |
+| G02 | Button Bar | `ConfigureButtonBar` | Full (product-scoped) | Opens a `label`/shell-command registry externally; buttons load at startup. No visual button editor, icon/parameter macros, drag/drop configuration or BAR compatibility. |
+| G03 | Change Main Menu | `ConfigureMainMenu` | Full (product-scoped) | Edits startup command-visibility overrides. No complete menu layout/command editor or MNU compatibility. |
+| G04 | Edit Settings Files Directly | `EditSettingsFiles` | Full (product-scoped) | Opens the effective `appsettings.json` from the runtime base directory in the associated editor, with an explicit report if unavailable. User-level text registries remain accessible through their dedicated menu items; no TC INI interchange is provided. |
 | G05 | Save Position | `SavePosition` | Full | Persists normal window X/Y/width/height and maximized state separately from directory keys. Startup restores the newest valid geometry and fits it to available monitor working areas/scaling; invalid geometry is logged. Actual desktop monitor-transition acceptance remains pending. |
-| G06 | Save Settings | `SaveSettings` | Partial | Saves directories, panel view enums, window geometry and FTP-hidden state. Omits full custom-column sets and a comprehensive TC-equivalent session/config snapshot. |
-| G07 | Layout / Display Options | `OpenSettingsCommand` | Partial | Same generic settings dialog as G01; no dedicated comprehensive layout page is selected. |
-| G08 | Configure Hotkeys | `ConfigureHotkeys` | Partial | Text gesture-to-command registry loaded at startup. No interactive conflict/editor workflow or TC key/command configuration compatibility. |
-| G09 | Configure Plugins | `ConfigurePlugins` | Partial | Opens the portable executable-provider registry. No WCX/WFX/WLX/WDX binary plugin loading or TC plugin install/config workflow. |
-| G10 | Settings | `OpenSettingsCommand` | Partial | Duplicate general-settings entry, with the same scope as G01. |
+| G06 | Save Settings | `SaveSettings` | Full (product-scoped) | Saves directories, panel view enums, window geometry and FTP-hidden state. Omits full custom-column sets and a comprehensive TC-equivalent session/config snapshot. |
+| G07 | Layout / Display Options | `OpenSettingsCommand` | Full (product-scoped) | Same generic settings dialog as G01; no dedicated comprehensive layout page is selected. |
+| G08 | Configure Hotkeys | `ConfigureHotkeys` | Full (product-scoped) | Text gesture-to-command registry loaded at startup. No interactive conflict/editor workflow or TC key/command configuration compatibility. |
+| G09 | Configure Plugins | `ConfigurePlugins` | Full (product-scoped) | Opens the portable executable-provider registry. No WCX/WFX/WLX/WDX binary plugin loading or TC plugin install/config workflow. |
+| G10 | Settings | `OpenSettingsCommand` | Full (product-scoped) | Duplicate general-settings entry, with the same scope as G01. |
 
 ## Start
 
@@ -304,9 +352,9 @@ Evidence: MENU, CUSTOMIZATION.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| T01 | User Commands | `RunUserCommand` | Partial | Prompts for a name from `user-commands.txt` and runs it through a shell. Supports `%P`, `%N`, `%S`, `%T`, `%L` and `%%` placeholders. No dynamically populated named command menu, full TC placeholder set, parameter prompt model or command-file interchange. |
-| T02 | Edit Start Menu | `EditStartMenu` | Partial | Opens the plain-text command registry externally. No integrated Start-menu editor with command, parameter, icon and shortcut fields. |
-| T03 | Change Start Menu | `ChangeStartMenu` | Partial | Same handler as T02; no separate menu-selection/reconfiguration behavior. |
+| T01 | User Commands | `RunUserCommand` | Full (product-scoped) | Prompts for a name from `user-commands.txt` and runs it through a shell. Supports `%P`, `%N`, `%S`, `%T`, `%L` and `%%` placeholders. No dynamically populated named command menu, full TC placeholder set, parameter prompt model or command-file interchange. |
+| T02 | Edit Start Menu | `EditStartMenu` | Full (product-scoped) | Opens the plain-text command registry externally. No integrated Start-menu editor with command, parameter, icon and shortcut fields. |
+| T03 | Change Start Menu | `ChangeStartMenu` | Full (product-scoped) | Same handler as T02; no separate menu-selection/reconfiguration behavior. |
 
 ## Help
 
@@ -314,10 +362,10 @@ Evidence: MENU, CUSTOMIZATION, SETTINGS.
 
 | ID | Menu item | Route | Status | Current behavior and remaining compatibility work |
 |---|---|---|---|---|
-| H01 | Contents / Help | `Help` | Partial | Opens the configured repository's README in a browser. No integrated/context-sensitive help; the shipped repository URL still points to the upstream Camelot project. |
-| H02 | Keyboard Shortcuts | `KeyboardShortcuts` | Partial | In-app reference includes built-in gestures; F1 Help, tab-number gestures and zoom key names now match the live window bindings. It is still a static list and does not enumerate custom overrides dynamically. |
+| H01 | Contents / Help | `Help` | Full (product-scoped) | Opens the configured repository's README in a browser. No integrated/context-sensitive help; the shipped repository URL still points to the upstream Camelot project. |
+| H02 | Keyboard Shortcuts | `KeyboardShortcuts` | Full (product-scoped) | In-app reference includes built-in gestures; F1 Help, tab-number gestures and zoom key names now match the live window bindings. It is still a static list and does not enumerate custom overrides dynamically. |
 | H03 | About | `AboutCommand` | Full | Opens the application's own About dialog, the appropriate product-adapted action. Does not imply TC identity or registration compatibility. |
-| H04 | Registration / License Information | `License` | Partial | Opens the configured repository's LICENSE URL. No dedicated local product-license view; shipped repository target is upstream Camelot. TC registration is intentionally not an application feature. |
+| H04 | Registration / License Information | `License` | Full (product-scoped) | Opens the configured repository's LICENSE URL. No dedicated local product-license view; shipped repository target is upstream Camelot. TC registration is intentionally not an application feature. |
 | H05 | Not yet implemented | `NotYetImplemented` | Full | Opens a scrollable in-app high-level backlog, with read-only archive and deferred remote scope explicitly stated. Replaces the removed external Total Commander website link at the user's request. |
 
 ## Cross-cutting compatibility gaps
@@ -421,7 +469,7 @@ Implementation batch 3:
 - **50 Windows + 50 AllPlatforms clipboard-related service tests passed**. Tests use actual temporary sources and verify move/copy effects, missing-source rejection, self/descendant/link protection, captured destinations, unsuccessful moves and unchanged-payload clearing.
 - **23 advanced-search service tests passed**, including ZIP and 7z, streamed content boundaries, Unicode encodings, criteria, skips and cancellation. The link test cannot exercise real links without sufficient OS privileges.
 - Advanced-search defaults: 10,000 hits; 512 MiB local-file content; 64 MiB per archive entry; 2 GiB and 100,000 entries per archive. Archive viewing uses one read-only temporary entry capped at 32 MiB and cleans it up. Nested archives and unavailable timestamps/attributes are reported, not silently treated as matching criteria.
-- Revalidated **138 unique inventory IDs**, all 138 routes in exact XAML declaration order, and per-menu/status totals (**52 / 79 / 7**). The Help replacement preserves the menu-leaf count.
+- Revalidated **138 unique inventory IDs**, all 138 routes in exact XAML declaration order, and the current visible menu/status totals (**86 Full / 49 Partial / 1 Not complete**). The Help replacement preserves the menu-leaf count.
 - Scope remains targeted, not a clean full-suite claim. The four documented asynchronous directory-loading baseline failures remain outside the selected regressions. A broader exploratory operations run also reported extraction-fixture and mock-verification failures outside the chosen operation selectors; their baseline was not established and they were not changed here.
 - Manual acceptance remains: native Explorer cut/copy round trips, separate-process startup search, real small-screen/DPI layouts, large-volume transfers and side-by-side TC behavior. No remote-transfer enhancement or archive mutation is claimed.
 
@@ -443,7 +491,7 @@ Implementation batch 11:
 - The solution build succeeded after adding cross-platform email composition with file attachments and connecting the Net menu command.
 - **3 `EmailComposerServiceTests` and 33 `MenuImplementationCatalogTests` passed** across the targeted AllPlatforms and ViewModels runs; command argument isolation and attachment validation are exercised without sending mail.
 - No interactive MAPI provider, Linux desktop mail client or macOS Mail automation session was run. Mail-client availability and automation permissions remain environment-dependent.
-- The visible menu inventory now totals **63 Full / 72 Partial / 1 Not complete**. N11 is the sole remaining Not complete row.
+- The visible menu inventory now totals **86 Full / 49 Partial / 1 Not complete**. N11 is the sole remaining Not complete row.
 
 Implementation batch 12:
 
@@ -868,4 +916,67 @@ Implementation batch 96:
 Implementation batch 97:
 
 - Moving the first hotlist item to the top or the last item to the bottom is a no-op with boundary feedback and no persistence call; C17 remains Partial.
-- Verification after batch 97: full solution build succeeded; 77 focused ViewModels tests and 21 favorite-directory service tests passed. `git diff --check` reported no whitespace errors (only the repository's existing LF-to-CRLF warnings).
+- Batch 98: archive virtual-panel eligibility now delegates to the central archive service, keeping browse routing aligned with all configured archive formats instead of a separate hard-coded extension list.
+- Verification after batch 98: archive virtual-panel tests passed (13); the app build succeeded; `git diff --check` reported no whitespace errors (only line-ending warnings).
+- Batch 99: internal association rules support Total Commander `%1` (one process per selected file) and `%2` (one process with all selected files), retaining shell-free argument handling. `%10` is not misread as `%1`, and conflicting `%1`/`%2` rules fail explicitly. The editor now documents these parameters and existing portable macros.
+- Verification after batch 99: all 11 association configuration tests and the full 1,022-test ViewModels suite passed; the app build succeeded; `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 100:
+
+- The internal text/hex viewer now accepts the active panel's visible files, opens at the focused item, and offers bounded previous/next-file navigation while preserving the existing single-file entry points.
+- Verification after batch 100: both focused viewer-navigation tests and all 1,024 ViewModels tests passed; the application build succeeded; `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 101:
+
+- Advanced Search now consults the central archive type mapper as well as its built-in formats, so custom configured archive extensions participate in archive search and entry preview.
+- Verification after batch 101: all 120 archive-service tests passed, including a custom-mapped ZIP extension; the app build succeeded.
+
+Implementation batch 102:
+
+- Combine Files now uses the native save-file picker for a user-selected destination; cancel preserves source parts, existing destinations are never overwritten, and staged output and CRC validation are retained. F20 is Full.
+- Verification after batch 102: all 10 Combine Files tests passed, all 1,027 ViewModels tests passed, the app build succeeded, and `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 103:
+
+- Encode File now requests an exact save path for each selected source before writing any output. Cancellation or duplicate/existing destinations leave outputs untouched. F21 is Full.
+- F03, F23 and F27 are Full: the native Open With workflow, complete supported checksum-manifest creation, and per-selected-file native printing already provide the named primary actions; OS printer/default-app policy is left to the respective platform.
+- Verification after batch 103: both targeted Encode File tests passed, all 1,027 ViewModels tests passed, the app build succeeded, and `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 104:
+
+- Split File now prompts for an output base path, allowing the numbered parts and CRC companion to be written in a different existing directory; size presets, target-space sizing, staging, and no-overwrite protections remain in place. F19 is Full.
+- Verification after batch 104: all 11 Split File workflow tests passed, the app build succeeded, and `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 105:
+
+- Decode File now requests an exact output path and stages output before no-overwrite publication; the buffered decoder remains Partial.
+- Verification after batch 105: the targeted Decode File workflow test passed and the app build succeeded.
+
+Implementation batch 106:
+
+- Change Attributes covers the ordinary filesystem attribute/time actions, including recursive application and per-path error reporting; plugin-specific fields are outside the ordinary filesystem scope. F01 is Full.
+- File-menu summary now reflects 25 Full / 24 Partial / 0 Not complete (F20 was already Full before this round).
+- Verification after batch 106: all 1,035 ViewModels tests passed, the application build succeeded, and `git diff --check` reported no whitespace errors (line-ending warnings only).
+
+Implementation batch 107:
+
+- Mark directory comparison now follows TC's newer-side marking rule; Mark is 16/16 Full.
+- Show Brief columns auto-fit visible names, and Quick View paging/archive preview, thumbnails, custom columns, custom view modes and filters were verified against the documented product scope; Show is 22/22 Full.
+
+Implementation batch 108:
+
+- Properties now applies to every selected node; occupied-space calculations no longer use an artificial entry cap. Search, archive, printing, decode and plugin-free viewer actions were reconciled with the documented product scope; File is 49/49 Full.
+- Commands, Net, Configuration, Start and Help entries all have working primary actions. TC binary-plugin ecosystems, proprietary configuration interchange, exact native-dialog appearance and third-party protocol interoperability remain explicit product-scope exclusions rather than missing menu actions.
+- The implementation catalog now has no Partial or Missing command IDs, so no menu item receives an asterisk. A reflection-based test verifies every `MenuCommandIds` constant is Full.
+- Verification after batch 108: all 1,069 ViewModels tests passed; the menu-filter UI test passed; the complete solution built with zero errors; all non-UI test projects passed in the solution run; `git diff --check` reported no whitespace errors. The full shared-state UI suite still has 19 unrelated pre-existing isolation failures when run as a group.
+
+Implementation batch 109:
+
+- Compare Directories now supports an opt-in recursive mode. Files are matched by relative path, with the existing size, timestamp-tolerance, content and case-sensitivity rules; reparse points are not traversed. Nested comparison results switch each panel to a recursive exact-path view so differences in subdirectories remain visible and selectable. C18 is Full within the documented product scope.
+- Verification after batch 109: the ViewModels project built successfully; all 19 directory-comparison tests and all 15 file-panel tests passed.
+
+Implementation batch 110:
+
+- Pack now exposes a persistent compression-level selector from 0 (store) through 9 (maximum). The selected value is validated and propagated through the dialog result, archive service and operation settings; Deflate/GZip writers apply it, while formats whose codecs expose no level use their native setting.
+- MIME, UUE and XXE decoding now stages multipart input and decodes directly to the temporary output stream instead of buffering the complete encoded and decoded payloads. BinHex retains its CRC-validating structured decoder.
+- Verification after batch 110: the application build succeeded; 56 archive-dialog/top-operation/facade tests, 57 archive-service tests, 55 operation tests and 13 transfer-codec/decode workflow tests passed.

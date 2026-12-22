@@ -5,7 +5,7 @@
         xmlns:p="clr-namespace:RikerCommander.Properties"
         xmlns:dialogs="clr-namespace:RikerCommander.ViewModels.Implementations.Dialogs;assembly=RikerCommander.ViewModels"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        Width="600" Height="280"
+        Width="600" Height="330"
         x:Class="RikerCommander.Views.Dialogs.CreateArchiveDialog"
         Title="{x:Static p:Resources.PackFilesTitle}">
 
@@ -13,7 +13,7 @@
         <dialogs:CreateArchiveDialogViewModel />
     </Design.DataContext>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,Auto"
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,Auto"
           Margin="10" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Grid.ColumnSpan="2">
             <Image Width="25" Height="25">
@@ -58,7 +58,14 @@
             </ComboBox.ItemTemplate>
         </ComboBox>
 
-        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center">
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10"
+                    HorizontalAlignment="Center" Margin="0,0,0,15">
+            <TextBlock VerticalAlignment="Center" Text="Compression level (0 = store, 9 = maximum):" />
+            <ComboBox Width="80" ItemsSource="{Binding CompressionLevels}"
+                      SelectedItem="{Binding CompressionLevel, Mode=TwoWay}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="5" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center">
             <Button Classes="dialogButton transparentDialogButton" Content="{x:Static p:Resources.Cancel}" Command="{Binding CloseCommand}" />
             <Button Classes="dialogButton" Content="{x:Static p:Resources.Create}" Command="{Binding CreateCommand}" />
         </StackPanel>

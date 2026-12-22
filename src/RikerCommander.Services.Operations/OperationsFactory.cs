@@ -80,7 +80,7 @@ public class OperationsFactory : IOperationsFactory
 
     public IOperation CreatePackOperation(PackOperationSettings settings)
     {
-        var archiveWriter = CreateArchiveWriter(settings.ArchiveType);
+        var archiveWriter = CreateArchiveWriter(settings.ArchiveType, settings.CompressionLevel);
         var packOperation = CreatePackOperation(archiveWriter, settings);
         var operationGroup = CreateOperationGroup(new[] {packOperation});
         var operations = CreateOperationsGroupsList(operationGroup);
@@ -158,8 +158,8 @@ public class OperationsFactory : IOperationsFactory
     private IArchiveReader CreateArchiveReader(ArchiveType archiveType) =>
         _archiveProcessorFactory.CreateReader(archiveType);
 
-    private IArchiveWriter CreateArchiveWriter(ArchiveType archiveType) =>
-        _archiveProcessorFactory.CreateWriter(archiveType);
+    private IArchiveWriter CreateArchiveWriter(ArchiveType archiveType, int compressionLevel) =>
+        _archiveProcessorFactory.CreateWriter(archiveType, compressionLevel);
 
     private ICompositeOperation CreateCompositeOperation(
         IReadOnlyList<OperationGroup> operations,

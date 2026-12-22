@@ -10,6 +10,7 @@ using RikerCommander.Services.Abstractions;
 using RikerCommander.Services.Abstractions.Models.Checksums;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
 using RikerCommander.ViewModels.Implementations.Menu;
+using RikerCommander.ViewModels.Services.Interfaces;
 using ReactiveUI.Binding.Reactive;
 using ReactiveUI.Reactive;
 
@@ -19,8 +20,10 @@ public sealed class ChecksumDialogViewModel :
     ParameterizedDialogViewModelBase<ChecksumNavigationParameter>
 {
     private readonly IChecksumService _checksumService;
+    private readonly ISystemDialogService _systemDialogService;
     private IReadOnlyList<string> _selectedFiles = Array.Empty<string>();
     private string _currentDirectory;
+    private string _manifestDirectory = string.Empty;
     private bool _includeSubdirectories = true;
     private bool _hasSelectedDirectories;
     private ChecksumAlgorithm _selectedAlgorithm = ChecksumAlgorithm.Crc32;
@@ -32,9 +35,12 @@ public sealed class ChecksumDialogViewModel :
     private bool _isVerificationMode;
     private CancellationTokenSource _cancellation;
 
-    public ChecksumDialogViewModel(IChecksumService checksumService)
+    public ChecksumDialogViewModel(
+        IChecksumService checksumService,
+        ISystemDialogService systemDialogService = null)
     {
         _checksumService = checksumService;
+        _systemDialogService = systemDialogService;
         Items = new ObservableCollection<ChecksumDisplayItem>();
         Algorithms = Enum.GetValues(typeof(ChecksumAlgorithm))
             .Cast<ChecksumAlgorithm>()
@@ -47,6 +53,7 @@ public sealed class ChecksumDialogViewModel :
         CreateManifestCommand = ReactiveCommand.CreateFromTask(
             () => RunAsync(CreateManifestAsync),
             canRun);
+        BrowseManifestDirectoryCommand = ReactiveCommand.CreateFromTask(SelectManifestDirectoryAsync);
         VerifyManifestCommand = ReactiveCommand.CreateFromTask(
             () => RunAsync(VerifyManifestAsync),
             canRun);
@@ -60,6 +67,8 @@ public sealed class ChecksumDialogViewModel :
     public ICommand CalculateCommand { get; }
 
     public ICommand CreateManifestCommand { get; }
+
+    public ICommand BrowseManifestDirectoryCommand { get; }
 
     public ICommand VerifyManifestCommand { get; }
 
@@ -145,9 +154,16 @@ public sealed class ChecksumDialogViewModel :
         private set => this.RaiseAndSetIfChanged(ref _hasSelectedDirectories, value);
     }
 
+    public string ManifestDirectory
+    {
+        get => _manifestDirectory;
+        set => this.RaiseAndSetIfChanged(ref _manifestDirectory, value);
+    }
+
     public override void Activate(ChecksumNavigationParameter parameter)
     {
         _currentDirectory = parameter?.CurrentDirectory;
+        ManifestDirectory = _currentDirectory ?? string.Empty;
         _selectedFiles = parameter?.SelectedFiles ?? Array.Empty<string>();
         IncludeSubdirectories = true;
         HasSelectedDirectories = _selectedFiles.Any(Directory.Exists);
@@ -329,11 +345,25 @@ public sealed class ChecksumDialogViewModel :
             : $"Verified {verified}; {failed} missing, changed, or rejected across {manifestPaths.Length} manifest(s).";
     }
 
+    private async Task SelectManifestDirectoryAsync()
+    {
+        if (_systemDialogService is null)
+        {
+            throw new InvalidOperationException("The folder picker is unavailable.");
+        }
+
+        var directory = await _systemDialogService.GetDirectoryAsync(ManifestDirectory);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            ManifestDirectory = directory;
+        }
+    }
+
     private string GetManifestPath()
     {
-        if (string.IsNullOrWhiteSpace(_currentDirectory))
+        if (string.IsNullOrWhiteSpace(ManifestDirectory) || !Directory.Exists(ManifestDirectory))
         {
-            throw new InvalidOperationException("The current directory is not available.");
+            throw new InvalidOperationException("Choose an existing directory for the checksum manifest.");
         }
 
         if (string.IsNullOrWhiteSpace(ManifestFileName)
@@ -342,7 +372,7 @@ public sealed class ChecksumDialogViewModel :
             throw new InvalidOperationException("Enter a manifest file name without a directory path.");
         }
 
-        return Path.Combine(_currentDirectory, ManifestFileName);
+        return Path.Combine(ManifestDirectory, ManifestFileName);
     }
 
     private void CancelWork() => _cancellation?.Cancel();

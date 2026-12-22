@@ -127,7 +127,7 @@
             <ItemsControl x:Name="BriefItemsControl" ItemsSource="{Binding FileSystemNodes}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Vertical" ItemWidth="250" ItemHeight="24" />
+                        <WrapPanel Orientation="Vertical" ItemWidth="{Binding BriefColumnWidth}" ItemHeight="24" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>

@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using RikerCommander.Services.Abstractions.Models.Archive;
 using RikerCommander.ViewModels.Implementations.Dialogs;
 using RikerCommander.ViewModels.Implementations.Dialogs.NavigationParameters;
+using RikerCommander.ViewModels.Implementations.Dialogs.Results;
 using Xunit;
 
 namespace RikerCommander.ViewModels.Tests.Dialogs;
@@ -45,6 +47,33 @@ public sealed class ExtractArchiveDialogViewModelTests
         Assert.False(viewModel.Entries.Single(entry => entry.Key == "src/main.cs").IsSelected);
         Assert.False(viewModel.Entries.Single(entry => entry.Key == "private/notes.txt").IsSelected);
         Assert.False(viewModel.Entries.Single(entry => entry.Key == "images/logo.png").IsSelected);
+    }
+
+    [Fact]
+    public void ExtractingSelectedDirectoryIncludesAllDescendantEntries()
+    {
+        var viewModel = new ExtractArchiveDialogViewModel();
+        viewModel.Activate(new ExtractArchiveNavigationParameter(
+            "archive.zip",
+            new[]
+            {
+                new ArchiveEntryInfo("docs/", true, 0, 0),
+                new ArchiveEntryInfo("docs/readme.txt", false, 10, 5),
+                new ArchiveEntryInfo("docs/nested/", true, 0, 0),
+                new ArchiveEntryInfo("docs/nested/details.txt", false, 20, 10),
+                new ArchiveEntryInfo("docs-old/notes.txt", false, 25, 15),
+                new ArchiveEntryInfo("images/logo.png", false, 30, 20)
+            }));
+        viewModel.SelectNoneCommand.Execute(null);
+        viewModel.Entries.Single(entry => entry.Key == "docs/").IsSelected = true;
+        ExtractArchiveDialogResult result = null;
+        viewModel.CloseRequested += (_, args) => result = args.Result;
+
+        viewModel.ExtractCommand.Execute(null);
+
+        Assert.NotNull(result);
+        Assert.Equal(new[] {"docs/", "docs/nested/", "docs/nested/details.txt", "docs/readme.txt"},
+            result.SelectedEntries.OrderBy(key => key, StringComparer.Ordinal));
     }
 
     [Fact]

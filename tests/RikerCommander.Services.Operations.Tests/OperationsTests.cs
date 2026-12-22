@@ -280,7 +280,7 @@ public class OperationsTests
                 It.IsAny<CancellationToken>(), It.IsAny<IProgress<double>>()))
             .Verifiable();
         _autoMocker
-            .Setup<IArchiveProcessorFactory, IArchiveWriter>(m => m.CreateWriter(archiveType))
+            .Setup<IArchiveProcessorFactory, IArchiveWriter>(m => m.CreateWriter(archiveType, 5))
             .Returns(processorMock.Object);
 
         var operationsFactory = _autoMocker.CreateInstance<OperationsFactory>();

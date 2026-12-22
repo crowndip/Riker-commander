@@ -81,6 +81,38 @@ public sealed class LegacyTransferEncodingTests
         }
     }
 
+    [Theory]
+    [InlineData("MIME")]
+    [InlineData("UUE")]
+    [InlineData("XXE")]
+    public void StreamDecodersPreserveLargePayloads(string format)
+    {
+        var payload = Enumerable.Range(0, 256 * 1024 + 17).Select(value => (byte)(value * 29)).ToArray();
+        var encoded = format switch
+        {
+            "MIME" => LegacyTransferEncoding.EncodeMime(payload, "large.bin"),
+            "UUE" => LegacyTransferEncoding.EncodeUu(payload, "large.bin"),
+            _ => LegacyTransferEncoding.EncodeXx(payload, "large.bin")
+        };
+        using var input = new StringReader(encoded);
+        using var output = new MemoryStream();
+
+        switch (format)
+        {
+            case "MIME":
+                LegacyTransferEncoding.DecodeMime(input, output);
+                break;
+            case "UUE":
+                LegacyTransferEncoding.DecodeUu(input, output);
+                break;
+            default:
+                LegacyTransferEncoding.DecodeXx(input, output);
+                break;
+        }
+
+        Assert.Equal(payload, output.ToArray());
+    }
+
     [Fact]
     public void BinHexKnownVectorRestoresDataForkAndMetadata()
     {

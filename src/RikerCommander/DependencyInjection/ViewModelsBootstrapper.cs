@@ -347,7 +347,8 @@ public static class ViewModelsBootstrapper
             resolver.GetRequiredService<IMultiRenamePresetService>()
         ));
         services.Register(() => new ChecksumDialogViewModel(
-            resolver.GetRequiredService<IChecksumService>()
+            resolver.GetRequiredService<IChecksumService>(),
+            resolver.GetRequiredService<ISystemDialogService>()
         ));
         services.Register(() => new FileViewerDialogViewModel(
             resolver.GetRequiredService<IFileViewerService>()

@@ -46,12 +46,14 @@ public class CreateArchiveStateService : ICreateArchiveStateService
     private static CreateArchiveStateModel CreateFrom(CreateArchiveSettings model) =>
         new()
         {
-            ArchiveType = (ArchiveType) model.ArchiveType
+            ArchiveType = (ArchiveType) model.ArchiveType,
+            CompressionLevel = Math.Clamp(model.CompressionLevel, 0, 9)
         };
 
     private static CreateArchiveSettings CreateFrom(CreateArchiveStateModel model) =>
         new()
         {
-            ArchiveType = (int) model.ArchiveType
+            ArchiveType = (int) model.ArchiveType,
+            CompressionLevel = Math.Clamp(model.CompressionLevel, 0, 9)
         };
 }
